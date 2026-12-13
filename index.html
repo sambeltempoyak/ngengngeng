@@ -175,7 +175,12 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 .cmp{display:grid;gap:8px}.cmp div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 4em;gap:10px;align-items:center;font-size:14px}
 .mine{box-shadow:0 0 0 3px #4E5E33,var(--sh)}
 .mapgrid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}@media(max-width:700px){.mapgrid{grid-template-columns:1fr}}
-.map{background:var(--g-sky);border-radius:16px;overflow:hidden}.map svg{width:100%;height:auto;display:block}
+.map{position:relative;border-radius:16px;overflow:hidden;background:var(--g-soft);border:1px solid var(--line);box-shadow:var(--sh);align-self:start}.map>img{display:block;width:100%;height:auto}
+.pin{position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;border:2px solid #fff;color:#fff;font:700 13px Figtree,sans-serif;display:grid;place-items:center;cursor:pointer;box-shadow:0 3px 8px rgba(43,31,24,.45);background:var(--g-main);padding:0}
+.pin.on{background:var(--g-burg);width:32px;height:32px;z-index:2}
+.attr{position:absolute;right:6px;bottom:4px;font-size:11px;background:rgba(255,252,248,.9);color:#2B1F18;padding:1px 6px;border-radius:6px}.attr a{color:#2B1F18}
+.st .ph{display:block;width:calc(100% + 36px);margin:-18px -18px 0;aspect-ratio:3/2;object-fit:cover;border-radius:16px 16px 0 0;background:var(--g-soft)}
+.st.flash{box-shadow:0 0 0 4px #8A2E3A,var(--sh)}
 .st{display:grid;gap:10px}.st .top2{display:flex;justify-content:space-between;gap:10px;align-items:start}
 .price2{font:800 30px Gabarito,sans-serif;background:var(--g-main);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#6B4E3D;line-height:1}
 .num{width:26px;height:26px;border-radius:50%;background:var(--g-burg);color:#fff;display:inline-grid;place-items:center;font-weight:700;font-size:13px;flex:none}
@@ -212,8 +217,8 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
    <label class="small row" style="gap:6px;margin-left:auto">Split between <select id="splitN" style="width:auto"><option>5</option><option selected>6</option></select></label>
   </div>
   <div class="grid mapgrid">
-   <div class="map"><svg id="map" viewBox="0 0 640 400" role="img" aria-label="City map with numbered stays"></svg></div>
-   <div class="card"><h3>Most loved so far</h3><ol id="lb" style="padding-left:0;list-style:none"></ol></div>
+   <div class="map" id="map" role="img" aria-label="Street map with numbered stays"></div>
+   <div class="card"><h3>Most loved so far</h3><ol id="lb" style="padding-left:0;list-style:none"></ol><p class="small muted" id="mapFoot"></p><p class="small muted">Tap a number on the map to jump to that stay.</p></div>
   </div>
   <div class="grid" id="stays"></div>
   <p class="small muted" id="offNote"></p></div>
@@ -459,13 +464,15 @@ function renderVote(){const my=mine(),cv=byField("city");
 $("#cityVote").addEventListener("click",e=>{const b=e.target.closest("[data-city]");if(!b)return;const v=mine().city===b.dataset.city?null:b.dataset.city;if(v&&v!=="either"){sc=v;tc=v;pc=v;$$("[data-tc]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.tc===v))}saveMine({city:v})});
 $("#opts").addEventListener("click",e=>{const b=e.target.closest("[data-travel]");if(!b)return;saveMine({travel:mine().travel===b.dataset.travel?null:b.dataset.travel})});
 $$("[data-tc]").forEach(b=>b.addEventListener("click",()=>{tc=b.dataset.tc;$$("[data-tc]").forEach(x=>x.setAttribute("aria-pressed",x===b));renderVote()}));
+const MAPS={edi:{n:55.98,s:55.93,w:-3.30,e:-3.15},gla:{n:55.88,s:55.84,w:-4.31,e:-4.215}};
+$("#map").addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(!b)return;const c=document.getElementById("st-"+b.dataset.go);if(c){c.scrollIntoView({behavior:RM.matches?"auto":"smooth",block:"center"});c.classList.add("flash");setTimeout(()=>c.classList.remove("flash"),1600)}});
 const PROJ={edi:{lng0:-3.245,dl:.11,lat0:55.972,dla:.04,L:[["Castle",55.9486,-3.1999],["Royal Mile",55.9495,-3.1910,1],["Waverley",55.9520,-3.1890],["Calton Hill",55.9554,-3.1826],["Arthur's Seat",55.9441,-3.1618],["Leith",55.9755,-3.1700],["Haymarket",55.9457,-3.2184,1]],foot:"Out-of-town stays (Port Seton, Linlithgow, Whitburn, Fife) sit off this map"},
  gla:{lng0:-4.32,dl:.13,lat0:55.885,dla:.047,L:[["George Square",55.8610,-4.2501],["Cathedral",55.8628,-4.2342],["Central station",55.8590,-4.2580,1],["Kelvingrove",55.8686,-4.2906],["Riverside Museum",55.8650,-4.3060,1],["Glasgow Green",55.8500,-4.2370,1],["Hydro",55.8600,-4.2860,1]],foot:"Maryhill and Ibrox stays sit off this map"}};
 function proj(c,lat,lng){const p=PROJ[c];return [(lng-p.lng0)/p.dl*640,(p.lat0-lat)/p.dla*400]}
 function slist(){const n=+$("#splitN").value,hm=heartMap();return ST.filter(s=>s.c===sc&&s.ok).map(s=>({...s,pp:s.t/n,h:hm[s.id]})).sort((a,b)=>sortBy==="pp"?a.pp-b.pp:sortBy==="walk"?a.m-b.m:sortBy==="rating"?(b.r||0)-(a.r||0):b.h.length-a.h.length)}
 function renderStays(){const L=slist(),n=+$("#splitN").value,my=hearts(mine());
  $$("[data-sc]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.sc===sc));
- $("#stays").innerHTML=L.map((s,i)=>`<article class="card st"><div class="top2"><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="num">${i+1}</span><div><h3>${esc(s.n)}</h3><div class="small muted">${esc(s.a)}${s.w?" · Thania's list":""}</div></div></div><div style="text-align:right"><div class="price2">${gbp(Math.round(s.t/n))}</div><div class="small muted">each · ${gbp(s.t)} total</div></div></div>
+ $("#stays").innerHTML=L.map((s,i)=>`<article class="card st" id="st-${s.id}"><img class="ph" src="photos/${s.id}.jpg" alt="Photo of ${esc(s.n)}" loading="lazy" onerror="this.remove()"><div class="top2"><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="num">${i+1}</span><div><h3>${esc(s.n)}</h3><div class="small muted">${esc(s.a)}${s.w?" · Thania's list":""}</div></div></div><div style="text-align:right"><div class="price2">${gbp(Math.round(s.t/n))}</div><div class="small muted">each · ${gbp(s.t)} total</div></div></div>
   <div class="small">${esc(s.rm)} · ${s.r?`★ ${s.r} (${s.rv})`:"New, no reviews"}</div>
   <div class="small"><b>${s.walk>90?s.m+" km":s.walk+" min walk"}</b> to ${sc==="edi"?"the Royal Mile":"George Square"}</div><div class="bar" aria-hidden="true"><i style="width:${Math.max(4,100-Math.min(100,s.walk/60*100))}%"></i></div>
   <div class="small muted">${esc(s.note)}</div>
@@ -473,11 +480,10 @@ function renderStays(){const L=slist(),n=+$("#splitN").value,my=hearts(mine());
  const off=ST.filter(s=>s.c===sc&&!s.ok);$("#offNote").textContent=off.length?`Not free for our dates: ${off.map(s=>s.n).join(", ")}.`:"";
  const hm=heartMap(),top=ST.filter(s=>s.c===sc&&hm[s.id].length).sort((a,b)=>hm[b.id].length-hm[a.id].length).slice(0,5);
  $("#lb").innerHTML=top.length?top.map(s=>`<li class="row" style="flex-wrap:nowrap;margin:8px 0"><b style="font:800 22px Gabarito,sans-serif;color:#8A2E3A">${hm[s.id].length}♥</b><span style="flex:1">${esc(s.n)}</span><span class="row" style="gap:3px">${hm[s.id].map(w=>dot(w,22)).join("")}</span></li>`).join(""):`<li class="muted">No hearts yet in ${CITY[sc]}. Tap ♡ on a stay below.</li>`;
- const p=PROJ[sc];let h="";const [a,b]=sc==="edi"?[proj("edi",55.9486,-3.1999),proj("edi",55.9527,-3.1722)]:[proj("gla",55.8600,-4.3100),proj("gla",55.8520,-4.2200)];
- h+=sc==="edi"?`<path d="M${a} L${proj("edi",55.9495,-3.1910)} L${b}" stroke="#F0DFCC" stroke-width="4" stroke-linecap="round" fill="none" opacity=".7"/>`:`<polyline points="${[[55.8660,-4.3300],[55.8600,-4.3000],[55.8575,-4.2800],[55.8565,-4.2550],[55.8510,-4.2380],[55.8470,-4.2150]].map(([la,ln])=>proj("gla",la,ln).join(",")).join(" ")}" stroke="#A9BCC6" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".45"/><text x="${proj("gla",55.8590,-4.3150)[0]}" y="${proj("gla",55.8590,-4.3150)[1]+24}" fill="#F3E6D8" font-size="12.5" font-family="Figtree">River Clyde</text>`;
- p.L.forEach(([nm,la,ln,below])=>{const [x,y]=proj(sc,la,ln);h+=`<circle cx="${x}" cy="${y}" r="5" fill="#F0DFCC"/><text x="${x+8}" y="${below?y+22:y-10}" fill="#F6EFE7" font-size="14" font-family="Figtree">${nm}</text>`});
- L.forEach((s,i)=>{const [x,y]=proj(sc,s.lat,s.lng);if(x<0||x>640||y<0||y>400)return;h+=`<g><circle cx="${x}" cy="${y}" r="13" fill="${my.has(s.id)?"#8A2E3A":"#4E5E33"}" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y+4.5}" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="700" font-family="Figtree">${i+1}</text></g>`});
- h+=`<text x="12" y="388" fill="#F3E6D8" font-size="12.5" font-family="Figtree">${p.foot}</text>`;$("#map").innerHTML=h}
+ const M=MAPS[sc],X=l=>(l+180)/360,Y=a=>{const r=a*Math.PI/180;return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2};
+ let h=`<img src="maps/${sc}.jpg" alt="">`;L.forEach((s,i)=>{const x=(X(s.lng)-X(M.w))/(X(M.e)-X(M.w))*100,y=(Y(s.lat)-Y(M.n))/(Y(M.s)-Y(M.n))*100;if(x<0||x>100||y<0||y>100)return;h+=`<button class="pin${my.has(s.id)?" on":""}" style="left:${x}%;top:${y}%" data-go="${s.id}" aria-label="${i+1}: ${esc(s.n)}">${i+1}</button>`});
+ h+=`<span class="attr">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</span>`;$("#map").innerHTML=h;
+ $("#mapFoot").textContent=PROJ[sc].foot}
 $("#stays").addEventListener("click",e=>{const b=e.target.closest("[data-h]");if(!b)return;const h=hearts(mine());h.has(b.dataset.h)?h.delete(b.dataset.h):h.add(b.dataset.h);saveMine({hearts:[...h],votes:{}})});
 $$("[data-sc]").forEach(b=>b.addEventListener("click",()=>{sc=b.dataset.sc;renderStays()}));
 $$("[data-sort]").forEach(b=>b.addEventListener("click",()=>{sortBy=b.dataset.sort;$$("[data-sort]").forEach(x=>x.setAttribute("aria-pressed",x===b));renderStays()}));

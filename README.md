@@ -24,3 +24,7 @@ Opened anywhere else, such as GitHub Pages or a local file, the app works, but d
 Light theme only. Warm brown gradients from the gravel and camel tones of a group photo lead, with palm green for support and burgundy as the accent.
 Fonts are Gabarito and Figtree.
 When you switch tabs, a card folds into a car, train or plane and drives off to open the next tab. This is turned off if you've asked your device for reduced motion.
+
+## Images
+- Street maps: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, stitched at zoom 14 into `maps/edi.jpg` and `maps/gla.jpg`.
+- Stay photos in `photos/` are the cover photos of the Airbnb listings, linked from each card.
