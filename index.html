@@ -145,7 +145,7 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
  <div class="grid">
   <div class="card"><h3>Still to decide</h3><ul class="board" id="board"></ul></div>
   <div class="card"><h3>Christmas in Scotland: know this</h3><ul class="board">
-   <li><b>No trains anywhere in the UK on 25–26 Dec</b>, and buses are very thin on the 25th. A walkable stay matters in either city.</li>
+   <li><b>No trains anywhere on the 25th.</b> On the 26th there are no trains in England, but ScotRail runs Glasgow ⇄ Edinburgh every half hour from about 09:15, so a split stay works. Pick a walkable stay for the 25th.</li>
    <li>Edinburgh Castle is closed 25–26 Dec, and the Christmas market is closed on the 25th. In Glasgow, check museum hours on the 26th.</li>
    <li>Daylight is roughly 08:45–15:45. Do walks and hills in the morning.</li>
    <li>Shops and most restaurants shut on the 25th. Plan to cook, or book early.</li>
@@ -169,7 +169,7 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 .cv[aria-pressed=true]{outline:4px solid #8A2E3A;outline-offset:2px}
 .cv.e{background:linear-gradient(150deg,#4E3628,#8E6B57)}.cv.g{background:linear-gradient(150deg,#2F3D22,#5A6B3A)}.cv.b{background:linear-gradient(150deg,#5A1822,#8A2E3A)}
 .opt{display:grid;gap:8px}.opt .price{font:800 34px Gabarito,sans-serif;background:var(--g-main);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#6B4E3D;line-height:1}
-.brk{display:grid;gap:3px;font-size:14px}.brk div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding:2px 0}
+.brk{display:grid;gap:3px;font-size:14px}.brk div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding:2px 0}.brk div>span{flex:1}.brk div>b{flex:none;white-space:nowrap}
 .legs{display:grid;gap:2px;font-size:14.5px}
 .best{outline:2px solid #8A2E3A}
 .cmp{display:grid;gap:8px}.cmp div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 4em;gap:10px;align-items:center;font-size:14px}
@@ -198,14 +198,14 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
  <div class="step"><div class="sh"><span class="stepn">1</span><h3>Which city?</h3></div>
   <div class="cities" id="cityVote"></div></div>
 
- <div class="step"><div class="sh"><span class="stepn">2</span><h3>How do we get there? Door to door, per person</h3></div>
+ <div class="step"><div class="sh"><span class="stepn">2</span><h3>How do we go? Door to door, plus the stay</h3></div>
   <p class="muted small" style="margin:0;max-width:75ch">Every option counts the same things: a tube ride from home to the London station (about £3.80 each way), the main ticket (checked on Trip.com on 13 Dec, for 5 adults), any airport train, and the transfer at the Scottish end. Amounts marked ~ are typical fares, not booked prices. Budget flights only include a small under-seat bag.</p>
-  <div class="row"><button class="chip" data-tc="all" aria-pressed="true">All</button><button class="chip" data-tc="edi" aria-pressed="false">For Edinburgh</button><button class="chip" data-tc="gla" aria-pressed="false">For Glasgow</button></div>
+  <div class="row"><button class="chip" data-tc="all" aria-pressed="true">All</button><button class="chip" data-tc="edi" aria-pressed="false">For Edinburgh</button><button class="chip" data-tc="gla" aria-pressed="false">For Glasgow</button><button class="chip" data-tc="mix" aria-pressed="false">Both cities</button></div>
   <div class="card cmp" id="cmp"></div>
   <div class="grid" id="opts"></div>
   <details class="card"><summary><b>Rail on our dates</b></summary><ul>
    <li><b>24 Dec:</b> Doncaster is closed, so King's Cross trains to Edinburgh include a replacement bus. Euston trains to Glasgow and Edinburgh run. Trains finish early.</li>
-   <li><b>25–26 Dec:</b> no trains at all.</li>
+   <li><b>25 Dec:</b> no trains at all. <b>26 Dec:</b> no trains in England, but ScotRail runs Glasgow ⇄ Edinburgh every half hour from about 09:15.</li>
    <li><b>27 Dec:</b> later starts. Avanti runs buses between Edinburgh and Carlisle, so from Edinburgh go home via King's Cross. From Glasgow, Euston trains run with a change.</li></ul></details></div>
 
  <div class="step"><div class="sh"><span class="stepn">3</span><h3>Where do we sleep, 24–27 Dec?</h3></div>
@@ -369,7 +369,23 @@ const OPTS=[
 {id:"edi-train",c:"edi",k:"🚆 Train to Edinburgh",x:[["~Tube from home to King's Cross and back (£3.80 each way)",2*TUBE],["Thu 24: King's Cross 06:00 → 12:30 (replacement bus, 2 changes)",47.6],["Sun 27: King's Cross direct 17:30 or 18:00",62.3]],time:"6.5 h out, 4.5 h back",note:"City centre to city centre, bags free. Euston 06:33 direct out costs £37 more."},
 {id:"edi-fly",c:"edi",k:"✈ Fly to Edinburgh",x:[["~Tube from home to Liverpool Street and back (£3.80 each way)",2*TUBE],["~Stansted Express, Liverpool Street ⇄ Stansted, advance (from £9.90 each way)",19.8],["Return flight, easyJet: Stansted 16:15 → Edinburgh 17:30, back 19:25 → Stansted 20:45",102],["Edinburgh Airlink bus, both ways (£6 each way)",12]],time:"About 4 h door to door each way",note:"Arrives late afternoon on the 24th. The 07:40 flight home is £9 cheaper."},
 {id:"gla-fly-edi",c:"edi",k:"✈ Fly to Glasgow, stay in Edinburgh",x:[["~Tube to St Pancras and back",2*TUBE],["~Luton Airport Express incl. DART, both ways",20],["Return flight, easyJet via Luton (as above)",78],["~Glasgow airport bus, both ways",4],["Glasgow ⇄ Edinburgh train, £16.20 each way",32.4]],time:"About 5 h door to door each way",note:"Works because trains run on the 24th and 27th."}];
-OPTS.forEach(o=>o.tot=Math.round(o.x.reduce((a,x)=>a+x[1],0)*100)/100);
+const SR={c:"Glasgow ⇄ Edinburgh ScotRail on Boxing Day, half-hourly from about 09:15",v:16.2};
+OPTS.push(
+{id:"mix-ge-train",c:"mix",k:"🚆 Glasgow first, Edinburgh last (train)",x:[["~Tube to Euston, and home from King's Cross (£3.80 each way)",2*TUBE],["Thu 24: Euston 06:11 → Glasgow Central 11:27",34.9],["Sat 26: "+SR.c,SR.v],["Sun 27: Edinburgh → King's Cross 17:30 or 18:00, direct",62.3]],
+ stay:[["gla","24–26 Dec, 2 nights","Bright 3BR + patio, Calton","1298815034987627434",378,"4.95 (173)"],["edi","26–27 Dec, 1 night","Thomahome cosy & stylish apartment","924041294996935759",400,"4.88 (196)"]],
+ time:"Glasgow for Christmas, Edinburgh for Boxing Day night",note:"Christmas in the cheaper city, then Edinburgh's castle and Old Town on the 26th–27th. A cheaper pair of stays (Charing Cross £306 + a new 2-bed in Edinburgh £329) brings the stay down to about £106 each."},
+{id:"mix-ge-fly",c:"mix",k:"✈🚆 Fly to Glasgow, train home from Edinburgh",x:[["~Tube to St Pancras + Luton Airport Express incl. DART",TUBE+10],["Thu 24: easyJet Luton 07:05 → Glasgow 08:25 (one way)",33],["~Glasgow Airport Express bus",2],["Sat 26: "+SR.c,SR.v],["Sun 27: Edinburgh → King's Cross 17:30 or 18:00",62.3],["~Tube home",TUBE]],
+ stay:[["gla","24–26 Dec, 2 nights","Bright 3BR + patio, Calton","1298815034987627434",378,"4.95 (173)"],["edi","26–27 Dec, 1 night","Thomahome cosy & stylish apartment","924041294996935759",400,"4.88 (196)"]],
+ time:"Land 08:25 on the 24th; home by about 22:30 on the 27th",note:"The early flight gives you the whole of Christmas Eve in Glasgow."},
+{id:"mix-eg-train",c:"mix",k:"🚆 Edinburgh first, Glasgow last (train)",x:[["~Tube to King's Cross, and home from Euston (£3.80 each way)",2*TUBE],["Thu 24: King's Cross 06:00 → Edinburgh 12:30 (replacement bus, 2 changes)",47.6],["Sat 26: "+SR.c,SR.v],["Sun 27: Glasgow Central 12:56 → Euston 19:03, 1 change",62.9]],
+ stay:[["edi","24–26 Dec, 2 nights","Sunny city-centre flat, Newington","1092521026680104650",428,"4.83 (71)"],["gla","26–27 Dec, 1 night","Entire flat, Glasgow city centre","53007486",240,"4.81 (223)"]],
+ time:"Edinburgh for Christmas, Glasgow for Boxing Day night",note:"Christmas Eve market and Arthur's Seat on the 25th, then Glasgow's museums and Boxing Day sales. Cheapest all-in of the mixed routes."},
+{id:"mix-eg-fly",c:"mix",k:"✈ Fly to Edinburgh, fly home from Glasgow",x:[["~Tube to Liverpool Street + Stansted Express advance",TUBE+9.9],["Thu 24: easyJet Stansted 16:15 → Edinburgh 17:30 (one way)",40],["Edinburgh Airlink bus",6],["Sat 26: "+SR.c,SR.v],["~Glasgow Airport Express bus",2],["Sun 27: easyJet Glasgow 18:30 → Luton 19:40 (one way)",46],["~Luton Airport Express incl. DART + tube home",10+TUBE]],
+ stay:[["edi","24–26 Dec, 2 nights","Sunny city-centre flat, Newington","1092521026680104650",428,"4.83 (71)"],["gla","26–27 Dec, 1 night","Entire flat, Glasgow city centre","53007486",240,"4.81 (223)"]],
+ time:"Arrive 17:30 on the 24th; home 19:40 on the 27th",note:"Easiest on the feet, but you lose most of Christmas Eve."});
+const BEST={edi:{n:"Sunny city-centre flat, Newington",t:676},gla:{n:"Bright 3BR + patio, Calton",t:607}};
+OPTS.forEach(o=>{o.stayPP=o.stay?o.stay.reduce((a,x)=>a+x[4],0)/6:BEST[o.c==="mix"?"edi":o.c].t/6});
+OPTS.forEach(o=>{o.tot=Math.round(o.x.reduce((a,x)=>a+x[1],0)*100)/100;o.all=Math.round(o.tot+o.stayPP)});
 const PLAN={edi:[
 {lab:"Thu 24",sub:"Arrive, Old Town, Christmas lights",it:[["AM","Travel up","See Vote → how we get there"],["14:00","Drop bags, check in","Check-in time depends on the stay"],["14:45","Royal Mile & St Giles'","Walk down from the castle esplanade"],["15:30","Victoria St & Grassmarket","Last shopping before Christmas"],["17:00","Christmas market & Big Wheel","Princes St Gardens; check Christmas Eve hours"],["19:30","Dinner out","Halal options around Nicolson St and Leith Walk"]]},
 {lab:"Fri 25",sub:"Christmas Day: hills, slow, cook together",it:[["09:30","Christmas breakfast at the stay",""],["10:30","Arthur's Seat hike","About 2 h; muddy, go in daylight"],["13:00","Holyrood & Dunbar's Close garden","Outside only; the palace is closed"],["15:15","Calton Hill at sunset","Sun sets around 15:45"],["17:30","Cook Christmas dinner together","Shops shut: buy food on the 24th"],["20:00","Game night: Werewolf","See Games"]]},
@@ -379,7 +395,7 @@ gla:[
 {lab:"Thu 24",sub:"Arrive, Merchant City, Christmas lights",it:[["AM","Travel up","See Vote → how we get there"],["13:30","Drop bags, check in",""],["14:30","George Square & Merchant City","Christmas lights and the City Chambers outside"],["15:15","Glasgow Cathedral & the Necropolis","Hill views at sunset; check closing times"],["17:00","Buchanan St & the Style Mile","Last Christmas shopping"],["19:30","Dinner out","Halal options around Woodlands Rd and Gibson St"]]},
 {lab:"Fri 25",sub:"Christmas Day: parks, river, cook together",it:[["09:30","Christmas breakfast at the stay",""],["10:30","Kelvingrove Park & University of Glasgow","Walk the park and see the main building from outside"],["12:30","Botanic Gardens walk","The glasshouses may be shut; the gardens are lovely anyway"],["15:00","Glasgow Green & the River Clyde","Doulton Fountain and the People's Palace from outside"],["17:30","Cook Christmas dinner together","Shops shut: buy food on the 24th"],["20:00","Game night: Werewolf","See Games"]]},
 {lab:"Sat 26",sub:"Boxing Day: museums and the West End",it:[["10:30","Riverside Museum","Free; check Boxing Day hours"],["12:30","Lunch in Finnieston",""],["14:00","Kelvingrove Art Gallery and Museum","Free; check Boxing Day hours"],["16:00","Boxing Day sales on Buchanan St",""],["20:00","Game night: Kepo & Impostor",""]]},
-{lab:"Sun 27",sub:"Check out, or a quick Edinburgh hop",it:[["10:30","Check out","Ask to leave bags"],["11:00","Option: day trip to Edinburgh","50 min by train, £16.20 each way; fits if we fly home"],["12:56","Train home from Glasgow Central","If we go by train"],["18:30","Flight home from Glasgow","If we fly"]]}]};
+{lab:"Sun 27",sub:"Check out, or a quick Edinburgh hop",it:[["10:30","Check out","Ask to leave bags"],["11:00","Option: day trip to Edinburgh","About 50 min by train, £16.20 each way; fits if we fly home"],["12:56","Train home from Glasgow Central","If we go by train"],["18:30","Flight home from Glasgow","If we fly"]]}]};
 const POLLS=[{id:"budget",q:"Max we each pay for the stay (3 nights)",o:["Up to £80","Up to £110","Up to £150"]},{id:"dinner",q:"Christmas dinner on the 25th",o:["Cook together at the stay","Book a restaurant","Big takeaway night (if anything's open)"]}];
 /* ---------- utils ---------- */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -454,9 +470,11 @@ let tc="all",sc="edi",sortBy="pp";
 function renderVote(){const my=mine(),cv=byField("city");
  $("#cityVote").innerHTML=[["edi","e","Edinburgh","Castle, Old Town, Arthur's Seat"],["gla","g","Glasgow","Cheaper stays and trains, museums, West End"],["either","b","Either is fine","Go with the group"]].map(([k,c,n,d])=>`<button class="cv ${c}" data-city="${k}" aria-pressed="${my.city===k}"><b>${n}</b><span>${d}</span><span class="row" style="gap:3px">${(cv[k]||[]).map(w=>dot(w,24)).join("")}</span></button>`).join("");
  const L=OPTS.filter(o=>tc==="all"||o.c===tc).slice().sort((a,b)=>a.tot-b.tot),mx=Math.max(...OPTS.map(o=>o.tot)),tv=byField("travel"),best=OPTS.slice().sort((a,b)=>a.tot-b.tot)[0].id;
- $("#cmp").innerHTML=`<h3>Door to door, return, per person</h3>`+L.map(o=>`<div><span>${esc(o.k)}</span><span class="bar"><i style="width:${o.tot/mx*100}%"></i></span><b>${gbp(Math.round(o.tot))}</b></div>`).join("");
- $("#opts").innerHTML=L.map(o=>`<article class="card opt${o.id===best?" best":""}${my.travel===o.id?" mine":""}"><div class="row" style="gap:6px"><span class="pill ${o.c==="gla"?"g":"b"}">${CITY[o.c]}</span>${o.id===best?`<span class="pill r">Cheapest</span>`:""}</div><h3>${esc(o.k)}</h3><div class="price">${gbp(Math.round(o.tot))} <span class="small muted" style="font-family:Figtree;-webkit-text-fill-color:var(--ink2)">per person, return</span></div>
+ const ma=Math.max(...OPTS.map(o=>o.all));$("#cmp").innerHTML=`<h3>All-in per person: travel + 3 nights' stay (split 6 ways)</h3>`+L.slice().sort((a,b)=>a.all-b.all).map(o=>`<div><span>${esc(o.k)}</span><span class="bar"><i style="width:${o.all/ma*100}%"></i></span><b>${gbp(o.all)}</b></div>`).join("")+`<p class="small muted" style="margin:4px 0 0">Single-city routes use that city's best-value stay (Edinburgh: Newington £676; Glasgow: Calton 3BR £607). Mixed routes use the two stays shown on their cards.</p>`;
+ $("#opts").innerHTML=L.map(o=>`<article class="card opt${o.id===best?" best":""}${my.travel===o.id?" mine":""}"><div class="row" style="gap:6px"><span class="pill ${o.c==="gla"?"g":o.c==="mix"?"r":"b"}">${o.c==="mix"?"Both cities":CITY[o.c]}</span>${o.id===best?`<span class="pill r">Cheapest</span>`:""}</div><h3>${esc(o.k)}</h3><div class="price">${gbp(Math.round(o.tot))} <span class="small muted" style="font-family:Figtree;-webkit-text-fill-color:var(--ink2)">travel per person</span></div>
   <div class="brk">${o.x.map(([l,v])=>`<div><span>${esc(l.replace(/^~/,""))}</span><b>${l[0]==="~"?"~":""}${gbp(v)}</b></div>`).join("")}</div>
+  ${o.stay?`<div class="brk" style="margin-top:4px"><b style="font-size:14px">Stays (split 6 ways)</b>${o.stay.map(([c,nts,n,id,t,r])=>`<div><span>${CITY[c]}, ${esc(nts)}: <a href="https://www.airbnb.co.uk/rooms/${id}" target="_blank" rel="noopener">${esc(n)}</a> ★${esc(r)} · £${t} total</span><b>${gbp(Math.round(t/6))}</b></div>`).join("")}</div>`:`<div class="small muted">With the best-value ${CITY[o.c]} stay (${esc(BEST[o.c].n)}): <b>${gbp(Math.round(o.stayPP))}</b> each</div>`}
+  <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding-top:6px"><span class="small muted">All-in per person</span><b style="font:800 22px Gabarito,sans-serif;color:#8A2E3A">${gbp(o.all)}</b></div>
   <div class="small muted">${esc(o.time)}</div><p class="small" style="margin:0">${esc(o.note)}</p>
   <div class="row"><button class="heart" data-travel="${o.id}" aria-pressed="${my.travel===o.id}">${my.travel===o.id?"✓ My pick":"Vote this"}</button><span class="row" style="gap:3px">${(tv[o.id]||[]).map(w=>dot(w,24)).join("")}</span></div></article>`).join("");
  renderStays();
