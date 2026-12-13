@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ngeng ngeng · Edinburgh</title>
+<meta name="claude:search" content="A shared trip planner for a group of friends going to Edinburgh at Christmas. Friends sign in with their name, compare and vote on places to stay, see the day-by-day itinerary and travel options, run polls, split costs, and play party games like Werewolf, an odd-word impostor game, charades and guess-the-friend. Warm gravel and cobblestone colours with deep palm green; tabs open with a card that folds into a little car, train or plane and drives off.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Brighton stones palette (v3, from the group photo): gravel browns, cobblestone grey-rose, palm green, burgundy scarf accent */
+:root{color-scheme:light dark;
+--bg:light-dark(#F3EDE6,#1A1814);--card:light-dark(#FFFCF8,#26221D);--card2:light-dark(#F8F2EB,#2E2923);
+--ink:light-dark(#231C17,#EFE7DE);--ink2:light-dark(#5E5148,#B9AEA4);--line:light-dark(#E2D6CB,#3A332C);
+--haar:light-dark(#3E5230,#A7B98A);--haarink:light-dark(#FFFFFF,#1A1814);--red:light-dark(#7A2230,#E89AA3);
+--sand:light-dark(#E3D5C8,#3A332C);--ok:light-dark(#3E5230,#A7B98A);
+--g-sky:linear-gradient(170deg,#28331D 0%,#3E5230 34%,#5A6538 62%,#7A6252 100%);
+--g-gravel:linear-gradient(135deg,#E6D7C9,#CDB6A3 55%,#B49A84);
+--g-palm:linear-gradient(135deg,#28331D,#4E5E33);
+--tartan:repeating-linear-gradient(90deg,#A09996 0 26px,#7E7470 26px 29px,#AC9E9C 29px 55px,#7E7470 55px 58px);
+--sh:0 1px 2px rgba(35,28,23,.06),0 12px 28px -14px rgba(62,82,48,.35)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(circle,rgba(120,95,80,.11) 1px,transparent 1.6px) 0 0/7px 7px,radial-gradient(circle,rgba(255,255,255,.28) 1px,transparent 1.6px) 3px 4px/11px 11px,var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Gabarito,Figtree,sans-serif;font-weight:700;line-height:1.05;text-wrap:balance;margin:0}
+h2{font-size:clamp(28px,3.6vw,38px)}h3{font-size:21px}
+a{color:var(--haar)}.muted{color:var(--ink2)}.small{font-size:13.5px}
+.band{padding:clamp(20px,3.5vw,44px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button,input,select,textarea{font:inherit;font-size:16px}
+.btn{border:0;border-radius:12px;padding:10px 16px;min-height:44px;cursor:pointer;background:var(--g-palm);color:#fff;font-weight:600;transition:transform .15s,filter .15s}
+.btn:hover{transform:translateY(-1px);filter:brightness(1.06)}.btn:focus-visible,.chip:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.btn.red{background:linear-gradient(135deg,#5A1822,#7A2230)}.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer;font-weight:600}
+.chip[aria-pressed=true]{background:var(--haar);color:var(--haarink);border-color:var(--haar)}
+.card{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--sh)}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+input[type=text],input[type=number],textarea,select{border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;background:var(--sand);color:var(--ink)}
+.pill.r{background:#7A2230;color:#fff}.pill.g{background:#3E5230;color:#fff}
+[hidden]{display:none!important}
+.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:#1E1A16;color:#EFE7DE;padding:10px 16px;border-radius:12px;z-index:99;box-shadow:var(--sh)}
+
+/* ride: card folds into a vehicle that drives to the next tab */
+#ride{position:fixed;inset:0;z-index:80;pointer-events:none;overflow:hidden}
+#ride .fc{position:fixed;border-radius:16px;background:var(--g-gravel);box-shadow:0 18px 40px -12px rgba(35,28,23,.45);border:2px solid #FFFCF8}
+#ride .veh{position:fixed;width:150px;height:auto}
+#ride .puff{position:fixed;font:800 22px Gabarito,sans-serif;color:var(--haar);white-space:nowrap}
+[data-view].enter{animation:enter .5s cubic-bezier(.2,.8,.2,1)}
+[data-view].enter .card,[data-view].enter .gc,[data-view].enter .fact{animation:rise .55s cubic-bezier(.2,.8,.2,1) both}
+[data-view].enter .grid>*:nth-child(2),[data-view].enter .gl>*:nth-child(2){animation-delay:.05s}
+[data-view].enter .grid>*:nth-child(3),[data-view].enter .gl>*:nth-child(3){animation-delay:.1s}
+[data-view].enter .grid>*:nth-child(n+4),[data-view].enter .gl>*:nth-child(n+4){animation-delay:.15s}
+@keyframes enter{from{opacity:0;transform:translateX(-36px)}to{opacity:1;transform:none}}
+@keyframes rise{from{opacity:0;transform:translateY(18px) rotate(-1deg)}to{opacity:1;transform:none}}
+.card,.gc{transition:transform .2s,box-shadow .2s}.st:hover,.gc:hover,.opt:hover{transform:translateY(-3px) rotate(-.4deg)}
+.hcar{animation:drive 16s linear infinite}
+@keyframes drive{from{transform:translateX(-140px)}to{transform:translateX(760px)}}
+.wheel{transform-box:fill-box;transform-origin:center;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:12px;padding:10px max(4vw,16px);flex-wrap:wrap}
+.brand{font:700 26px Gabarito,serif;color:var(--haar);white-space:nowrap}
+.tabs{display:flex;gap:4px;overflow-x:auto;flex:1}
+.tabs a{flex:none;padding:8px 12px;border-radius:999px;text-decoration:none;color:var(--ink2);font-weight:600;white-space:nowrap}
+.tabs a[aria-current]{background:var(--haar);color:var(--haarink)}
+.who{margin-left:auto;display:flex;gap:8px;align-items:center}
+.dot{width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-weight:700;font-size:13px;flex:none}
+@media(max-width:760px){.top{backdrop-filter:none;background:var(--bg)}.tabs{justify-content:space-between;position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:30}.tabs a{font-size:13px;padding:10px 8px}body{padding-bottom:70px}}
+</style>
+<header class="top"><div class="wrap">
+ <span class="brand">ngeng ngeng</span>
+ <nav class="tabs" aria-label="Sections">
+  <a href="#home">Home</a><a href="#stays">Stays</a><a href="#go">Travel</a><a href="#plan">Plan</a><a href="#decide">Decide</a><a href="#games">Games</a><a href="#kitty">Kitty</a>
+ </nav>
+ <div class="who"><span id="meDot"></span><button class="chip" id="switchMe">Sign in</button></div>
+</div></header>
+
+<!-- sign-in -->
+<style>
+.gate{position:fixed;inset:0;z-index:60;background:var(--g-sky);display:grid;place-items:center;padding:20px;overflow:auto}
+.gate .box{background:var(--card);color:var(--ink);border-radius:18px;padding:26px;max-width:460px;width:100%;box-shadow:var(--sh)}
+.gate h2{color:var(--ink);margin-bottom:6px}
+</style>
+<div class="gate" id="gate" hidden><div class="box">
+ <h2>Who's this?</h2>
+ <p class="muted">Tap your name, or type it if you're not on the list. No password: we trust each other.</p>
+ <div class="row" id="gateCrew" style="margin:14px 0"></div>
+ <form id="gateForm" class="row"><input type="text" id="gateName" placeholder="Your name" maxlength="24" style="flex:1"><button class="btn">Come in</button></form>
+</div></div>
+
+<main>
+<!-- HOME -->
+<section data-view id="v-home">
+<style>
+.hero{background:var(--g-sky);color:#F3EDE6;position:relative;overflow:hidden}
+.hero .wrap{display:grid;gap:20px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:end;padding:clamp(24px,5vw,56px) max(4vw,16px) 0}
+.hero h1{font-size:clamp(38px,6vw,64px);color:#fff}
+.hero p{color:#EDE3D9;max-width:52ch}
+.hero .big{font:700 clamp(44px,6vw,72px)/1 Gabarito,serif;color:#E3CDB8}
+.ribbon{height:18px;background:var(--tartan);border-top:3px solid #9A877C}
+.sky svg{width:100%;height:auto;display:block}
+@media(max-width:760px){.hero .wrap{grid-template-columns:1fr}}
+.facts{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.fact b{display:block;font:700 28px Gabarito,serif;color:var(--haar)}
+.board li{margin:6px 0}
+</style>
+<div class="hero"><div class="wrap">
+ <div style="padding-bottom:28px">
+  <p style="margin:0 0 8px;font-weight:600;color:#E3CDB8">Thu 24 – Sun 27 December 2026</p>
+  <h1>Edinburgh, the six of us</h1>
+  <p>Vote on the stay, pick how we get there, check the plan, and bring your phone for game night.</p>
+  <div class="row" style="margin-top:14px"><span class="big" id="countdown">–</span><span id="countLab" style="color:#EDE3D9"></span></div>
+ </div>
+ <div class="sky"><svg viewBox="0 0 600 260" role="img" aria-label="Edinburgh skyline at dusk: castle on its rock, Scott Monument, Calton Hill and Arthur's Seat">
+  <circle cx="470" cy="70" r="26" fill="#E3CDB8" opacity=".85"/>
+  <path fill="#1F2817" d="M0 260 L0 200 Q80 170 140 180 L170 150 L190 150 L195 120 L210 120 L212 105 L228 105 L230 120 L250 120 L255 150 L290 160 L330 175 L360 160 L362 110 L366 90 L370 110 L372 160 L410 170 Q440 150 470 165 L475 150 L500 150 L505 165 Q540 120 570 130 Q590 150 600 160 L600 260Z"/>
+  <rect x="0" y="232" width="600" height="28" fill="#B49A84"/><rect x="0" y="232" width="600" height="3" fill="#9A877C"/>
+  <g fill="#3E5230"><path d="M560 232 q-30 -40 -50 -38 q25 8 42 36z"/><path d="M566 232 q0 -50 18 -60 q-8 25 -10 60z"/><path d="M572 232 q30 -35 28 -50 q-4 25 -22 50z"/><path d="M548 232 q-20 -20 -40 -16 q22 4 34 16z"/></g>
+  <g class="hcar"><g transform="translate(0 218)"><path d="M6 22 q0-10 10-12 l14-2 l10-9 h26 l14 10 l12 3 q6 2 6 10 v4 h-92z" fill="#7A2230"/><path d="M33 9 l8-7 h11 v7z M56 2 h9 l10 7 h-19z" fill="#E3CDB8"/><circle class="wheel" cx="26" cy="27" r="6" fill="#1E1A16" stroke="#E3CDB8" stroke-width="2" stroke-dasharray="3 3"/><circle class="wheel" cx="78" cy="27" r="6" fill="#1E1A16" stroke="#E3CDB8" stroke-width="2" stroke-dasharray="3 3"/><rect x="94" y="15" width="5" height="4" rx="1" fill="#FFE9B0"/></g><text x="18" y="214" fill="#EDE3D9" font-size="12" font-family="Figtree" font-weight="700">ngeng ngeng</text></g>
+  <g fill="#E3CDB8"><rect x="200" y="128" width="5" height="7"/><rect x="215" y="112" width="4" height="6"/><rect x="236" y="128" width="5" height="7"/><rect x="300" y="190" width="5" height="7"/><rect x="420" y="190" width="5" height="7"/><rect x="120" y="205" width="5" height="7"/><rect x="520" y="200" width="5" height="7"/></g>
+  <text x="208" y="96" fill="#EDE3D9" font-size="13" font-family="Figtree">Castle</text>
+  <text x="340" y="82" fill="#EDE3D9" font-size="13" font-family="Figtree">Scott Monument</text>
+  <text x="458" y="142" fill="#EDE3D9" font-size="13" font-family="Figtree">Calton Hill</text>
+  <text x="530" y="118" fill="#EDE3D9" font-size="13" font-family="Figtree">Arthur's Seat</text>
+ </svg></div>
+</div><div class="ribbon"></div></div>
+<div class="band"><div class="wrap" style="display:grid;gap:18px">
+ <div class="facts" id="facts"></div>
+ <div class="grid">
+  <div class="card"><h3>What we still need to decide</h3><ul class="board" id="board"></ul></div>
+  <div class="card"><h3>Christmas in Edinburgh: know this</h3><ul class="board">
+   <li><b>No trains anywhere in the UK on 25–26 Dec</b>, and buses are very thin on the 25th. A walkable stay matters.</li>
+   <li>Edinburgh Castle is closed 25–26 Dec. The Christmas market is closed on the 25th.</li>
+   <li>Daylight is roughly 08:45–15:45. Do hills in the morning.</li>
+   <li>Shops and most restaurants are shut on the 25th. Plan to cook, or book early.</li>
+  </ul></div>
+  <div class="card"><h3>Who's in</h3><div class="row" id="crewRow" style="margin-top:10px"></div><p class="small muted" style="margin-top:10px">Everyone who has signed in shows here, with how many stays they've voted on.</p></div>
+ </div>
+</div></div>
+</section>
+
+<!-- STAYS -->
+<section data-view id="v-stays" hidden>
+<style>
+.map{background:var(--g-sky);border-radius:16px;overflow:hidden}
+.map svg{width:100%;height:auto;display:block}
+.st{display:grid;gap:10px}
+.st .top2{display:flex;justify-content:space-between;gap:10px;align-items:start}
+.price{font:700 30px Gabarito,serif;color:var(--haar);line-height:1}
+.bar{height:8px;border-radius:99px;background:var(--sand);overflow:hidden}.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#3E5230,#B49A84)}
+.vote{display:flex;gap:6px;flex-wrap:wrap}.vote .chip{min-height:40px;padding:6px 12px}
+.st.off{opacity:.6}
+.num{width:26px;height:26px;border-radius:50%;background:#7A2230;color:#fff;display:inline-grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.lb li{display:flex;gap:10px;align-items:center;margin:6px 0}
+</style>
+<div class="band"><div class="wrap" style="display:grid;gap:18px">
+ <div><h2>Where we sleep, 24–27 Dec</h2><p class="muted" style="max-width:70ch">Prices are Airbnb totals for 3 nights and 6 guests, checked on 13 Dec, so they will move. Walking time is to the Royal Mile. Only 3 of Thania's 9 saved stays are still free for these dates, so 12 central flats are added for comparison.</p></div>
+ <div class="grid" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
+  <div class="map"><svg id="map" viewBox="0 0 640 400" role="img" aria-label="Map of central Edinburgh with numbered stays"></svg></div>
+  <div class="card"><h3>Group favourites so far</h3><ol class="lb" id="lb" style="padding-left:0;list-style:none"></ol><p class="small muted">Love = 2 points, OK = 1, No = −2.</p></div>
+ </div>
+ <div class="row">
+  <span class="small muted">Sort</span>
+  <button class="chip" data-sort="pp" aria-pressed="true">Cheapest each</button>
+  <button class="chip" data-sort="walk">Closest</button>
+  <button class="chip" data-sort="rating">Best rated</button>
+  <button class="chip" data-sort="score">Most loved</button>
+  <span class="small muted" style="margin-left:8px">Show</span>
+  <button class="chip" id="fAvail" aria-pressed="true">Free on our dates</button>
+  <button class="chip" id="fWish" aria-pressed="false">Thania's list only</button>
+  <label class="small row" style="gap:6px;margin-left:auto">Split between <select id="splitN" style="width:auto"><option>5</option><option selected>6</option></select></label>
+ </div>
+ <div class="grid" id="stays"></div>
+</div></div>
+</section>
+
+<!-- GETTING THERE -->
+<section data-view id="v-go" hidden>
+<style>
+.opt{display:grid;gap:8px}.opt .price{font-size:34px}
+.legs{display:grid;gap:4px;font-size:15px}
+.best{outline:2px solid #7A2230}
+.cmp{display:grid;gap:8px}.cmp div{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 4em;gap:10px;align-items:center;font-size:14px}
+</style>
+<div class="band"><div class="wrap" style="display:grid;gap:18px">
+ <div><h2>Getting there and back</h2><p class="muted" style="max-width:70ch">Out on Thu 24, back on Sun 27. Prices are per person and were checked on Trip.com on 13 Dec for 5 adults. Flights are <b>return fares</b>. Trains are two singles added together. Budget fares only include a small under-seat bag.</p></div>
+ <div class="card cmp" id="cmp"></div>
+ <div class="grid" id="opts"></div>
+ <div class="card"><h3>Rail on our dates</h3><ul>
+  <li><b>24 Dec:</b> Doncaster is closed, so every King's Cross train to Edinburgh includes a replacement bus. Trains finish early.</li>
+  <li><b>25–26 Dec:</b> no trains at all.</li>
+  <li><b>27 Dec:</b> later starts. Avanti runs buses between Edinburgh and Carlisle, so for the trip home use King's Cross trains, which run direct.</li>
+ </ul></div>
+</div></div>
+</section>
+
+<!-- ITINERARY -->
+<section data-view id="v-plan" hidden>
+<style>
+.days{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.day h3{margin-bottom:2px}.day .sub{color:var(--ink2);font-size:14px;margin-bottom:10px}
+.it{display:grid;grid-template-columns:3.4em minmax(0,1fr) auto;gap:8px;padding:8px 0;border-top:1px solid var(--line);align-items:start}
+.it time{font-weight:700;color:var(--haar)}.it .n{font-weight:600}.it .d{font-size:13.5px;color:var(--ink2)}
+.like{border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:999px;padding:4px 10px;min-height:36px;cursor:pointer;font-size:13px;font-weight:600}
+.like[aria-pressed=true]{background:#7A2230;color:#fff;border-color:#7A2230}
+.day{border-top:6px solid #3E5230}
+</style>
+<div class="band"><div class="wrap" style="display:grid;gap:18px">
+ <div><h2>The plan, day by day</h2><p class="muted" style="max-width:70ch">This is a draft built around Christmas closures and short daylight. Tap ♥ on what you're keen on, or add an idea to a day. Times shift once we pick the stay and how we travel.</p></div>
+ <div class="days" id="days"></div>
+ <form class="card row" id="addIt"><b>Add an idea</b>
+  <select id="itDay" style="width:auto"><option value="0">Thu 24</option><option value="1">Fri 25</option><option value="2">Sat 26</option><option value="3">Sun 27</option></select>
+  <input type="text" id="itTime" placeholder="15:00" maxlength="5" style="width:6em">
+  <input type="text" id="itText" placeholder="e.g. hot chocolate at…" maxlength="80" style="flex:1;min-width:12em">
+  <button class="btn">Add</button></form>
+</div></div>
+</section>
+
+<!-- DECIDE -->
+<section data-view id="v-decide" hidden>
+<style>
+.poll{display:grid;gap:8px}
+.po{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 10px;cursor:pointer;background:var(--card2);color:var(--ink);text-align:left;min-height:44px}
+.po[aria-pressed=true]{border-color:var(--haar);box-shadow:inset 0 0 0 2px var(--haar)}
+.po .bar{grid-column:1/-1}
+.msgs{display:grid;gap:8px;max-height:420px;overflow:auto}
+.msg{display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px}.msg p{margin:0;background:var(--card2);color:var(--ink);border-radius:12px;padding:8px 12px}
+</style>
+<div class="band"><div class="wrap" style="display:grid;gap:18px">
+ <h2>Decide together</h2>
+ <div class="grid" id="polls"></div>
+ <form class="card" id="newPoll" style="display:grid;gap:8px"><h3>Ask the group</h3>
+  <input type="text" id="pq" placeholder="Question" maxlength="90">
+  <input type="text" id="po" placeholder="Options, separated by commas" maxlength="200">
+  <button class="btn">Add poll</button></form>
+ <div class="card" style="display:grid;gap:10px"><h3>Group chat</h3><div class="msgs" id="msgs"></div>
+  <form id="chat" class="row"><input type="text" id="chatIn" placeholder="Say something…" maxlength="300" style="flex:1"><button class="btn">Send</button></form></div>
+</div></div>
+</section>
+
+<!-- GAMES -->
+<section data-view id="v-games" hidden>
+<style>
+.gl{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr))}
+.gc{cursor:pointer;text-align:left;display:grid;gap:6px;border:0;border-radius:16px;padding:20px;min-height:150px;color:#fff;box-shadow:var(--sh)}
+.gc b{font:700 26px Gabarito,serif}.gc span{color:#F4EEE7;font-size:14.5px}
+.g1{background:linear-gradient(150deg,#1E1A16,#3E5230)}.g2{background:linear-gradient(150deg,#4A141C,#7A2230)}.g3{background:linear-gradient(150deg,#3E5230,#5E6E3C)}.g4{background:linear-gradient(150deg,#6B5446,#7A6252)}.g5{background:linear-gradient(150deg,#4A5A3A,#72774E)}.g6{background:linear-gradient(150deg,#4E3A33,#7A5C4B)}.g7{background:linear-gradient(150deg,#2E2823,#7A6252)}
+.stage{display:grid;gap:14px}
+.secret{background:var(--g-sky);color:#fff;border-radius:18px;padding:28px;text-align:center;min-height:220px;display:grid;place-items:center;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.secret .w{font:700 clamp(34px,7vw,60px)/1.05 Gabarito,serif;color:#fff}
+.secret .hint{color:#EDE3D9}
+.bigcard{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:clamp(22px,5vw,44px);text-align:center;font:700 clamp(26px,4.5vw,40px)/1.15 Gabarito,serif;min-height:200px;display:grid;place-items:center;box-shadow:var(--sh)}
+.heads{background:linear-gradient(150deg,#4A141C,#7A2230);color:#fff;border-radius:18px;min-height:56vh;display:grid;place-items:center;text-align:center;padding:20px}
+.heads .w{font:700 clamp(40px,9vw,90px)/1 Gabarito,serif;color:#fff}
+.timer{font:700 22px Figtree;color:#fff}
+.back{justify-self:start}
+</style>
+<div class="band"><div class="wrap" style="display:grid;gap:18px">
+ <div id="gHead"><h2>Game night</h2><p class="muted" style="max-width:70ch">Low-tech games for the flat. For secret-role games, one person deals from their phone and everyone opens their own role on their own phone. No peeking at other phones: honour system.</p></div>
+ <div class="gl" id="gList"></div>
+ <div class="stage" id="gStage" hidden></div>
+</div></div>
+</section>
+
+<!-- KITTY -->
+<section data-view id="v-kitty" hidden>
+<style>
+.kg{display:grid;gap:16px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+@media(max-width:860px){.kg{grid-template-columns:1fr}}
+.ex{display:grid;grid-template-columns:30px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.ex .sub{font-size:13.5px;color:var(--ink2)}
+.del{border:0;background:none;color:var(--ink2);cursor:pointer;min-height:36px;min-width:36px}
+.bal{display:grid;gap:10px}.bal .b{display:grid;grid-template-columns:30px minmax(0,7em) minmax(0,1fr) auto;gap:10px;align-items:center}
+.half{height:10px;border-radius:99px;background:var(--sand);position:relative;overflow:hidden}
+.half i{position:absolute;top:0;bottom:0;border-radius:99px}
+.split{display:grid;gap:6px}.split label{display:grid;grid-template-columns:minmax(0,1fr) 7em;gap:8px;align-items:center}
+.sum{font:700 30px Gabarito,sans-serif;color:var(--haar)}
+.settle li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
+</style>
+<div class="band"><div class="wrap" style="display:grid;gap:16px">
+ <div><h2>Kitty</h2><p class="muted" style="max-width:70ch">Like Splitwise: log who paid and who it was for, and the app works out who owes whom. When someone pays someone back, record it and the balances update.</p></div>
+ <div class="kg">
+  <div style="display:grid;gap:16px;align-content:start">
+   <form class="card" id="exF" style="display:grid;gap:10px"><h3>Add an expense</h3>
+    <div class="row"><input type="text" id="exWhat" placeholder="What for (Airbnb, groceries…)" maxlength="60" style="flex:2;min-width:12em"><input type="number" id="exAmt" placeholder="Amount £" step="0.01" min="0" inputmode="decimal" style="flex:1;min-width:7em"></div>
+    <label class="row small">Paid by <select id="exBy" style="width:auto;flex:1"></select></label>
+    <div class="row"><span class="small muted">Split</span><button type="button" class="chip" data-mode="eq" aria-pressed="true">Equally</button><button type="button" class="chip" data-mode="ex" aria-pressed="false">Exact amounts</button></div>
+    <div id="exFor"></div>
+    <button class="btn">Add expense</button></form>
+   <form class="card" id="payF" style="display:grid;gap:10px"><h3>Record a payment</h3>
+    <div class="row"><select id="payFrom" style="width:auto;flex:1"></select><span>paid</span><select id="payTo" style="width:auto;flex:1"></select></div>
+    <div class="row"><input type="number" id="payAmt" placeholder="Amount £" step="0.01" min="0" inputmode="decimal" style="flex:1"><button class="btn">Record</button></div></form>
+   <div class="card"><div class="row" style="justify-content:space-between"><h3>Activity</h3><select id="exFilter" style="width:auto"></select></div><div id="exList" style="margin-top:8px"></div></div>
+  </div>
+  <div style="display:grid;gap:16px;align-content:start">
+   <div class="card"><div class="small muted">Total trip spend</div><div class="sum" id="exTotal">£0</div><div class="small muted" id="exMine"></div></div>
+   <div class="card"><h3>Balances</h3><p class="small muted" style="margin:4px 0 10px">Green gets money back, red owes.</p><div class="bal" id="bal"></div></div>
+   <div class="card"><h3>Settle up</h3><p class="small muted" style="margin:4px 0">The fewest payments that clear everything.</p><ul class="settle" id="settle" style="padding-left:0;list-style:none"></ul></div>
+  </div>
+ </div>
+</div></div>
+</section>
+</main>
+
+<script>
+{
+/* ---------- data ---------- */
+const CREW=[{id:"ejak",n:"Ejak",c:"#3E5A86"},{id:"fathin",n:"Fathin",c:"#2F6B5A"},{id:"thania",n:"Thania",c:"#A23C55"},{id:"ocha",n:"Ocha",c:"#86581C"},{id:"wisnu",n:"Wisnu",c:"#7A5C4B"},{id:"anin",n:"Anin",c:"#A5432A"}];
+const COLS=["#3E5A86","#2F6B5A","#A23C55","#86581C","#7A5C4B","#A5432A","#3E5230","#4A141C"];
+const ST=[
+{id:"1705347359993818694",n:"Castle View flat, Bread Street",a:"Old Town / West Port",lat:55.94512,lng:-3.20316,t:null,r:4.82,rv:43,ok:0,rm:"2 bedrooms · 4 beds · 2 baths",m:.9,w:1,note:"Not free for 24–27 Dec"},
+{id:"1602832960229235059",n:"2-bed home near Linlithgow Palace",a:"Linlithgow Bridge",lat:55.9767,lng:-3.6274,t:384,r:4.3,rv:20,ok:1,rm:"2 bedrooms · 3 beds · 1 bath",m:27.3,w:1,note:"Needs a car: no trains on 25–26 Dec"},
+{id:"1751330477755968357",n:"3-bed caravan, 25 Gleneagles",a:"Seton Sands park",lat:55.972,lng:-2.9299,t:null,r:5,rv:3,ok:0,rm:"3 bedrooms · 6 beds · 2 baths",m:16.4,w:1,note:"Not free for 24–27 Dec"},
+{id:"1089936794159968620",n:"AberLady Caravan 111",a:"Seton Sands park",lat:55.9721,lng:-2.9298,t:437,r:4.8,rv:100,ok:1,rm:"2 bedrooms · 4 beds · 1 bath",m:16.4,w:1,note:"Caravan, 30 min drive; no transport on the 25th"},
+{id:"616308069219494194",n:"2-bed flat near Dunfermline station",a:"Rosyth, Fife",lat:56.06687,lng:-3.44931,t:null,r:4.79,rv:413,ok:0,rm:"2 bedrooms · 3 beds · 1 bath",m:20.7,w:1,note:"Not free for 24–27 Dec"},
+{id:"1488692552557157171",n:"3-bed family house, Whitburn",a:"Whitburn",lat:55.8632,lng:-3.70101,t:356,r:4.38,rv:22,ok:1,rm:"3 bedrooms · 4 beds · 1 bath",m:33.2,w:1,note:"Cheapest free one, but 40 min drive away"},
+{id:"1663037537883566596",n:"Rivendale Lodge",a:"Port Seton",lat:55.97264,lng:-2.94684,t:null,r:4.94,rv:15,ok:0,rm:"3 bedrooms · 4 beds · 2 baths",m:15.4,w:1,note:"Not free for 24–27 Dec"},
+{id:"1241070056451730990",n:"Cosy Festive Break tiny home",a:"Seton Sands park",lat:55.9721,lng:-2.9312,t:null,r:4.89,rv:115,ok:0,rm:"3 bedrooms · 5 beds · 1.5 baths",m:16.4,w:1,note:"Not free for 24–27 Dec"},
+{id:"49727397",n:"Deluxe 8-berth static home",a:"Seton Sands park",lat:55.97205,lng:-2.93131,t:null,r:4.77,rv:215,ok:0,rm:"3 bedrooms · 11 beds · 1.5 baths",m:16.4,w:1,note:"Not free for 24–27 Dec"},
+{id:"1838349516259816088",n:"Stylish 3-bed home",a:"Leith Walk / Pilrig",lat:55.9653,lng:-3.1556,t:451,r:null,rv:0,ok:1,rm:"3 bedrooms · 4 beds · 1 bath",m:2.8,w:0,note:"Cheapest in the city, but brand new with no reviews"},
+{id:"1092521026680104650",n:"Sunny city-centre flat",a:"Newington",lat:55.9441,lng:-3.1851,t:676,r:4.83,rv:71,ok:1,rm:"2 bedrooms · 3 beds · 1 bath",m:.7,w:0,note:"Best value in the centre; halal food on the doorstep (Nicolson St)"},
+{id:"1576948959892697569",n:"3-bed house near Saughton tram",a:"Corstorphine",lat:55.9382,lng:-3.292,t:685,r:4.75,rv:55,ok:1,rm:"3 bedrooms · 3 beds · 1.5 baths",m:6.4,w:0,note:"Tram to the airport, but too far to walk in on the 25th"},
+{id:"1744657944897697142",n:"The Tartan, sleeps 6",a:"Tollcross",lat:55.94343,lng:-3.20471,t:717,r:4.27,rv:15,ok:1,rm:"2 bedrooms · 4 beds · 1 bath",m:1.1,w:0,note:"Lowest rating of the central ones"},
+{id:"45090358",n:"Central quiet traditional apartment",a:"Canonmills / New Town",lat:55.9625,lng:-3.1963,t:741,r:4.9,rv:226,ok:1,rm:"2 bedrooms · 3 beds · 1 bath",m:1.5,w:0,note:"Top guest favourite, 226 reviews"},
+{id:"1719020450532958935",n:"Spacious New Town 3BR",a:"West End",lat:55.94832,lng:-3.21529,t:865,r:4.75,rv:8,ok:1,rm:"3 bedrooms · 3 double beds · 2 baths",m:1.5,w:0,note:"A double bed per room, 2 baths"},
+{id:"1257161738832846027",n:"JOIVY 3BR flat, Haymarket",a:"Haymarket",lat:55.9468,lng:-3.2137,t:890,r:4.41,rv:58,ok:1,rm:"3 bedrooms · 3 beds · 2 baths",m:1.4,w:0,note:"Next to Haymarket station and the airport tram"},
+{id:"33763985",n:"Holyrood Skyline apartment",a:"Holyrood / Canongate",lat:55.94924,lng:-3.18042,t:894,r:4.59,rv:91,ok:1,rm:"2 bedrooms · 4 beds · 2 baths",m:.7,w:0,note:"Arthur's Seat views, foot of the Royal Mile"},
+{id:"641145293219316993",n:"Ann House, 3 bed with lift",a:"Stockbridge",lat:55.9583,lng:-3.21491,t:913,r:4.45,rv:139,ok:1,rm:"3 bedrooms · 3 king beds · 2 baths",m:1.8,w:0,note:"Lift for suitcases; lovely village feel"},
+{id:"1815840096584236348",n:"Spacious 3BR 3BA by the Castle",a:"Old Town / West Port",lat:55.94601,lng:-3.20455,t:942,r:null,rv:0,ok:1,rm:"3 bedrooms · 4 beds · 3 baths",m:.9,w:0,note:"A bathroom per room; new, no reviews"},
+{id:"1385533790909419167",n:"Royal Mile neighbour, 2 bed 2 bath",a:"Old Town",lat:55.95058,lng:-3.18589,t:945,r:4.69,rv:39,ok:1,rm:"2 bedrooms · 3 beds · 2 baths",m:.34,w:0,note:"Steps from Waverley station"},
+{id:"36953551",n:"Heart of Old Town, Blair St",a:"Old Town",lat:55.9491,lng:-3.1876,t:990,r:4.92,rv:249,ok:1,rm:"2 bedrooms · 4 beds · 1 bath",m:.22,w:0,note:"Most central and best reviewed; priciest"}];
+ST.forEach(s=>{s.walk=Math.round(s.m*16.25)});
+const OPTS=[
+{id:"gla",k:"✈ Fly to Glasgow",pp:78,best:1,legs:["Thu 24: easyJet Luton 07:05 → Glasgow 08:25","Sun 27: easyJet Glasgow 18:30 → Luton 19:40"],plus:"Cheapest option, and you land early. Glasgow to Edinburgh is 50 min by train, but only on the 24th and 27th.",time:"1h20 flight + airport transfers"},
+{id:"edi-f",k:"✈ Fly to Edinburgh",pp:102,legs:["Thu 24: easyJet Stansted 16:15 → Edinburgh 17:30","Sun 27: easyJet Edinburgh 19:25 → Stansted 20:45"],plus:"£93 if you fly home at 07:40 on the 27th. A morning flight out also exists: Gatwick 06:25, from about £93. Add cabin bags and the tram (about £7.50).",time:"1h15 flight + transfers"},
+{id:"edi-t",k:"🚆 Train to Edinburgh (cheap)",pp:110,legs:["Thu 24: King's Cross 06:00 → 12:30 (bus section, 2 changes)","Sun 27: King's Cross direct 17:30 or 18:00, about 4.5 h"],plus:"£47.60 out + £62.30 back. City centre to city centre, bags included, no airports.",time:"6.5 h out, 4.5 h back"},
+{id:"edi-td",k:"🚆 Train to Edinburgh (direct)",pp:147,legs:["Thu 24: Euston 06:33 → 12:20, direct","Sun 27: King's Cross direct, evening"],plus:"£85 out. No replacement bus, so it's the easiest way to arrive by lunch.",time:"5h47 out, 4.5 h back"},
+{id:"coach",k:"🚌 Coach",pp:83,legs:["Victoria Coach Station ⇄ Edinburgh bus station","About 9–10 h each way"],plus:"About £47 out and £36 back per person. Cheap, but it costs you most of two days.",time:"9–10 h each way"}];
+const PLAN=[
+{lab:"Thu 24",sub:"Arrive, Old Town, Christmas lights",it:[["AM","Travel up","Flight or train (see Travel)"],["14:00","Drop bags, check in","Check-in time depends on the stay"],["14:45","Royal Mile & St Giles'","Walk down from the castle esplanade"],["15:30","Victoria St & Grassmarket","Last shopping before Christmas"],["17:00","Christmas market & Big Wheel","Princes St Gardens; check Christmas Eve hours"],["19:30","Dinner out","Halal options around Nicolson St and Leith Walk"]]},
+{lab:"Fri 25",sub:"Christmas Day: hills, slow, cook together",it:[["09:30","Christmas breakfast at the stay",""],["10:30","Arthur's Seat hike","About 2 h; muddy, go in daylight"],["13:00","Holyrood & Dunbar's Close garden","Outside only; the palace is closed"],["15:15","Calton Hill at sunset","Sun sets around 15:45"],["17:30","Cook Christmas dinner together","Shops shut: buy food on the 24th"],["20:00","Game night: Werewolf","See Games"]]},
+{lab:"Sat 26",sub:"Boxing Day: New Town, villages, market",it:[["10:00","Dean Village & Water of Leith","Walk on to Stockbridge"],["11:30","Circus Lane, Stockbridge","Photo street"],["13:00","Lunch",""],["14:30","National Museum of Scotland","Free; check Boxing Day hours"],["16:30","Christmas market or George St lights","Ice rink is ticketed"],["20:00","Game night: Kepo & Impostor",""]]},
+{lab:"Sun 27",sub:"Check out, last walk, home",it:[["10:30","Check out","Ask to leave bags"],["11:30","Castle (open again) or Princes St","Book a castle time slot"],["14:00","Late lunch",""],["17:30","Head home","Evening train from Waverley or flight"]]}];
+const POLLS=[
+{id:"dest",q:"Where's our base?",o:["Edinburgh","Glasgow","Edinburgh, with a Glasgow day on the 27th"]},
+{id:"how",q:"How do we get there?",o:["Fly to Glasgow (£78)","Fly to Edinburgh (~£102)","Train (£110)","Coach (~£83)"]},
+{id:"budget",q:"Max we each pay for the stay (3 nights)",o:["Up to £80","Up to £120","Up to £160"]},
+{id:"dinner",q:"Christmas dinner on the 25th",o:["Cook together at the stay","Book a restaurant","Big takeaway night (if anything's open)"]}];
+
+/* ---------- utils ---------- */
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ls={get(k,d){try{const v=localStorage.getItem("ngeng2-"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("ngeng2-"+k,JSON.stringify(v))}catch(e){}}};
+const slug=n=>n.trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,20)||"guest";
+const gbp=n=>"£"+(Math.round(n*100)/100).toLocaleString("en-GB",{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+let tt;function toast(t){let e=$(".toast");if(!e){e=document.createElement("div");e.className="toast";e.setAttribute("role","status");document.body.append(e)}e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,2600)}
+
+/* ---------- state ---------- */
+const S={crew:{},comments:[],polls:[],expenses:[],itin:[],deal:null,kepo:{}};
+let db=null,me=ls.get("me",null);
+function people(){const m=new Map(CREW.map(p=>[p.id,{...p}]));let i=0;for(const [id,c] of Object.entries(S.crew)){if(!m.has(id)&&c&&typeof c.name==="string")m.set(id,{id,n:c.name.slice(0,24),c:COLS[(6+i++)%COLS.length]})}return [...m.values()]}
+const P=id=>people().find(p=>p.id===id)||{id,n:id,c:"#3E5230"};
+const dot=(id,sz)=>{const p=P(id);return `<span class="dot" style="background:${p.c}${sz?`;width:${sz}px;height:${sz}px`:""}" title="${esc(p.n)}">${esc(p.n[0]||"?")}</span>`};
+const mine=()=>S.crew[me]||{};
+let q=Promise.resolve();
+function saveMine(patch){if(!me)return gate();const cur={...mine(),...patch,name:P(me).n,at:Date.now()};S.crew[me]=cur;render();
+ if(db)q=q.then(()=>db.doc("crew/"+me).set(cur)).catch(fail);else ls.set("state",S)}
+function addDoc(col,data){if(!me)return gate();data.who=me;data.at=Date.now();
+ if(db)db.collection(col).add(data).catch(fail);else{data.id="l"+Date.now();S[col==="poll"?"polls":col].push(data);ls.set("state",S);render()}}
+function delDoc(col,id){if(db)db.doc(col+"/"+id).delete().catch(fail);else{const k=col==="poll"?"polls":col;S[k]=S[k].filter(x=>x.id!==id);ls.set("state",S);render()}}
+function fail(e){const c=e&&e.code;toast(c==="permission_denied"||c==="invalid_argument"?"You can look but not vote yet: ask Ejak to invite you as an editor":c==="quota_exceeded"?"Storage is full":"Couldn't save, try again")}
+
+/* ---------- sign-in ---------- */
+function gate(){$("#gateCrew").innerHTML=people().map(p=>`<button class="chip" data-me="${esc(p.id)}">${dot(p.id,24)} ${esc(p.n)}</button>`).join("");$("#gate").hidden=false}
+$("#gateCrew").addEventListener("click",e=>{const b=e.target.closest("[data-me]");if(b)setMe(b.dataset.me)});
+$("#gateForm").addEventListener("submit",e=>{e.preventDefault();const n=$("#gateName").value.trim();if(!n)return;const hit=people().find(p=>p.n.toLowerCase()===n.toLowerCase());const id=hit?hit.id:slug(n);if(!hit){S.crew[id]={name:n.slice(0,24),at:Date.now()};if(db)db.doc("crew/"+id).set(S.crew[id]).catch(fail)}setMe(id)});
+function setMe(id){me=id;ls.set("me",id);$("#gate").hidden=true;render();toast("Hi "+P(id).n+"!")}
+$("#switchMe").addEventListener("click",gate);
+
+/* ---------- home ---------- */
+function stayScores(){const r={};ST.forEach(s=>r[s.id]={s:0,love:[],ok:[],no:[]});const W={love:2,ok:1,no:-2};
+ for(const [w,c] of Object.entries(S.crew)){for(const [sid,v] of Object.entries(c.votes||{})){if(r[sid]&&W[v]!=null){r[sid].s+=W[v];r[sid][v].push(w)}}}return r}
+function tally(p){const t=p.o.map(()=>[]);for(const [w,c] of Object.entries(S.crew)){const v=(c.polls||{})[p.id];if(v!=null&&t[v])t[v].push(w)}return t}
+function allPolls(){return POLLS.concat(S.polls.filter(p=>typeof p.q==="string"&&Array.isArray(p.o)).map(p=>({id:"u-"+p.id,_id:p.id,q:p.q,o:p.o.map(String).slice(0,6),who:p.who,custom:1})))}
+function renderHome(){const t=new Date("2026-12-24T07:00:00Z")-Date.now(),d=Math.max(0,Math.ceil(t/864e5));$("#countdown").textContent=d;$("#countLab").textContent=d===1?"day to go":"days to go";
+ const sc=stayScores(),top=ST.filter(s=>s.ok).sort((a,b)=>sc[b.id].s-sc[a.id].s)[0],tv=sc[top.id].s>0;
+ const cheap=ST.filter(s=>s.ok&&!s.w).sort((a,b)=>a.t-b.t)[0];
+ $("#facts").innerHTML=[[gbp(78),"cheapest way up and back, per person (fly to Glasgow)"],[gbp(Math.round(676/6)),"each for 3 nights in the best-value central flat (Newington)"],[ST.filter(s=>s.ok).length+" stays","free for our dates (3 from Thania's list + 12 central)"],[tv?esc(top.n):"No votes yet","current favourite stay"]].map(([b,l])=>`<div class="card fact"><b>${b}</b><span class="muted">${l}</span></div>`).join("");
+ const hp=allPolls().slice(0,4).map(p=>{const tl=tally(p),n=tl.reduce((a,x)=>a+x.length,0);let best=-1,bi=-1;tl.forEach((x,i)=>{if(x.length>best){best=x.length;bi=i}});return `<li><b>${esc(p.q)}</b> <span class="muted">${n?`leading: ${esc(p.o[bi])} (${best} of ${n})`:"no votes yet"}</span></li>`}).join("");
+ $("#board").innerHTML=hp+`<li><b>Which stay?</b> <span class="muted">${tv?esc(top.n)+" leads":"vote in Stays"}</span></li>`;
+ $("#crewRow").innerHTML=people().map(p=>{const v=Object.keys((S.crew[p.id]||{}).votes||{}).length;return `<span class="row" style="gap:6px">${dot(p.id)}<span>${esc(p.n)} <span class="small muted">${S.crew[p.id]?v+" votes":"not in yet"}</span></span></span>`}).join("");
+ $("#meDot").innerHTML=me?dot(me):"";$("#switchMe").textContent=me?P(me).n+" · switch":"Sign in"}
+
+/* ---------- stays ---------- */
+let sortBy="pp",fAvail=true,fWish=false;
+function proj(lat,lng){return [ (lng+3.245)/0.11*640, (55.972-lat)/0.04*400 ]}
+function renderMap(){const s=$("#map");const L=[["Castle",55.9486,-3.1999],["Royal Mile",55.9495,-3.1910],["Waverley",55.9520,-3.1890],["Calton Hill",55.9554,-3.1826],["Arthur's Seat",55.9441,-3.1618],["Leith",55.9755,-3.1700],["Haymarket",55.9457,-3.2184]];
+ let h=`<rect width="640" height="400" fill="transparent"/><path d="M${proj(55.9486,-3.1999)} L${proj(55.9495,-3.1910)} L${proj(55.9527,-3.1722)}" stroke="#E3CDB8" stroke-width="4" stroke-linecap="round" fill="none" opacity=".7"/>`;
+ h+=`<path d="M${proj(55.9441,-3.1618).map(v=>v-30).join(",")} q30 -40 60 0 q20 30 -10 40z" fill="#5E6E3C" opacity=".6"/>`;
+ L.forEach(([n,a,b],k)=>{const [x,y]=proj(a,b);h+=`<circle cx="${x}" cy="${y}" r="5" fill="#E3CDB8"/><text x="${x+8}" y="${k===1||k===6?y+26:y-10}" fill="#F3EDE6" font-size="14" font-family="Figtree">${n}</text>`});
+ list().forEach((st,i)=>{const [x,y]=proj(st.lat,st.lng);if(x<0||x>640||y<0||y>400)return;h+=`<g><circle cx="${x}" cy="${y}" r="13" fill="${st.ok?"#7A2230":"#6E645E"}" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y+4.5}" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="700" font-family="Figtree">${i+1}</text></g>`});
+ h+=`<text x="12" y="388" fill="#EDE3D9" font-size="12.5" font-family="Figtree">Out-of-town stays (Port Seton, Linlithgow, Whitburn, Fife) sit off this map</text>`;s.innerHTML=h}
+function list(){const sc=stayScores(),n=+$("#splitN").value;return ST.filter(s=>(!fAvail||s.ok)&&(!fWish||s.w)).map(s=>({...s,pp:s.t?s.t/n:1e9,sc:sc[s.id]})).sort((a,b)=>sortBy==="pp"?a.pp-b.pp:sortBy==="walk"?a.m-b.m:sortBy==="rating"?(b.r||0)-(a.r||0):b.sc.s-a.sc.s)}
+function renderStays(){const L=list(),n=+$("#splitN").value,maxW=60,my=(mine().votes)||{};
+ $("#stays").innerHTML=L.map((s,i)=>{const v=my[s.id];return `<article class="card st${s.ok?"":" off"}">
+  <div class="top2"><div class="row" style="gap:8px;flex-wrap:nowrap"><span class="num">${i+1}</span><div><h3>${esc(s.n)}</h3><div class="small muted">${esc(s.a)}${s.w?" · Thania's list":""}</div></div></div>
+  <div style="text-align:right">${s.t?`<div class="price">${gbp(Math.round(s.t/n))}</div><div class="small muted">each · ${gbp(s.t)} total</div>`:`<span class="pill r">Not free</span>`}</div></div>
+  <div class="small">${esc(s.rm)} · ${s.r?`★ ${s.r} (${s.rv})`:"New, no reviews"}</div>
+  <div class="small"><b>${s.walk>90?s.m+" km":s.walk+" min walk"}</b> to the Royal Mile</div><div class="bar" aria-hidden="true"><i style="width:${Math.max(4,100-Math.min(100,s.walk/maxW*100))}%"></i></div>
+  <div class="small muted">${esc(s.note)}</div>
+  <div class="vote">${["love","ok","no"].map(k=>`<button class="chip" data-v="${k}" data-s="${s.id}" aria-pressed="${v===k}">${k==="love"?"♥ Love":k==="ok"?"OK":"No"}</button>`).join("")}
+   <span class="row" style="gap:3px;margin-left:auto">${s.sc.love.concat(s.sc.ok).map(w=>dot(w,22)).join("")}</span></div>
+  <a class="small" href="https://www.airbnb.co.uk/rooms/${s.id}?check_in=2026-12-24&check_out=2026-12-27&adults=6" target="_blank" rel="noopener">Open on Airbnb</a></article>`}).join("")||`<p class="muted">Nothing matches these filters.</p>`;
+ const sc=stayScores(),top=ST.filter(s=>sc[s.id].s!==0).sort((a,b)=>sc[b.id].s-sc[a.id].s).slice(0,5);
+ $("#lb").innerHTML=top.length?top.map(s=>`<li><b style="font:700 22px Gabarito,serif;color:var(--haar)">${sc[s.id].s}</b><span style="flex:1">${esc(s.n)}</span><span class="row" style="gap:3px">${sc[s.id].love.map(w=>dot(w,22)).join("")}</span></li>`).join(""):`<li class="muted">No votes yet. Be the first: tap ♥ on a stay below.</li>`;
+ renderMap()}
+$("#stays").addEventListener("click",e=>{const b=e.target.closest("[data-v]");if(!b)return;const v={...(mine().votes||{})};v[b.dataset.s]=v[b.dataset.s]===b.dataset.v?null:b.dataset.v;if(!v[b.dataset.s])delete v[b.dataset.s];saveMine({votes:v})});
+$$("[data-sort]").forEach(b=>b.addEventListener("click",()=>{sortBy=b.dataset.sort;$$("[data-sort]").forEach(x=>x.setAttribute("aria-pressed",x===b));renderStays()}));
+$("#fAvail").addEventListener("click",e=>{fAvail=!fAvail;e.currentTarget.setAttribute("aria-pressed",fAvail);renderStays()});
+$("#fWish").addEventListener("click",e=>{fWish=!fWish;e.currentTarget.setAttribute("aria-pressed",fWish);renderStays()});
+$("#splitN").addEventListener("change",renderStays);
+
+/* ---------- getting there ---------- */
+function renderGo(){const mx=Math.max(...OPTS.map(o=>o.pp));
+ $("#cmp").innerHTML=`<h3>Per person, there and back</h3>`+OPTS.slice().sort((a,b)=>a.pp-b.pp).map(o=>`<div><span>${esc(o.k)}</span><span class="bar"><i style="width:${o.pp/mx*100}%"></i></span><b>${gbp(o.pp)}</b></div>`).join("");
+ $("#opts").innerHTML=OPTS.map(o=>`<article class="card opt${o.best?" best":""}">${o.best?`<span class="pill r" style="justify-self:start">Cheapest smart pick</span>`:""}<h3>${esc(o.k)}</h3><div class="price">${gbp(o.pp)} <span class="small muted" style="font-family:Figtree">per person</span></div><div class="legs">${o.legs.map(l=>`<span>${esc(l)}</span>`).join("")}</div><div class="small muted">${esc(o.time)}</div><p class="small" style="margin:0">${esc(o.plus)}</p></article>`).join("")}
+
+/* ---------- itinerary ---------- */
+function renderPlan(){const likes=id=>Object.entries(S.crew).filter(([w,c])=>(c.likes||[]).includes(id)).map(([w])=>w);const my=new Set(mine().likes||[]);
+ $("#days").innerHTML=PLAN.map((d,di)=>{const extra=S.itin.filter(x=>+x.day===di&&typeof x.text==="string").map(x=>[String(x.time||"").slice(0,5),x.text,"Idea from "+P(x.who).n,"u"+x.id,x]);
+  const rows=d.it.map((x,j)=>[x[0],x[1],x[2],"p"+di+"-"+j]).concat(extra).sort((a,b)=>{const t=s=>/^\d/.test(s)?s:s==="AM"?"08:00":"99";return t(a[0]).localeCompare(t(b[0]))});
+  return `<article class="card day"><h3>${d.lab}</h3><div class="sub">${esc(d.sub)}</div>${rows.map(r=>{const L=likes(r[3]);return `<div class="it"><time>${esc(r[0])}</time><div><div class="n">${esc(r[1])}</div>${r[2]?`<div class="d">${esc(r[2])}</div>`:""}${r[4]&&r[4].who===me?`<button class="del small" data-delit="${esc(r[4].id)}">remove</button>`:""}</div><button class="like" data-like="${r[3]}" aria-pressed="${my.has(r[3])}">♥ ${L.length||""}</button></div>`}).join("")}</article>`}).join("")}
+$("#days").addEventListener("click",e=>{const b=e.target.closest("[data-like]");if(b){const s=new Set(mine().likes||[]);s.has(b.dataset.like)?s.delete(b.dataset.like):s.add(b.dataset.like);saveMine({likes:[...s]});return}const d=e.target.closest("[data-delit]");if(d)delDoc("itin",d.dataset.delit)});
+$("#addIt").addEventListener("submit",e=>{e.preventDefault();const t=$("#itText").value.trim();if(!t)return;addDoc("itin",{day:+$("#itDay").value,time:$("#itTime").value.trim().slice(0,5),text:t.slice(0,80)});$("#itText").value="";$("#itTime").value=""});
+
+/* ---------- decide ---------- */
+function renderDecide(){const my=mine().polls||{};
+ $("#polls").innerHTML=allPolls().map(p=>{const t=tally(p),n=t.reduce((a,x)=>a+x.length,0)||1;return `<div class="card poll"><h3>${esc(p.q)}</h3>${p.o.map((o,i)=>`<button class="po" data-p="${esc(p.id)}" data-i="${i}" aria-pressed="${my[p.id]===i}"><span>${esc(o)}</span><span class="row" style="gap:3px">${t[i].map(w=>dot(w,22)).join("")}</span><span class="bar"><i style="width:${t[i].length/n*100}%"></i></span></button>`).join("")}${p.custom&&p.who===me?`<button class="del small" data-delp="${esc(p._id)}">remove poll</button>`:""}</div>`}).join("");
+ $("#msgs").innerHTML=S.comments.filter(c=>typeof c.text==="string").map(c=>`<div class="msg">${dot(c.who)}<p><b>${esc(P(c.who).n)}</b> ${esc(c.text)}</p></div>`).join("")||`<p class="muted">No messages yet.</p>`;const m=$("#msgs");m.scrollTop=m.scrollHeight}
+$("#polls").addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(b){const p={...(mine().polls||{})},i=+b.dataset.i;p[b.dataset.p]=p[b.dataset.p]===i?null:i;if(p[b.dataset.p]==null)delete p[b.dataset.p];saveMine({polls:p});return}const d=e.target.closest("[data-delp]");if(d)delDoc("poll",d.dataset.delp)});
+$("#newPoll").addEventListener("submit",e=>{e.preventDefault();const qq=$("#pq").value.trim(),o=$("#po").value.split(",").map(s=>s.trim()).filter(Boolean).slice(0,6);if(!qq||o.length<2)return toast("Add a question and at least 2 options");addDoc("poll",{q:qq.slice(0,90),o});$("#pq").value="";$("#po").value=""});
+$("#chat").addEventListener("submit",e=>{e.preventDefault();const t=$("#chatIn").value.trim();if(!t)return;addDoc("comments",{text:t.slice(0,300)});$("#chatIn").value=""});
+
+/* ---------- kitty (splitwise-style) ---------- */
+let exFor=null,exMode="eq",exFilter="all";
+const r2=n=>Math.round(n*100)/100;
+function ledger(){const out=[];for(const x of S.expenses){if(typeof x.amt!=="number"||!(x.amt>0))continue;
+  if(x.kind==="pay"){if(x.by&&x.to)out.push({id:x.id,kind:"pay",amt:x.amt,by:x.by,to:x.to,who:x.who,at:x.at||0});continue}
+  let split=null;if(x.split&&typeof x.split==="object"){split={};for(const [k,v] of Object.entries(x.split))if(typeof v==="number"&&v>0)split[k]=v}
+  else if(Array.isArray(x.for)&&x.for.length){split={};x.for.forEach(k=>split[k]=x.amt/x.for.length)}
+  if(!split||!Object.keys(split).length)continue;out.push({id:x.id,kind:"exp",what:String(x.what||"Expense"),amt:x.amt,by:x.by||x.who,split,who:x.who,at:x.at||0})}
+ return out.sort((a,b)=>b.at-a.at)}
+function balances(L){const b={};people().forEach(p=>b[p.id]=0);for(const x of L){if(x.kind==="pay"){b[x.by]=(b[x.by]||0)+x.amt;b[x.to]=(b[x.to]||0)-x.amt}else{b[x.by]=(b[x.by]||0)+x.amt;for(const [k,v] of Object.entries(x.split))b[k]=(b[k]||0)-v}}return b}
+function simplify(b){const cr=Object.entries(b).filter(([,v])=>v>.009).map(([w,v])=>[w,v]).sort((a,c)=>c[1]-a[1]),dr=Object.entries(b).filter(([,v])=>v<-.009).map(([w,v])=>[w,-v]).sort((a,c)=>c[1]-a[1]),out=[];
+ while(cr.length&&dr.length){const a=cr[0],d=dr[0],m=Math.min(a[1],d[1]);out.push({from:d[0],to:a[0],amt:r2(m)});a[1]-=m;d[1]-=m;if(a[1]<.01)cr.shift();if(d[1]<.01)dr.shift()}return out}
+function renderKitty(){const ppl=people(),opt=(sel)=>ppl.map(p=>`<option value="${esc(p.id)}"${p.id===sel?" selected":""}>${esc(p.n)}</option>`).join("");
+ if(!exFor)exFor=new Set(CREW.map(p=>p.id));
+ const keep=(id,v)=>{const e=$(id);return e&&e.value?e.value:v};
+ $("#exBy").innerHTML=opt(keep("#exBy",me));$("#payFrom").innerHTML=opt(keep("#payFrom",me));$("#payTo").innerHTML=opt(keep("#payTo",ppl.find(p=>p.id!==me)?.id));if($("#payTo").value===$("#payFrom").value){const o=ppl.find(p=>p.id!==$("#payFrom").value);if(o)$("#payTo").value=o.id}
+ $$("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===exMode));
+ if(exMode==="eq"){const amt=parseFloat($("#exAmt").value)||0;$("#exFor").innerHTML=`<div class="row">${ppl.map(p=>`<button type="button" class="chip" data-f="${esc(p.id)}" aria-pressed="${exFor.has(p.id)}">${esc(p.n)}</button>`).join("")}</div><div class="small muted" style="margin-top:6px">${exFor.size?`${gbp(r2(amt/exFor.size))} each, ${exFor.size} people`:"Pick who shares it"}</div>`}
+ else if(!$("#exFor .split")){$("#exFor").innerHTML=`<div class="split">${ppl.map(p=>`<label><span>${esc(p.n)}</span><input type="number" step="0.01" min="0" data-share="${esc(p.id)}" placeholder="£0"></label>`).join("")}<div class="small muted" id="exLeft"></div></div>`}
+ const L=ledger(),b=balances(L),mx=Math.max(1,...Object.values(b).map(Math.abs));
+ const spent=L.filter(x=>x.kind==="exp").reduce((a,x)=>a+x.amt,0);$("#exTotal").textContent=gbp(r2(spent));
+ const myShare=L.filter(x=>x.kind==="exp").reduce((a,x)=>a+(x.split[me]||0),0);$("#exMine").textContent=me?`Your share so far: ${gbp(r2(myShare))}`:"";
+ $("#bal").innerHTML=Object.entries(b).map(([w,v])=>{const pct=Math.abs(v)/mx*50;return `<div class="b">${dot(w)}<span>${esc(P(w).n)}</span><span class="half" aria-hidden="true"><i style="${v>=0?`left:50%;width:${pct}%;background:linear-gradient(90deg,#4E5E33,#72774E)`:`right:50%;width:${pct}%;background:linear-gradient(90deg,#7A2230,#A0485A)`}"></i></span><b style="color:${v>=0?"var(--ok)":"var(--red)"}">${Math.abs(v)<.01?"settled":(v>0?"gets ":"owes ")+gbp(r2(Math.abs(v)))}</b></div>`}).join("");
+ const st=simplify(b);$("#settle").innerHTML=st.map((t,i)=>`<li>${dot(t.from,24)} <span><b>${esc(P(t.from).n)}</b> pays <b>${esc(P(t.to).n)}</b></span> ${dot(t.to,24)} <b>${gbp(t.amt)}</b> <button class="chip" data-st="${i}" style="margin-left:auto">Mark paid</button></li>`).join("")||`<li class="muted">All square. Nobody owes anything.</li>`;S._st=st;
+ $("#exFilter").innerHTML=`<option value="all">Everyone</option>`+ppl.map(p=>`<option value="${esc(p.id)}"${exFilter===p.id?" selected":""}>${esc(p.n)}</option>`).join("");
+ const F=L.filter(x=>exFilter==="all"||x.by===exFilter||x.to===exFilter||(x.split&&x.split[exFilter]));
+ $("#exList").innerHTML=F.map(x=>x.kind==="pay"?`<div class="ex">${dot(x.by)}<div><b>${esc(P(x.by).n)}</b> paid <b>${esc(P(x.to).n)}</b><div class="sub">Payment</div></div><b>${gbp(x.amt)}</b>${x.who===me?`<button class="del" data-delx="${esc(x.id)}" aria-label="Delete">✕</button>`:"<span></span>"}</div>`
+  :`<div class="ex">${dot(x.by)}<div><b>${esc(x.what)}</b><div class="sub">${esc(P(x.by).n)} paid · split ${Object.keys(x.split).length} ways${me&&x.split[me]?` · your share ${gbp(r2(x.split[me]))}`:""}</div></div><b>${gbp(x.amt)}</b>${x.who===me?`<button class="del" data-delx="${esc(x.id)}" aria-label="Delete">✕</button>`:"<span></span>"}</div>`).join("")||`<p class="muted">Nothing logged yet.</p>`}
+$("#exFor").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(!b)return;exFor.has(b.dataset.f)?exFor.delete(b.dataset.f):exFor.add(b.dataset.f);renderKitty()});
+$("#exFor").addEventListener("input",()=>{const amt=parseFloat($("#exAmt").value)||0,t=$$("[data-share]").reduce((a,i)=>a+(parseFloat(i.value)||0),0),el=$("#exLeft");if(el)el.textContent=Math.abs(amt-t)<.01?"Adds up ✓":`${gbp(r2(amt-t))} left to assign`});
+$("#exAmt").addEventListener("input",()=>{if(exMode==="eq")renderKitty();else $("#exFor").dispatchEvent(new Event("input"))});
+$$("[data-mode]").forEach(b=>b.addEventListener("click",()=>{exMode=b.dataset.mode;$("#exFor").innerHTML="";renderKitty()}));
+$("#exFilter").addEventListener("change",e=>{exFilter=e.target.value;renderKitty()});
+$("#exF").addEventListener("submit",e=>{e.preventDefault();const a=r2(parseFloat($("#exAmt").value)),w=$("#exWhat").value.trim(),by=$("#exBy").value;if(!(a>0)||!w)return toast("Add what it was for and how much");
+ let split={};if(exMode==="eq"){if(!exFor.size)return toast("Pick who shares it");const ids=[...exFor],each=Math.floor(a/ids.length*100)/100;ids.forEach((k,i)=>split[k]=i===0?r2(a-each*(ids.length-1)):each)}
+ else{$$("[data-share]").forEach(i=>{const v=parseFloat(i.value);if(v>0)split[i.dataset.share]=r2(v)});const t=Object.values(split).reduce((x,y)=>x+y,0);if(Math.abs(t-a)>.01)return toast(`Shares add up to ${gbp(r2(t))}, not ${gbp(a)}`)}
+ addDoc("expenses",{kind:"exp",what:w.slice(0,60),amt:a,by,split});$("#exWhat").value="";$("#exAmt").value="";$("#exFor").innerHTML="";toast("Added")});
+$("#payF").addEventListener("submit",e=>{e.preventDefault();const a=r2(parseFloat($("#payAmt").value)),f=$("#payFrom").value,t=$("#payTo").value;if(!(a>0)||f===t)return toast("Pick two different people and an amount");addDoc("expenses",{kind:"pay",amt:a,by:f,to:t});$("#payAmt").value="";toast("Payment recorded")});
+$("#settle").addEventListener("click",e=>{const b=e.target.closest("[data-st]");if(!b)return;const t=S._st[+b.dataset.st];if(t)addDoc("expenses",{kind:"pay",amt:t.amt,by:t.from,to:t.to});toast("Marked as paid")});
+$("#exList").addEventListener("click",e=>{const b=e.target.closest("[data-delx]");if(b)delDoc("expenses",b.dataset.delx)});
+
+/* ---------- games ---------- */
+const GAMES=[
+{id:"wolf",n:"Werewolf",c:"g1",d:"Secret roles. The village hunts the wolves before the wolves eat the village. 5+ players."},
+{id:"imp",n:"Impostor",c:"g2",d:"Everyone gets the same word but one person gets a slightly different one. Describe yours, then find the odd one out."},
+{id:"kepo",n:"Kepo",c:"g6",d:"Everyone answers questions about themselves in secret. Read an answer out and guess whose it is."},
+{id:"deep",n:"Not strangers",c:"g7",d:"Question cards in three levels, from easy to deep. Answer honestly, no skipping (OK, one skip)."},
+{id:"likely",n:"Who's most likely",c:"g5",d:"Read the card, count to three, everyone points at someone."},
+{id:"tod",n:"Truth or dare",c:"g4",d:"Gentle, flat-friendly dares. Nothing that breaks the Airbnb."},
+{id:"heads",n:"Charades / Heads up",c:"g3",d:"Phone on your forehead. The others act or describe; you guess before the timer runs out."}];
+const WORDS=[["Rendang","Gulai"],["Castle","Palace"],["Bakso","Siomay"],["Haggis","Sausage"],["Christmas market","Night market"],["Kopi tubruk","Espresso"],["Ojek","Taxi"],["Tartan","Batik"],["Snow","Rain"],["Bagpipes","Angklung"],["Indomie","Ramen"],["Mosque","Church"],["Arthur's Seat","Merapi"],["Sambal","Ketchup"],["Train","Bus"],["Scarf","Gloves"],["Teh tarik","Milk tea"],["Mudik","Holiday trip"],["Martabak","Pancake"],["Lighthouse","Tower"],["Whisky","Wine"],["Thesis","Essay"],["Dangdut","K-pop"],["Edinburgh","Glasgow"]];
+const KQ=[["food","A food I could eat every day forever"],["fear","A silly thing I'm secretly scared of"],["dream","What I wanted to be as a kid"],["talent","A useless talent I have"],["song","My guilty-pleasure song"],["habit","A weird habit nobody knows about"],["place","A place that feels like home that isn't my home"],["first","The first thing I'd buy with a surprise £1,000"],["crush","My first celebrity crush"],["lie","The last small lie I told"]];
+const DEEP=[["Level 1 · Getting warm",["What's your first impression of the person on your left?","What were you like at 12?","What do you think I'm most likely to be famous for?","Which song always sends you back to a certain year?","What did you have for breakfast as a kid?","What's a small thing that made you happy this week?"]],["Level 2 · Going deeper",["What's something you've changed your mind about recently?","Who in your life do you wish you'd thanked properly?","What are you proud of that nobody notices?","When did you last feel truly at home?","What do you miss most about where you grew up?","What would you do if you knew nobody would judge you?"]],["Level 3 · Real talk",["What do you think we don't know about you?","What's a fear you've never said out loud?","What does this group mean to you?","What do you hope the next year brings you?","Which version of yourself are you trying to become?","Say one thing you appreciate about each person here."]]];
+const LIKELY=["…fall asleep first tonight","…get lost on the Royal Mile","…spend all their money at the Christmas market","…cry at a sad film","…become a professor","…order the most food","…talk to a stranger in a pub","…bring three jackets and still be cold","…miss the train home","…start dancing first","…secretly love haggis","…forget their passport","…text their mum every hour","…win this game","…take 200 photos on Calton Hill","…become famous on TikTok"];
+const TRUTH=["What's the most embarrassing thing on your phone right now?","Who here would you call in an emergency?","What's the worst gift you've ever received?","Which of us would you swap lives with for a week?","What's your most-used emoji and why?","What's something you pretend to like?","What's the pettiest thing that annoys you about travel?","Who was your last text to?"];
+const DARE=["Speak in a Scottish accent until your next turn","Do your best impression of someone here","Sing the chorus of a dangdut song","Let the group post one photo from your gallery to the group chat","Do 10 squats while saying the alphabet","Talk like a news reader for one minute","Show the last photo you took","Wear your scarf as a turban until the next round","Give a 30-second speech praising the person on your right","Pose like the Castle for a group photo"];
+const HEADS={"Edinburgh & Scotland":["Bagpipes","Haggis","Kilt","Loch Ness","Castle","Ghost tour","Whisky","Highland cow","Harry Potter","Ceilidh","Shortbread","Calton Hill","Tartan","Rain","Seagull"],"Indonesia":["Ojek","Rendang","Bakso","Dangdut","Batik","Angklung","Mudik","Becak","Sambal","Warung","Kerupuk","Pocong","Sinetron","Gamelan","Kopi"],"Movies & songs":["Titanic","Frozen","Spider-Man","Mamma Mia","Shrek","Harry Potter","Bohemian Rhapsody","Despacito","Twilight","Home Alone","The Lion King","Barbie","Avengers","Toy Story","Parasite"],"Actions":["Ice skating","Taking a selfie","Hailing a taxi","Cooking rendang","Getting lost","Missing the train","Dancing at a ceilidh","Climbing a hill","Wrapping a present","Eating spicy food","Falling asleep in a lecture","Opening a fridge","Snowball fight","Playing bagpipes","Praying for sun"]};
+let G=null,heldTimer=null;
+function renderGames(){$("#gList").innerHTML=GAMES.map(g=>`<button class="gc ${g.c}" data-g="${g.id}"><b>${g.n}</b><span>${esc(g.d)}</span></button>`).join("")}
+$("#gList").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(!b)return;G={id:b.dataset.g,i:0,deck:null};$("#gList").hidden=true;$("#gHead").hidden=true;$("#gStage").hidden=false;stage();scrollTo(0,0)});
+function back(){G=null;$("#gList").hidden=false;$("#gHead").hidden=false;$("#gStage").hidden=true}
+/* shared deal: one doc games/deal {game,round,roles:{id:payload},by,at,meta} */
+function deal(game,roles,meta){const d={game,round:Date.now(),roles,by:me,at:Date.now(),meta:meta||{}};S.deal=d;if(db)db.doc("games/deal").set(d).catch(fail);else ls.set("deal",d);stage();toast("Dealt! Everyone opens their own card.")}
+function secretBox(txt,sub){return `<div class="secret" id="hold" tabindex="0" role="button" aria-label="Press and hold to see your card"><div><div class="hint">Press and hold to see your card</div><div class="w" id="holdW" hidden>${txt}</div><div class="hint" id="holdS" hidden>${sub||""}</div></div></div>`}
+function bindHold(){const h=$("#hold");if(!h)return;const on=e=>{e.preventDefault();$("#holdW").hidden=false;$("#holdS").hidden=false;h.querySelector(".hint").hidden=true},off=()=>{$("#holdW").hidden=true;$("#holdS").hidden=true;h.querySelector(".hint").hidden=false};
+ h.addEventListener("pointerdown",on);h.addEventListener("pointerup",off);h.addEventListener("pointerleave",off);h.addEventListener("pointercancel",off);h.addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter")on(e)});h.addEventListener("keyup",off);h.addEventListener("contextmenu",e=>e.preventDefault())}
+function playerPicker(sel){return `<div class="row" id="pp">${people().map(p=>`<button class="chip" data-pp="${esc(p.id)}" aria-pressed="${sel.has(p.id)}">${esc(p.n)}</button>`).join("")}</div>`}
+let sel=null;
+function stage(){const g=GAMES.find(x=>x.id===G.id),el=$("#gStage");if(!sel)sel=new Set(CREW.map(p=>p.id));let h=`<button class="btn ghost back" id="gBack">← All games</button><h2>${g.n}</h2>`;
+ const d=S.deal&&S.deal.game===G.id?S.deal:null,myCard=d&&me&&d.roles?d.roles[me]:null;
+ if(G.id==="wolf"){const n=sel.size,w=G.w??(n>=8?2:1);G.w=w;
+  h+=`<p class="muted">Pick who's playing (not the narrator), set the wolves, and deal. Roles: Werewolf, Seer (checks one person each night), Doctor (saves one person each night), Villagers.</p>${playerPicker(sel)}
+  <div class="row"><span>Werewolves</span><button class="chip" id="wm">−</button><b>${w}</b><button class="chip" id="wp">+</button><label class="row small" style="gap:6px"><input type="checkbox" id="wSeer" ${G.seer!==false?"checked":""}> Seer</label><label class="row small" style="gap:6px"><input type="checkbox" id="wDoc" ${G.doc!==false?"checked":""}> Doctor</label><button class="btn red" id="wDeal">Deal roles to ${n}</button></div>`;
+  if(d){h+=myCard?secretBox(esc(myCard),{"Werewolf":"Eat a villager each night. Stay hidden.","Seer":"Each night, ask the narrator if one person is a wolf.","Doctor":"Each night, save one person (you can save yourself once).","Villager":"Find the wolves. Vote wisely."}[myCard]||""):`<p class="card">You're not in this round, so you're the narrator.</p>`;
+   h+=`<details class="card"><summary><b>Narrator script</b> (narrator only)</summary><ol><li>"Everyone close your eyes."</li><li>"Werewolves, open your eyes and agree on a victim." Wait, then "Close your eyes."</li><li>"Doctor, open your eyes and point at someone to save." "Close."</li><li>"Seer, open your eyes and point at someone." Nod if they're a wolf, shake your head if not. "Close."</li><li>"Everyone wake up." Say who was eaten, unless the doctor saved them.</li><li>Discuss, then vote someone out. Repeat until the wolves are gone (village wins) or the wolves equal the villagers (wolves win).</li></ol><p class="small muted">Dealt by ${esc(P(d.by).n)}. Roles: ${Object.entries(d.roles).map(([k,v])=>esc(P(k).n)+" <span hidden class='nr'>= "+esc(v)+"</span>").join(", ")}</p><button class="chip" id="showNr">Show all roles (narrator only)</button></details>`}}
+ else if(G.id==="imp"){h+=`<p class="muted">Pick the players and deal. Everyone gets a word; one person gets a slightly different one and doesn't know it. Take turns describing your word in one sentence, then vote for the impostor.</p>${playerPicker(sel)}<div class="row"><label class="row small" style="gap:6px"><input type="checkbox" id="blank" ${G.blank?"checked":""}> Hard mode: impostor gets no word at all</label><button class="btn red" id="iDeal">Deal words to ${sel.size}</button></div>`;
+  if(d){h+=myCard?secretBox(esc(myCard),"Describe it without saying it."):`<p class="card">You're not in this round.</p>`;h+=`<details class="card"><summary><b>Reveal the answer</b> (after the vote)</summary><p>The impostor was <b>${esc(P(d.meta.imp).n)}</b>. Words: ${esc(d.meta.a)} vs ${esc(d.meta.b)}.</p></details>`}}
+ else if(G.id==="kepo"){const mk=(mine().kepo)||{};
+  h+=`<p class="muted">Step 1: everyone answers on their own phone (answers stay hidden). Step 2: tap "Draw an answer", read it out, and everyone guesses who wrote it.</p><form class="card" id="kepoF" style="display:grid;gap:10px"><h3>My answers</h3>${KQ.map(([k,t])=>`<label style="display:grid;gap:4px"><span class="small"><b>${esc(t)}</b></span><input type="text" data-k="${k}" maxlength="80" value="${esc(mk[k]||"")}"></label>`).join("")}<button class="btn">Save my answers</button></form>`;
+  const pool=[];for(const [w,c] of Object.entries(S.crew)){for(const [k,t] of KQ){const a=(c.kepo||{})[k];if(typeof a==="string"&&a.trim())pool.push({w,q:t,a})}}
+  h+=`<div class="row"><button class="btn red" id="kDraw">Draw an answer (${pool.length} in the pot)</button></div>`;
+  if(G.cur)h+=`<div class="bigcard"><div><div class="small muted" style="font-family:Figtree">${esc(G.cur.q)}</div>"${esc(G.cur.a)}"</div></div><details class="card"><summary><b>Who wrote it?</b></summary><p class="row">${dot(G.cur.w)} <b>${esc(P(G.cur.w).n)}</b></p></details>`;
+  G.pool=pool}
+ else if(G.id==="deep"){const lv=G.lv||0;h+=`<div class="row">${DEEP.map((l,i)=>`<button class="chip" data-lv="${i}" aria-pressed="${i===lv}">${esc(l[0])}</button>`).join("")}</div><div class="bigcard">${esc(G.card||"Tap Next card to start")}</div><div class="row"><button class="btn red" id="next">Next card</button></div>`}
+ else if(G.id==="likely"){h+=`<div class="bigcard">${G.card?"Who's most likely to "+esc(G.card):"Tap Next card"}</div><div class="row"><button class="btn red" id="next">Next card</button><span class="muted small">Count 1, 2, 3, then everyone points.</span></div>`}
+ else if(G.id==="tod"){h+=`<div class="bigcard">${esc(G.card||"Truth or dare?")}</div><div class="row"><button class="btn" id="truth">Truth</button><button class="btn red" id="dare">Dare</button></div>`}
+ else if(G.id==="heads"){const cats=Object.keys(HEADS);G.cat=G.cat||cats[0];
+  if(G.run){h+=`<div class="heads"><div><div class="timer" id="hT">${G.left}s</div><div class="w">${esc(G.word)}</div><div class="timer">Score ${G.score}</div></div></div><div class="row"><button class="btn" id="hOk">✓ Got it</button><button class="btn ghost" id="hPass">Pass</button><button class="btn red" id="hStop">Stop</button></div>`}
+  else h+=`<div class="row">${cats.map(c=>`<button class="chip" data-cat="${esc(c)}" aria-pressed="${c===G.cat}">${esc(c)}</button>`).join("")}</div><div class="row"><label class="row small" style="gap:6px">Seconds <select id="hSec" style="width:auto"><option>45</option><option selected>60</option><option>90</option></select></label><button class="btn red" id="hGo">Start</button></div>${G.score!=null?`<p class="card">Last round: <b>${G.score}</b> correct${G.got&&G.got.length?": "+esc(G.got.join(", ")):""}</p>`:""}<p class="muted small">Hold the phone on your forehead, screen facing out. The others describe or act; tap ✓ when you get it.</p>`}
+ el.innerHTML=h;bindHold();
+ $("#gBack").onclick=back;
+ $$("#pp [data-pp]").forEach(b=>b.onclick=()=>{sel.has(b.dataset.pp)?sel.delete(b.dataset.pp):sel.add(b.dataset.pp);stage()});
+ const on=(id,f)=>{const x=$("#"+id);if(x)x.onclick=f};
+ on("wm",()=>{G.w=Math.max(1,G.w-1);stage()});on("wp",()=>{G.w=Math.min(3,G.w+1);stage()});
+ on("wDeal",()=>{G.seer=$("#wSeer").checked;G.doc=$("#wDoc").checked;const ids=shuffle([...sel]);if(ids.length<4)return toast("Need at least 4 players");const r=[];for(let i=0;i<G.w;i++)r.push("Werewolf");if(G.seer)r.push("Seer");if(G.doc)r.push("Doctor");while(r.length<ids.length)r.push("Villager");const roles={};ids.forEach((id,i)=>roles[id]=r[i]);deal("wolf",roles)});
+ on("showNr",()=>$$(".nr").forEach(s=>s.hidden=!s.hidden));
+ on("iDeal",()=>{G.blank=$("#blank").checked;const ids=[...sel];if(ids.length<3)return toast("Need at least 3 players");const pr=shuffle(pick(WORDS)),imp=pick(ids),roles={};ids.forEach(id=>roles[id]=id===imp?(G.blank?"You're the impostor":pr[1]):pr[0]);deal("imp",roles,{imp,a:pr[0],b:G.blank?"(no word)":pr[1]})});
+ const kf=$("#kepoF");if(kf)kf.onsubmit=e=>{e.preventDefault();const k={};$$("#kepoF [data-k]").forEach(i=>{if(i.value.trim())k[i.dataset.k]=i.value.trim().slice(0,80)});saveMine({kepo:k});toast("Saved. No peeking at others!")};
+ on("kDraw",()=>{if(!G.pool.length)return toast("No answers yet: everyone fill in theirs first");G.cur=pick(G.pool);stage()});
+ $$("[data-lv]").forEach(b=>b.onclick=()=>{G.lv=+b.dataset.lv;G.card=null;stage()});
+ on("next",()=>{if(G.id==="deep"){G.deck=G.deck&&G.deck.lv===G.lv&&G.deck.c.length?G.deck:{lv:G.lv,c:shuffle(DEEP[G.lv||0][1])};G.card=G.deck.c.pop()}else{G.deck=G.deck&&G.deck.length?G.deck:shuffle(LIKELY);G.card=G.deck.pop()}stage()});
+ on("truth",()=>{G.card="Truth: "+pick(TRUTH);stage()});on("dare",()=>{G.card="Dare: "+pick(DARE);stage()});
+ $$("[data-cat]").forEach(b=>b.onclick=()=>{G.cat=b.dataset.cat;stage()});
+ on("hGo",()=>{G.left=+$("#hSec").value;G.score=0;G.got=[];G.deck=shuffle(HEADS[G.cat]);G.word=G.deck.pop();G.run=true;clearInterval(G.tm);G.tm=setInterval(()=>{G.left--;const t=$("#hT");if(t)t.textContent=G.left+"s";if(G.left<=0){clearInterval(G.tm);G.run=false;stage();toast("Time's up!")}},1000);stage()});
+ const nextW=()=>{if(!G.deck.length)G.deck=shuffle(HEADS[G.cat]);G.word=G.deck.pop();stage()};
+ on("hOk",()=>{G.score++;G.got.push(G.word);nextW()});on("hPass",nextW);on("hStop",()=>{clearInterval(G.tm);G.run=false;stage()})}
+
+
+/* ---------- ride transition ---------- */
+const RM=matchMedia("(prefers-reduced-motion: reduce)");
+const VEH={
+car:`<svg class="veh" viewBox="0 0 110 40"><path d="M6 26 q0-10 10-12 l14-2 l10-9 h26 l14 10 l12 3 q6 2 6 10 v4 h-92z" fill="#7A2230"/><path d="M33 13 l8-7 h11 v7z M56 6 h9 l10 7 h-19z" fill="#E3CDB8"/><circle class="wheel" cx="26" cy="31" r="7" fill="#1E1A16" stroke="#E3CDB8" stroke-width="2" stroke-dasharray="3 3"/><circle class="wheel" cx="78" cy="31" r="7" fill="#1E1A16" stroke="#E3CDB8" stroke-width="2" stroke-dasharray="3 3"/><rect x="95" y="19" width="6" height="4" rx="1" fill="#FFE9B0"/></svg>`,
+train:`<svg class="veh" viewBox="0 0 130 40"><rect x="4" y="6" width="100" height="24" rx="6" fill="#3E5230"/><path d="M104 6 h8 q14 2 14 18 v6 h-22z" fill="#4E5E33"/><g fill="#E3CDB8"><rect x="12" y="11" width="14" height="9" rx="2"/><rect x="32" y="11" width="14" height="9" rx="2"/><rect x="52" y="11" width="14" height="9" rx="2"/><rect x="72" y="11" width="14" height="9" rx="2"/><path d="M108 11 h6 q6 1 7 9 h-13z"/></g><rect x="4" y="24" width="122" height="3" fill="#7A2230"/><g class="wheelg" fill="#1E1A16"><circle cx="20" cy="33" r="5"/><circle cx="40" cy="33" r="5"/><circle cx="80" cy="33" r="5"/><circle cx="110" cy="33" r="5"/></g></svg>`,
+plane:`<svg class="veh" viewBox="0 0 120 50"><path d="M8 24 q0-6 10-6 h80 q16 0 20 7 q-4 7-20 7 h-80 q-10 0-10-8z" fill="#FFFCF8" stroke="#3E5230" stroke-width="2"/><path d="M50 26 l-14 22 h10 l26-22z M46 20 l-12-16 h8 l22 16z M12 20 l-6-14 h7 l10 14z" fill="#7A2230"/><g fill="#3E5230"><circle cx="66" cy="25" r="2.2"/><circle cx="74" cy="25" r="2.2"/><circle cx="82" cy="25" r="2.2"/><path d="M104 22 h8 q3 2 0 4 h-8z"/></g></svg>`};
+const VFOR={go:"plane",plan:"train"};
+let riding=false,lastView=null;
+function ride(v,el){if(RM.matches||riding||!el){location.hash=v;return}riding=true;
+ const W=innerWidth,H=innerHeight,r=el.getBoundingClientRect(),ov=document.createElement("div");ov.id="ride";
+ const fc=document.createElement("div");fc.className="fc";ov.append(fc);
+ const kind=VFOR[v]||"car";ov.insertAdjacentHTML("beforeend",VEH[kind]+`<div class="puff">${kind==="train"?"tut tuuut":kind==="plane"?"wuuussh":"ngeng ngeng"}</div>`);
+ document.body.append(ov);const veh=ov.querySelector(".veh"),puff=ov.querySelector(".puff");
+ const cw=Math.min(240,W*.6),ch=150,cx=(W-cw)/2,cy=(H-ch)/2;
+ fc.animate([{left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px",opacity:.9,transform:"none"},
+  {left:cx+"px",top:cy+"px",width:cw+"px",height:ch+"px",opacity:1,transform:"none",offset:.45},
+  {left:cx+"px",top:cy+"px",width:cw+"px",height:ch+"px",opacity:1,transform:"perspective(600px) rotateX(78deg) scaleX(.7)",offset:.85},
+  {left:cx+"px",top:cy+"px",width:cw+"px",height:ch+"px",opacity:0,transform:"perspective(600px) rotateX(88deg) scaleX(.5)"}],{duration:560,easing:"cubic-bezier(.3,.7,.2,1)",fill:"forwards"});
+ const vx=(W-150)/2,vy=(H-60)/2;veh.style.left=vx+"px";veh.style.top=vy+"px";veh.style.opacity=0;
+ veh.animate([{opacity:0,transform:"scale(.4) rotate(-8deg)"},{opacity:1,transform:"scale(1.05)",offset:.6},{opacity:1,transform:"none"}],{delay:430,duration:260,fill:"forwards"});
+ const dx=W-vx+60,dy=kind==="plane"?-H*.45:0;
+ veh.animate([{transform:"none"},{transform:`translate(-14px,${dy?6:0}px)`,offset:.18},{transform:`translate(${dx}px,${dy}px)${dy?" rotate(-12deg)":""}`}],{delay:690,duration:620,easing:"cubic-bezier(.55,0,.8,.4)",fill:"forwards"});
+ puff.style.left=(vx-30)+"px";puff.style.top=(vy+64)+"px";
+ puff.animate([{opacity:0,transform:"translateX(0) scale(.8)"},{opacity:1,transform:"translateX(-10px) scale(1)",offset:.3},{opacity:0,transform:"translateX(-60px) scale(1.15)"}],{delay:700,duration:700,fill:"forwards"});
+ setTimeout(()=>{location.hash=v},900);setTimeout(()=>{ov.remove();riding=false},1450)}
+document.querySelector("nav.tabs").addEventListener("click",e=>{const a=e.target.closest("a[href^='#']");if(!a)return;e.preventDefault();const v=a.getAttribute("href").slice(1);if(v===(location.hash.slice(1)||"home"))return;ride(v,a)});
+
+/* ---------- routing & render ---------- */
+const VIEWS=["home","stays","go","plan","decide","games","kitty"];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"home";$$("[data-view]").forEach(s=>{s.hidden=s.id!=="v-"+v;if(!s.hidden&&lastView&&lastView!==v){s.classList.remove("enter");void s.offsetWidth;s.classList.add("enter");setTimeout(()=>s.classList.remove("enter"),900)}});lastView=v;$$("nav.tabs a").forEach(a=>a.getAttribute("href")==="#"+v?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"))}
+addEventListener("hashchange",()=>{route();scrollTo(0,0)});
+function render(){renderHome();renderStays();renderGo();renderPlan();renderDecide();renderKitty()}
+const saved=ls.get("state",null);if(saved)Object.assign(S,saved);S.deal=ls.get("deal",null);
+route();render();renderGames();if(!me)gate();
+
+(async()=>{let d=null;try{d=window.claude&&await window.claude.use("db")}catch(e){}
+ if(!d)return;db=d;S.crew={};S.comments=[];S.polls=[];S.expenses=[];S.itin=[];S.deal=null;
+ const map=s=>s.docs.filter(x=>x.exists).map(x=>({...x.data(),id:x.id}));
+ const err=()=>toast("Live sync paused; reload to retry");
+ db.collection("crew").onSnapshot(s=>{const c={};s.docs.forEach(x=>{if(x.exists)c[x.id]=x.data()});S.crew=c;render()},err);
+ db.collection("comments").onSnapshot(s=>{S.comments=map(s).sort((a,b)=>a.at-b.at);renderDecide()},err);
+ db.collection("poll").onSnapshot(s=>{S.polls=map(s);render()},err);
+ db.collection("expenses").onSnapshot(s=>{S.expenses=map(s);renderKitty()},err);
+ db.collection("itin").onSnapshot(s=>{S.itin=map(s);renderPlan()},err);
+ db.doc("games/deal").onSnapshot(x=>{S.deal=x.exists?x.data():null;if(G&&(G.id==="wolf"||G.id==="imp"))stage()},err);
+})();
+}
+</script>
+</body>
+</html>
