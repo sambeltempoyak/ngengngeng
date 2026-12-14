@@ -12,11 +12,11 @@ A trip planner for five friends: one night in Glasgow, then two in Edinburgh, 24
   - tonight's game.
 - **Transport**: tap your name to see all your tickets.
   - The Lumo train up (24 Dec), the Megabus from Glasgow to Edinburgh (25 Dec) and the LNER train home (27 Dec).
-  - Each person claims a train seat so nobody doubles up.
+  - Each person claims a train seat so nobody doubles up. Fathin has her own train tickets.
   - Tickets are encrypted (see below).
 - **Accommodation**: both stays are booked (Skyline Suite in Glasgow, The Rose Residence in Edinburgh), with photos, check-in times, walking times and amenities. The address, Google Maps link, booking code and the "add me to the booking" link are in the encrypted file. The earlier comparison is still there, folded away: Airbnbs ranked mostly on price (60%), then on walking distance from where we arrive (20%) and to the main sights (20%). Places under 4.5★ or with fewer than 20 reviews go to the bottom. Tap ♥ on the ones you'd book.
 - **Itinerary**:
-  - Cards with a photo, a short reason to go and a "More" panel with pros and cons, tagged for architecture, shopping (Fathin) and photo spots (Ocha).
+  - Cards with a photo, a short reason to go and a "More" panel with pros and cons, tagged for architecture, shopping and photo spots.
   - Food is halal or vegetarian only.
   - The day-by-day timeline builds itself: places with the most ♥ go in first, fitted around our tickets, Christmas closures, opening hours and daylight, then put in the shortest walking order.
 - **Kitty**: Splitwise-style expenses, balances and the fewest payments that settle everything.

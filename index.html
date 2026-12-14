@@ -329,7 +329,7 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
  <h3 style="margin-top:10px">Vote on places</h3>
  <div class="row"><button class="chip" data-itc="gla" aria-pressed="true">Glasgow</button><button class="chip" data-itc="edi" aria-pressed="false">Edinburgh</button>
   <span class="small muted" style="margin-left:6px">Show</span>
-  <button class="chip" data-itf="all" aria-pressed="true">All</button><button class="chip" data-itf="arch" aria-pressed="false">Architecture</button><button class="chip" data-itf="shop" aria-pressed="false">Shopping (Fathin)</button><button class="chip" data-itf="photo" aria-pressed="false">Photo spots (Ocha)</button><button class="chip" data-itf="food" aria-pressed="false">Halal &amp; veg food</button></div>
+  <button class="chip" data-itf="all" aria-pressed="true">All</button><button class="chip" data-itf="arch" aria-pressed="false">Architecture</button><button class="chip" data-itf="shop" aria-pressed="false">Shopping</button><button class="chip" data-itf="photo" aria-pressed="false">Photo spots</button><button class="chip" data-itf="food" aria-pressed="false">Halal &amp; veg food</button></div>
  <div class="grid" id="itCards"></div>
  <p class="small muted">Photos: Google Maps. Opening hours over Christmas change, so anything marked "check hours" needs a look before we go.</p>
 </div></div>
@@ -896,7 +896,8 @@ async function openPdf(name){const bytes=b64u8(PDFS[name]);let d=null;try{d=wind
 document.addEventListener("click",e=>{const b=e.target.closest("[data-pdf]");if(b)openPdf(b.dataset.pdf)});
 
 let tWho=null;
-function seatOf(id,leg){const s=(S.crew[id]||{}).seat||{};return s[leg]||null}
+const OWN_TRAIN=["fathin"];
+function seatOf(id,leg){if(OWN_TRAIN.includes(id))return "own";const s=(S.crew[id]||{}).seat||{};return s[leg]||null}
 function seatTaken(leg){const r={};for(const [w,c] of Object.entries(S.crew)){const v=((c||{}).seat||{})[leg];if(v)(r[v]=r[v]||[]).push(w)}return r}
 function renderTransport(){const who=tWho||me||"ejak";
  $("#tWho").innerHTML=people().filter(p=>CREW.some(c=>c.id===p.id)).map(p=>`<button class="chip" data-tw="${esc(p.id)}" aria-pressed="${p.id===who}">${dot(p.id,22)} ${esc(p.n)}</button>`).join("");
@@ -905,14 +906,15 @@ function renderTransport(){const who=tWho||me||"ejak";
  $("#tLegs").innerHTML=LEGS.map((L,i)=>{const past=Date.parse(L.t1)<nowT,taken=L.seats?seatTaken(L.id):{},my=L.seats?seatOf(who,L.id):null;
   let tk="";
   if(L.named){const b=TIX&&TIX.bus[who];tk=TIX?(b?`<div class="tk"><div><span class="small muted">Passenger</span><b>${esc(b.name)}</b></div><div><span class="small muted">Ticket</span><b>${esc(b.no)}</b></div></div>${pdfLink(b.pdf,"megabus-25dec-"+who+".pdf")}`:`<p class="warn">No coach ticket under this name in Ejak's booking.</p>`):`<p class="small muted">Unlock to see the named ticket.</p>`}
+  else if(OWN_TRAIN.includes(who)){tk=`<p class="note small" style="margin:0">${esc(P(who).n)} has her own ticket for this train. Bring it on your phone.</p>`}
   else{const opts=L.seats.map(s=>{const by=(taken[s]||[]).filter(w=>w!==who);return `<button class="chip seat" data-seat="${L.id}:${s}" aria-pressed="${my===s}"${by.length&&my!==s?' data-by="1"':""}>${s.replace(/^\D/,m=>"Coach "+m+" · ")}${by.length?` <span class="small">(${esc(by.map(w=>P(w).n).join(", "))})</span>`:""}</button>`}).join("")+`<button class="chip seat" data-seat="${L.id}:own" aria-pressed="${my==="own"}">I have my own ticket</button>`;
    const t=TIX&&my&&my!=="own"?TIX[L.id][my]:null;
-   tk=`<p class="small muted" style="margin:0">Ejak's booking has 4 seats for 5 of us. Tap the seat you'll take so we don't double up.</p><div class="row">${opts}</div>`+(t?`<div class="tk"><div><span class="small muted">Seat</span><b>${my}</b></div><div><span class="small muted">Ticket</span><b>${esc(t.no)}</b></div></div>${pdfLink(t.pdf,L.id+"-"+my+".pdf")}`:my==="own"?`<p class="small muted">OK, bring your own ticket.</p>`:TIX?`<p class="small muted">Pick a seat to open its ticket.</p>`:"")}
+   tk=`<p class="small muted" style="margin:0">Ejak's booking: 4 seats. Tap the one you'll take.</p><div class="row">${opts}</div>`+(t?`<div class="tk"><div><span class="small muted">Seat</span><b>${my}</b></div><div><span class="small muted">Ticket</span><b>${esc(t.no)}</b></div></div>${pdfLink(t.pdf,L.id+"-"+my+".pdf")}`:my==="own"?`<p class="small muted">OK, bring your own ticket.</p>`:TIX?`<p class="small muted">Pick a seat to open its ticket.</p>`:"")}
   return `<article class="card leg${past?" past":""}"><div class="row" style="justify-content:space-between"><span class="pill ${L.kind==="bus"?"g":"b"}">${L.lab}</span><span class="small muted">${L.price}</span></div>
   <h3>${L.title}</h3><ol class="steps">${L.steps.map(s=>`<li><time>${s[0]}</time><div><b>${esc(s[1])}</b><span class="small muted">${esc(s[2])}</span></div></li>`).join("")}</ol>
   <p class="small note">${esc(L.note)}</p>${tk}${TIX?`<p class="small muted" style="margin:0">Booking: ${esc(TIX.refs[L.id])}</p>`:""}</article>`}).join("");
  const out=seatTaken("out"),back=seatTaken("back"),nOut=Object.keys(out).filter(s=>s!=="own").length;
- $("#tMiss").innerHTML=`<b>One train ticket each way is missing.</b> Ejak's email has 4 Lumo and 4 LNER tickets, but there are 5 of us on the coach. Whoever booked their own train, tap "I have my own ticket" above. ${nOut?`Seats claimed so far: ${nOut}/4 out.`:""}`}
+ $("#tMiss").innerHTML=`<b>Fathin booked her own train tickets.</b> Ejak's 4 Lumo and 4 LNER seats are for Ejak, Ocha, Thania and Wisnu. Tap the seat you'll take so we don't double up.`;$("#tMiss").className="note";}
 $("#tWho").addEventListener("click",e=>{const b=e.target.closest("[data-tw]");if(b){tWho=b.dataset.tw;renderTransport()}});
 $("#tLegs").addEventListener("click",e=>{const b=e.target.closest("[data-seat]");if(!b)return;if(!me)return gate();const [leg,s]=b.dataset.seat.split(":");const who=tWho||me;if(who!==me){toast("You can only pick your own seat");return}
  if(b.dataset.by&&!confirmSeat(s))return;const cur={...(mine().seat||{})};cur[leg]=cur[leg]===s?null:s;saveMine({seat:cur});renderTransport()});
