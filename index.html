@@ -82,7 +82,7 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 <header class="top"><div class="wrap">
  <span class="brand">ngeng ngeng</span>
  <nav class="tabs" aria-label="Sections"><a href="#home">Home</a><a href="#transport">Transport</a><a href="#stay">Accommodation</a><a href="#itin">Itinerary</a><a href="#kitty">Kitty</a><a href="#games">Games</a><a href="#archive">Archive</a></nav>
- <div class="who"><span id="meDot"></span><button class="chip" id="switchMe">Sign in</button></div>
+ <div class="who"><span id="syncDot" class="small muted" style="margin-right:8px;cursor:default" title="Checking connection…">●</span><span id="meDot"></span><button class="chip" id="switchMe">Sign in</button></div>
 </div></header>
 
 <style>
@@ -91,7 +91,7 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 </style>
 <div class="gate" id="gate" hidden><div class="box">
  <h2>Who's this?</h2>
- <p class="muted">Type the group passcode from Ejak first (it unlocks tickets and shared votes), then tap your name.</p>
+ <p class="muted">Type the group passcode from Ejak first — it unlocks tickets and connects everyone's votes, kitty and games to the same place — then tap your name.</p>
  <input style="width:100%;margin-top:12px" type="text" id="gatePass" placeholder="Group passcode" autocomplete="off">
  <div class="row" id="gateCrew" style="margin:14px 0"></div>
  <form id="gateForm" style="display:grid;gap:10px"><input type="text" id="gateName" placeholder="Your name" maxlength="24"><button class="btn">Come in</button></form>
@@ -360,6 +360,7 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 </style>
 <div class="band"><div class="wrap" style="display:grid;gap:18px">
  <div id="gHead"><h2>Game night</h2><p class="muted" style="max-width:70ch">Low-tech games for the flat. For secret-role games, one person deals from their phone and everyone opens their own role on their own phone. No peeking at other phones: honour system.</p></div>
+ <div id="gLog"></div>
  <div class="gl" id="gList"></div>
  <div class="stage" id="gStage" hidden></div>
 </div></div>
@@ -507,8 +508,9 @@ function carInner(){const u="c"+(++uid);return `<defs><linearGradient id="${u}b"
 <g class="wheel"><circle cx="93" cy="48" r="8.5" fill="#2B1F18"/><circle cx="93" cy="48" r="4.2" fill="#D9D2CB" stroke="#8A7D78" stroke-width="1.4" stroke-dasharray="2 2"/></g>`}
 
 /* ---------- state ---------- */
-const S={crew:{},comments:[],polls:[],expenses:[],itin:[],deal:null};
+const S={crew:{},comments:[],polls:[],expenses:[],itin:[],deal:null,games:[]};
 let db=null,me=ls.get("me",null);
+const timeAgo=t=>{const s=Math.max(0,(Date.now()-t)/1000);if(s<60)return "just now";if(s<3600)return Math.round(s/60)+"m ago";if(s<86400)return Math.round(s/3600)+"h ago";return Math.round(s/86400)+"d ago"};
 function people(){const m=new Map(CREW.map(p=>[p.id,{...p}]));let i=0;for(const [id,c] of Object.entries(S.crew)){if(!m.has(id)&&c&&typeof c.name==="string")m.set(id,{id,n:c.name.slice(0,24),c:COLS[(6+i++)%COLS.length]})}return [...m.values()]}
 const P=id=>people().find(p=>p.id===id)||{id,n:String(id),c:"#4E3628"};
 const dot=(id,sz)=>{const p=P(id);return `<span class="dot" style="background:${p.c}${sz?`;width:${sz}px;height:${sz}px;font-size:${Math.round(sz*.45)}px`:""}" title="${esc(p.n)}">${esc(p.n[0]||"?")}</span>`};
@@ -522,9 +524,10 @@ function delDoc(col,id){if(db)db.doc(col+"/"+id).delete().catch(fail);else{const
 function fail(e){const c=e&&e.code;toast(c==="permission_denied"||c==="invalid_argument"?"You can look but not vote yet: ask Ejak to invite you as an editor":c==="quota_exceeded"?"Storage is full":"Couldn't save, try again")}
 
 /* ---------- sign-in ---------- */
-function gate(){$("#gateCrew").innerHTML=people().map(p=>`<button class="chip" data-me="${esc(p.id)}">${dot(p.id,24)} ${esc(p.n)}</button>`).join("");$("#gate").hidden=false}
-$("#gateCrew").addEventListener("click",e=>{const b=e.target.closest("[data-me]");if(!b)return;const pw=$("#gatePass").value.trim();if(pw){ls.set("pass",pw);unlock(pw,true);setTimeout(trySheet,50)}setMe(b.dataset.me)});
-$("#gateForm").addEventListener("submit",e=>{e.preventDefault();const pw=$("#gatePass").value.trim();if(pw){ls.set("pass",pw);unlock(pw,true);setTimeout(trySheet,50)}const n=$("#gateName").value.trim();if(!n){if(me)$("#gate").hidden=true;return}const hit=people().find(p=>p.n.toLowerCase()===n.toLowerCase());const id=hit?hit.id:slug(n);if(!hit){S.crew[id]={name:n.slice(0,24),at:Date.now()};if(db)db.doc("crew/"+id).set(S.crew[id]).catch(fail)}setMe(id)});
+function gate(){$("#gateCrew").innerHTML=people().map(p=>`<button class="chip" data-me="${esc(p.id)}">${dot(p.id,24)} ${esc(p.n)}</button>`).join("");$("#gatePass").value=ls.get("pass","");$("#gate").hidden=false}
+function gatePass(){const pw=$("#gatePass").value.trim()||ls.get("pass","");if(!pw){toast("Type the group passcode first — ask Ejak if you don't have it");$("#gatePass").focus();return null}ls.set("pass",pw);unlock(pw,true);setTimeout(trySheet,50);return pw}
+$("#gateCrew").addEventListener("click",e=>{const b=e.target.closest("[data-me]");if(!b)return;if(!gatePass())return;setMe(b.dataset.me)});
+$("#gateForm").addEventListener("submit",e=>{e.preventDefault();const n=$("#gateName").value.trim();if(!n){if(me)$("#gate").hidden=true;return}if(!gatePass())return;const hit=people().find(p=>p.n.toLowerCase()===n.toLowerCase());const id=hit?hit.id:slug(n);if(!hit){S.crew[id]={name:n.slice(0,24),at:Date.now()};if(db)db.doc("crew/"+id).set(S.crew[id]).catch(fail)}setMe(id)});
 function setMe(id){me=id;ls.set("me",id);$("#gate").hidden=true;render();toast("Hi "+P(id).n+"!")}
 $("#switchMe").addEventListener("click",gate);
 
@@ -650,11 +653,20 @@ const TRUTH=["What's the most embarrassing thing on your phone right now?","Who 
 const DARE=["Speak in a Scottish accent until your next turn","Do your best impression of someone here","Sing the chorus of a dangdut song","Let the group post one photo from your gallery to the group chat","Do 10 squats while saying the alphabet","Talk like a news reader for one minute","Show the last photo you took","Wear your scarf as a turban until the next round","Give a 30-second speech praising the person on your right","Pose like the Castle for a group photo"];
 const HEADS={"Edinburgh & Scotland":["Bagpipes","Haggis","Kilt","Loch Ness","Castle","Ghost tour","Whisky","Highland cow","Harry Potter","Ceilidh","Shortbread","Calton Hill","Tartan","Rain","Seagull"],"Indonesia":["Ojek","Rendang","Bakso","Dangdut","Batik","Angklung","Mudik","Becak","Sambal","Warung","Kerupuk","Pocong","Sinetron","Gamelan","Kopi"],"Movies & songs":["Titanic","Frozen","Spider-Man","Mamma Mia","Shrek","Harry Potter","Bohemian Rhapsody","Despacito","Twilight","Home Alone","The Lion King","Barbie","Avengers","Toy Story","Parasite"],"Actions":["Ice skating","Taking a selfie","Hailing a taxi","Cooking rendang","Getting lost","Missing the train","Dancing at a ceilidh","Climbing a hill","Wrapping a present","Eating spicy food","Falling asleep in a lecture","Opening a fridge","Snowball fight","Playing bagpipes","Praying for sun"]};
 let G=null,heldTimer=null;
-function renderGames(){$("#gList").innerHTML=GAMES.map(g=>`<button class="gc ${g.c}" data-g="${g.id}"><span class="gart">${GART[g.id]}</span><b>${g.n}</b><span>${esc(g.d)}</span></button>`).join("")}
+function logLine(l){const g=GAMES.find(x=>x.id===l.game),name=g?g.n:l.game,who=esc(P(l.who).n),when=timeAgo(l.at),m=l.meta||{};
+ if(l.game==="heads")return `<li>🧠 <b>${name}</b>${m.cat?" ("+esc(m.cat)+")":""} — ${who} scored <b>${m.score??"?"}</b> · ${when}</li>`;
+ if(l.game==="wolf")return `<li>🐺 <b>${name}</b> dealt by ${who}${m.players?", "+m.players+" players":""} · ${when}</li>`;
+ if(l.game==="imp")return `<li>🎭 <b>${name}</b> dealt by ${who} · ${when}</li>`;
+ return `<li><b>${name}</b> — ${who} · ${when}</li>`}
+function renderGames(){$("#gList").innerHTML=GAMES.map(g=>`<button class="gc ${g.c}" data-g="${g.id}"><span class="gart">${GART[g.id]}</span><b>${g.n}</b><span>${esc(g.d)}</span></button>`).join("");
+ const log=(S.games||[]).slice(0,8);
+ $("#gLog").innerHTML=log.length?`<div class="card"><h3 style="margin:0 0 8px">Past games</h3><ul class="small" style="margin:0;padding-left:18px">${log.map(logLine).join("")}</ul></div>`:""}
 $("#gList").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(!b)return;G={id:b.dataset.g,i:0,deck:null};$("#gList").hidden=true;$("#gHead").hidden=true;$("#gStage").hidden=false;stage();scrollTo(0,0)});
 function back(){G=null;$("#gList").hidden=false;$("#gHead").hidden=false;$("#gStage").hidden=true}
 /* shared deal: one doc games/deal {game,round,roles:{id:payload},by,at,meta} */
-function deal(game,roles,meta){const d={game,round:Date.now(),roles,by:me,at:Date.now(),meta:meta||{}};S.deal=d;if(db)db.doc("games/deal").set(d).catch(fail);else ls.set("deal",d);stage();toast("Dealt! Everyone opens their own card.")}
+function deal(game,roles,meta){const d={game,round:Date.now(),roles,by:me,at:Date.now(),meta:meta||{}};S.deal=d;if(db)db.doc("games/deal").set(d).catch(fail);else ls.set("deal",d);logGame(game,{players:Object.keys(roles).length,...meta});stage();toast("Dealt! Everyone opens their own card.")}
+/* shared game log: col "games", any id other than "deal" — a growing history of rounds played */
+function logGame(game,meta){if(!me)return;addDoc("games",{game,meta:meta||{}})}
 function secretBox(txt,sub){return `<div class="secret" id="hold" tabindex="0" role="button" aria-label="Press and hold to see your card"><div><div class="hint">Press and hold to see your card</div><div class="w" id="holdW" hidden>${txt}</div><div class="hint" id="holdS" hidden>${sub||""}</div></div></div>`}
 function bindHold(){const h=$("#hold");if(!h)return;const on=e=>{e.preventDefault();$("#holdW").hidden=false;$("#holdS").hidden=false;h.querySelector(".hint").hidden=true},off=()=>{$("#holdW").hidden=true;$("#holdS").hidden=true;h.querySelector(".hint").hidden=false};
  h.addEventListener("pointerdown",on);h.addEventListener("pointerup",off);h.addEventListener("pointerleave",off);h.addEventListener("pointercancel",off);h.addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter")on(e)});h.addEventListener("keyup",off);h.addEventListener("contextmenu",e=>e.preventDefault())}
@@ -695,9 +707,9 @@ function stage(){const g=GAMES.find(x=>x.id===G.id),el=$("#gStage");if(!sel)sel=
  on("next",()=>{if(G.id==="deep"){G.deck=G.deck&&G.deck.lv===G.lv&&G.deck.c.length?G.deck:{lv:G.lv,c:shuffle(DEEP[G.lv||0][1])};G.card=G.deck.c.pop()}else{G.deck=G.deck&&G.deck.length?G.deck:shuffle(LIKELY);G.card=G.deck.pop()}stage()});
  on("truth",()=>{G.card="Truth: "+pick(TRUTH);stage()});on("dare",()=>{G.card="Dare: "+pick(DARE);stage()});
  $$("[data-cat]").forEach(b=>b.onclick=()=>{G.cat=b.dataset.cat;stage()});
- on("hGo",()=>{G.left=+$("#hSec").value;G.score=0;G.got=[];G.deck=shuffle(HEADS[G.cat]);G.word=G.deck.pop();G.run=true;clearInterval(G.tm);G.tm=setInterval(()=>{G.left--;const t=$("#hT");if(t)t.textContent=G.left+"s";if(G.left<=0){clearInterval(G.tm);G.run=false;stage();toast("Time's up!")}},1000);stage()});
+ on("hGo",()=>{G.left=+$("#hSec").value;G.score=0;G.got=[];G.deck=shuffle(HEADS[G.cat]);G.word=G.deck.pop();G.run=true;clearInterval(G.tm);G.tm=setInterval(()=>{G.left--;const t=$("#hT");if(t)t.textContent=G.left+"s";if(G.left<=0){clearInterval(G.tm);G.run=false;logGame("heads",{cat:G.cat,score:G.score});stage();toast("Time's up!")}},1000);stage()});
  const nextW=()=>{if(!G.deck.length)G.deck=shuffle(HEADS[G.cat]);G.word=G.deck.pop();stage()};
- on("hOk",()=>{G.score++;G.got.push(G.word);nextW()});on("hPass",nextW);on("hStop",()=>{clearInterval(G.tm);G.run=false;stage()})}
+ on("hOk",()=>{G.score++;G.got.push(G.word);nextW()});on("hPass",nextW);on("hStop",()=>{clearInterval(G.tm);G.run=false;logGame("heads",{cat:G.cat,score:G.score});stage()})}
 
 
 const STAYS={"gla":[{"id":"1775377015304415046","n":"Glasgow Riverview Apartment","t":175,"r":4.3,"rv":10,"br":2,"b":3,"ba":2,"lat":55.8557,"lng":-4.2539,"d1":0.45,"d2":0.64,"sc":93},{"id":"1327589327610125166","n":"Modern 3 bedroom flat City centre 3 beds","t":139,"r":4.84,"rv":299,"br":3,"b":3,"ba":2,"lat":55.8567,"lng":-4.2381,"d1":1.27,"d2":0.89,"sc":91},{"id":"1744242243364424669","n":"Skyline Suite | Stylish Flat with City Views","t":154,"r":4.38,"rv":21,"br":3,"b":3,"ba":2,"lat":55.8651,"lng":-4.2679,"d1":0.92,"d2":1.2,"sc":89},{"id":"1378815608072220340","n":"Spacious 2-Bed Flat on Argyle St near SEC & Hydro","t":203,"r":4.32,"rv":22,"br":2,"b":2,"ba":1,"lat":55.85984,"lng":-4.26813,"d1":0.64,"d2":1.13,"sc":85},{"id":"53007486","n":"Entire rental unit - Glasgow City Center","t":240,"r":4.81,"rv":223,"br":2,"b":3,"ba":1.5,"lat":55.85639,"lng":-4.26123,"d1":0.35,"d2":0.86,"sc":84},{"id":"53898059","n":"Modern City Centre/West End 2 Bedroon Flat","t":162,"r":4.53,"rv":183,"br":2,"b":3,"ba":1,"lat":55.86948,"lng":-4.27284,"d1":1.49,"d2":1.7,"sc":82},{"id":"52592665","n":"2 Bedroom flat & Private Parking City Centre","t":288,"r":4.82,"rv":335,"br":2,"b":3,"ba":1,"lat":55.8564,"lng":-4.2554,"d1":0.33,"d2":0.61,"sc":79},{"id":"1270516059389592148","n":"York Street Apartment","t":295,"r":4.78,"rv":130,"br":2,"b":3,"ba":2,"lat":55.8583,"lng":-4.2625,"d1":0.29,"d2":0.83,"sc":77},{"id":"1795497972532136661","n":"4BR, Sleeps 8, City Centre, Free Parking","t":279,"r":4.5,"rv":4,"br":4,"b":5,"ba":1,"lat":55.866,"lng":-4.2693,"d1":1.05,"d2":1.32,"sc":72},{"id":"1759748872055871295","n":"Glasgow Parkside Retreat | 2 Bedrooms Near Hampden","t":150,"r":4.94,"rv":17,"br":2,"b":4,"ba":1,"lat":55.835,"lng":-4.2526,"d1":2.69,"d2":2.9,"sc":69},{"id":"39969358","n":"The OVO Hydro Penthouse With Free Parking","t":237,"r":4.61,"rv":499,"br":3,"b":3,"ba":2,"lat":55.86219,"lng":-4.28785,"d1":1.9,"d2":2.36,"sc":66},{"id":"1143444781955143151","n":"Main door House near City with car parking & patio","t":156,"r":4.62,"rv":218,"br":3,"b":3,"ba":1,"lat":55.85333,"lng":-4.30169,"d1":2.8,"d2":3.33,"sc":65},{"id":"1760269588150701204","n":"2BR Flat · Parking · Central Glasgow · Festival Ct","t":209,"r":4.93,"rv":27,"br":2,"b":4,"ba":2,"lat":55.85588,"lng":-4.29333,"d1":2.23,"d2":2.76,"sc":65},{"id":"24029085","n":"Glasgow Center/West End Apartment","t":266,"r":4.86,"rv":200,"br":3,"b":4,"ba":1,"lat":55.874,"lng":-4.2738,"d1":1.94,"d2":2.07,"sc":64},{"id":"1595618418942007021","n":"Luxury City Centre Apartment | Near Hydro & Major","t":422,"r":4.8,"rv":30,"br":4,"b":4,"ba":3,"lat":55.86333,"lng":-4.25879,"d1":0.48,"d2":0.6,"sc":62},{"id":"1436356651486032118","n":"Spacious and Stunning Apartment","t":153,"r":4.58,"rv":124,"br":4,"b":4,"ba":1,"lat":55.8513,"lng":-4.3065,"d1":3.15,"d2":3.68,"sc":61},{"id":"36596121","n":"⭐️ The Abercromby Townhouse ⭐️ FREE PARKING","t":320,"r":4.83,"rv":575,"br":4,"b":5,"ba":1.5,"lat":55.85154,"lng":-4.22946,"d1":1.96,"d2":1.66,"sc":60},{"id":"726792240785460241","n":"ComfySleep ApartHouse","t":168,"r":4.86,"rv":135,"br":3,"b":4,"ba":2.5,"lat":55.84962,"lng":-4.20194,"d1":3.65,"d2":3.26,"sc":59},{"id":"1298815034987627434","n":"Bright 3BR + PATIO /FREE parking","t":328,"r":4.95,"rv":174,"br":3,"b":5,"ba":1,"lat":55.85564,"lng":-4.22577,"d1":2.05,"d2":1.63,"sc":58},{"id":"1653103520280468732","n":"3 Bedroom City Centre Retreat","t":621,"r":4.87,"rv":46,"br":3,"b":3,"ba":3,"lat":55.86321,"lng":-4.25309,"d1":0.56,"d2":0.31,"sc":38}],"edi":[{"id":"6936386","n":"The Rose Residence","t":390,"r":4.42,"rv":511,"br":2,"b":3,"ba":1,"lat":55.9477,"lng":-3.1846,"d1":0.94,"d2":0.45,"sc":90},{"id":"36953551","n":"Heart of Historic Old Town - Blair St - Sleeps 6","t":693,"r":4.92,"rv":249,"br":2,"b":4,"ba":1,"lat":55.9491,"lng":-3.1876,"d1":0.7,"d2":0.22,"sc":84},{"id":"1744286170260621908","n":"Courtyard 2 Bedroom Apt - Edinburgh, Grassmarket","t":703,"r":4.78,"rv":9,"br":2,"b":3,"ba":2,"lat":55.9485,"lng":-3.1941,"d1":0.67,"d2":0.22,"sc":84},{"id":"1092521026680104650","n":"Sunny City Centre, 6 Guests, Entire Flat Newington","t":449,"r":4.83,"rv":71,"br":2,"b":3,"ba":1,"lat":55.9441,"lng":-3.1851,"d1":1.27,"d2":0.7,"sc":81},{"id":"33763985","n":"Holyrood Skyline Apartment - Arthur's Seat views","t":696,"r":4.59,"rv":91,"br":2,"b":4,"ba":2,"lat":55.94924,"lng":-3.18042,"d1":1,"d2":0.66,"sc":75},{"id":"485856","n":"Royal Mile Apt1- Historic Old Town Centre","t":641,"r":4.77,"rv":668,"br":2,"b":4,"ba":1,"lat":55.9522,"lng":-3.1771,"d1":1.05,"d2":0.92,"sc":74},{"id":"7880735","n":"Lovely Old Town Flat, Close to Castle & Princes St","t":634,"r":4.69,"rv":328,"br":2,"b":3,"ba":2,"lat":55.9468,"lng":-3.2047,"d1":1.1,"d2":0.9,"sc":73},{"id":"1385533790909419167","n":"Old Town - Royal Mile Neighbour 2-Bed, 2 Bath Apt","t":945,"r":4.69,"rv":39,"br":2,"b":3,"ba":2,"lat":55.95058,"lng":-3.18589,"d1":0.64,"d2":0.34,"sc":73},{"id":"705046616205549044","n":"Lovely 2 bedroom Apartment with glimpse of castle","t":725,"r":4.88,"rv":211,"br":2,"b":3,"ba":1,"lat":55.94569,"lng":-3.2014,"d1":1.1,"d2":0.77,"sc":71},{"id":"1813168735470202213","n":"Elegant Georgian 3-Bed Retreat | Royal Circus","t":815,"r":0,"rv":0,"br":3,"b":4,"ba":2,"lat":55.9564,"lng":-3.2048,"d1":0.73,"d2":1.15,"sc":69},{"id":"10009543","n":"Modern Grassmarket Apartment","t":895,"r":4.84,"rv":105,"br":2,"b":3,"ba":1,"lat":55.94594,"lng":-3.19811,"d1":0.99,"d2":0.59,"sc":67},{"id":"45090358","n":"Central quiet traditional apartment","t":741,"r":4.9,"rv":226,"br":2,"b":3,"ba":1,"lat":55.9625,"lng":-3.1963,"d1":0.91,"d2":1.48,"sc":66},{"id":"49742878","n":"Head Brewer: Stylish 3-bed Apt-4th floor","t":915,"r":4.61,"rv":61,"br":3,"b":3,"ba":3.5,"lat":55.9515,"lng":-3.1789,"d1":0.97,"d2":0.79,"sc":65},{"id":"1257161738832846027","n":"JOIVY 3BR Flat in Haymarket with Free Parking","t":669,"r":4.41,"rv":58,"br":3,"b":3,"ba":2,"lat":55.9468,"lng":-3.2137,"d1":1.52,"d2":1.44,"sc":61},{"id":"49186443","n":"Home by The Meadows, close to City Centre","t":683,"r":4.44,"rv":141,"br":3,"b":3,"ba":2,"lat":55.9391,"lng":-3.19571,"d1":1.72,"d2":1.19,"sc":60},{"id":"1415810190896492346","n":"Central Flat Free Parking & Great Transport links","t":437,"r":4.74,"rv":96,"br":2,"b":3,"ba":1,"lat":55.96331,"lng":-3.16755,"d1":1.89,"d2":2.12,"sc":58},{"id":"50385181","n":"Lothian Road - perfect city centre location.","t":1033,"r":4.7,"rv":196,"br":3,"b":3,"ba":1,"lat":55.94724,"lng":-3.20436,"d1":1.05,"d2":0.87,"sc":58},{"id":"520802","n":"Gorgeous Apartment with Stunning Views, Old Town","t":789,"r":4.99,"rv":462,"br":3,"b":4,"ba":2,"lat":55.954,"lng":-3.1681,"d1":1.58,"d2":1.51,"sc":54},{"id":"893085","n":"The David Hume Residence (Edinburgh)","t":1812,"r":4.89,"rv":54,"br":2,"b":2,"ba":2,"lat":55.95007,"lng":-3.1927,"d1":0.5,"d2":0.12,"sc":41},{"id":"932692525484364562","n":"Drumsheugh Garden House","t":1170,"r":4.97,"rv":190,"br":3,"b":4,"ba":2,"lat":55.951,"lng":-3.2161,"d1":1.46,"d2":1.57,"sc":39},{"id":"9801119","n":"The Holyrood Park Residence","t":1835,"r":4.74,"rv":73,"br":3,"b":3,"ba":2,"lat":55.95174,"lng":-3.1777,"d1":1.03,"d2":0.86,"sc":25}]};
@@ -906,7 +918,7 @@ function renderTransport(){const who=tWho||me||"ejak";
  $("#tLegs").innerHTML=LEGS.map((L,i)=>{const past=Date.parse(L.t1)<nowT,taken=L.seats?seatTaken(L.id):{},my=L.seats?seatOf(who,L.id):null;
   let tk="";
   if(L.named){const b=TIX&&TIX.bus[who];tk=TIX?(b?`<div class="tk"><div><span class="small muted">Passenger</span><b>${esc(b.name)}</b></div><div><span class="small muted">Ticket</span><b>${esc(b.no)}</b></div></div>${pdfLink(b.pdf,"megabus-25dec-"+who+".pdf")}`:`<p class="warn">No coach ticket under this name in Ejak's booking.</p>`):`<p class="small muted">Unlock to see the named ticket.</p>`}
-  else if(OWN_TRAIN.includes(who)){tk=`<p class="note small" style="margin:0">${esc(P(who).n)} has her own ticket for this train. Bring it on your phone.</p>`}
+  else if(OWN_TRAIN.includes(who)){const ft=TIX&&TIX.fathin_train&&TIX.fathin_train[L.id];tk=ft?`<div class="tk"><div><span class="small muted">Passenger</span><b>${esc(P(who).n)}</b></div><div><span class="small muted">Ticket</span><b>${esc(ft.no)}</b></div></div><p class="small muted" style="margin:0">${esc(ft.detail)}</p>`:`<p class="note small" style="margin:0">${esc(P(who).n)} has her own ticket for this train. Bring it on her phone.</p>`}
   else{const opts=L.seats.map(s=>{const by=(taken[s]||[]).filter(w=>w!==who);return `<button class="chip seat" data-seat="${L.id}:${s}" aria-pressed="${my===s}"${by.length&&my!==s?' data-by="1"':""}>${s.replace(/^\D/,m=>"Coach "+m+" · ")}${by.length?` <span class="small">(${esc(by.map(w=>P(w).n).join(", "))})</span>`:""}</button>`}).join("")+`<button class="chip seat" data-seat="${L.id}:own" aria-pressed="${my==="own"}">I have my own ticket</button>`;
    const t=TIX&&my&&my!=="own"?TIX[L.id][my]:null;
    tk=`<p class="small muted" style="margin:0">Ejak's booking: 4 seats. Tap the one you'll take.</p><div class="row">${opts}</div>`+(t?`<div class="tk"><div><span class="small muted">Seat</span><b>${my}</b></div><div><span class="small muted">Ticket</span><b>${esc(t.no)}</b></div></div>${pdfLink(t.pdf,L.id+"-"+my+".pdf")}`:my==="own"?`<p class="small muted">OK, bring your own ticket.</p>`:TIX?`<p class="small muted">Pick a seat to open its ticket.</p>`:"")}
@@ -1051,13 +1063,14 @@ $("#chat").addEventListener("submit",e=>{e.preventDefault();const t=$("#chatIn")
 
 /* ---------- shared backend: Google Apps Script + Sheet (for the GitHub Pages copy) ---------- */
 const SHEET_URL="https://script.google.com/macros/s/AKfycbxi9gxDF7yWrpA3DyBTsZINOkwT4dMe5qQ1O7HUinA9uW8ylI2uV9UL-OwaBddaf0aV/exec"; /* paste the Apps Script web-app URL here (ends in /exec) */
-function sheetDB(url,key){let rows=[],last="",warned=false;const subs=[],errs=[];
+function sheetDB(url,key,onStatus){let rows=[],last="",warned=false;const subs=[],errs=[];const st=s=>{try{onStatus&&onStatus(s)}catch(e){}};
  const col=c=>({docs:rows.filter(r=>r.col===c).map(r=>({id:r.id,exists:true,data:()=>r.data}))});
  const one=(c,id)=>{const r=rows.find(x=>x.col===c&&x.id===id);return {id,exists:!!r,data:()=>r&&r.data}};
  const emit=()=>subs.forEach(s=>s.c?s.cb(col(s.c)):s.cb(one(s.dc,s.id)));
- const bad=e=>{if(!warned){warned=true;errs.forEach(f=>f(e))}};
- async function pull(){try{const r=await fetch(url+"?key="+encodeURIComponent(key)+"&t="+Date.now());const j=await r.json();if(!j.ok)throw {code:"permission_denied"};warned=false;const sig=JSON.stringify(j.rows);if(sig!==last){last=sig;rows=j.rows;emit()}}catch(e){bad(e)}}
- async function push(b){const r=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({...b,key})});const j=await r.json();if(!j.ok)throw {code:j.err==="key"?"permission_denied":"x"};setTimeout(pull,400);return j}
+ const bad=e=>{if(!warned){warned=true;errs.forEach(f=>f(e))}st(e&&e.code==="permission_denied"?"badkey":"err")};
+ st("connecting");
+ async function pull(){try{const r=await fetch(url+"?key="+encodeURIComponent(key)+"&t="+Date.now());const j=await r.json();if(!j.ok)throw {code:"permission_denied"};warned=false;st("ok");const sig=JSON.stringify(j.rows);if(sig!==last){last=sig;rows=j.rows;emit()}}catch(e){bad(e)}}
+ async function push(b){const r=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({...b,key})});const j=await r.json();if(!j.ok)throw {code:j.err==="key"?"permission_denied":"x"};st("ok");setTimeout(pull,400);return j}
  const put=(c,id,d)=>{rows=rows.filter(x=>!(x.col===c&&x.id===id));rows.push({col:c,id,data:d});emit();return push({op:"set",col:c,id,data:d})};
  pull();setInterval(()=>{if(!document.hidden)pull()},7000);addEventListener("focus",pull);
  return {collection:c=>({onSnapshot(cb,err){subs.push({c,cb});if(err)errs.push(err);cb(col(c))},add:d=>put(c,"s"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),d)}),
@@ -1099,19 +1112,25 @@ document.querySelector(".hcar g").innerHTML=carInner();
 const saved=ls.get("state",null);if(saved)Object.assign(S,saved);S.deal=ls.get("deal",null);
 route();render();renderGames();if(!me)gate();
 
-function startDB(d){db=d;S.crew={};S.comments=[];S.polls=[];S.expenses=[];S.itin=[];S.deal=null;
+let syncState=null;
+function setSync(s){if(syncState===s)return;syncState=s;const el=$("#syncDot");if(!el)return;
+ const map={off:["muted","Not connected yet — type the group passcode and sign in to sync kitty, games and votes with everyone"],connecting:["muted","Connecting…"],ok:["good","Connected — kitty, games and votes are synced with everyone"],err:["bad","Can't reach the shared sheet right now — changes are only saved on this phone until it reconnects"],badkey:["bad","That passcode isn't right, so this phone isn't synced with the group — re-enter it from the Sign in button"]};
+ const [cls,title]=map[s]||map.off;el.title=title;el.style.color=cls==="good"?"#4E5E33":cls==="bad"?"#8A2E3A":"";el.textContent=cls==="good"?"●":cls==="bad"?"●":"○"}
+function startDB(d){db=d;S.crew={};S.comments=[];S.polls=[];S.expenses=[];S.itin=[];S.deal=null;S.games=[];setSync("connecting");
  const map=s=>s.docs.filter(x=>x.exists).map(x=>({...x.data(),id:x.id}));
- const err=()=>toast("Live sync paused: check the passcode, or reload");
- db.collection("crew").onSnapshot(s=>{const c={};s.docs.forEach(x=>{if(x.exists)c[x.id]=x.data()});S.crew=c;render()},err);
+ const err=()=>{toast("Live sync paused: check the passcode, or reload");setSync("err")};
+ db.collection("crew").onSnapshot(s=>{S.crew={};s.docs.forEach(x=>{if(x.exists)S.crew[x.id]=x.data()});render()},err);
  db.collection("comments").onSnapshot(s=>{S.comments=map(s).sort((a,b)=>a.at-b.at);renderHome()},err);
  db.collection("poll").onSnapshot(s=>{S.polls=map(s);render()},err);
  db.collection("expenses").onSnapshot(s=>{S.expenses=map(s);renderKitty()},err);
  db.collection("itin").onSnapshot(s=>{S.itin=map(s);renderPlan()},err);
- db.doc("games/deal").onSnapshot(x=>{S.deal=x.exists?x.data():null;if(G&&(G.id==="wolf"||G.id==="imp"))stage()},err)}
+ /* "games" holds one live doc (id "deal") plus a growing log of past rounds (any other id) */
+ db.collection("games").onSnapshot(s=>{let deal=null;const log=[];s.docs.forEach(x=>{if(!x.exists)return;const d=x.data();if(x.id==="deal")deal=d;else log.push({...d,id:x.id})});S.deal=deal;S.games=log.sort((a,b)=>b.at-a.at);if(G&&(G.id==="wolf"||G.id==="imp"))stage();renderGames()},err)}
 let artifactDB=false;
-function trySheet(){const p=ls.get("pass","");if(!db&&!artifactDB&&SHEET_URL&&p)startDB(sheetDB(SHEET_URL,p))}
-(async()=>{let d=null;try{d=window.claude&&await window.claude.use("db")}catch(e){}
- if(d){artifactDB=true;startDB(d)}else trySheet()})();
+function trySheet(){const p=ls.get("pass","");if(!db&&SHEET_URL&&p)startDB(sheetDB(SHEET_URL,p,setSync))}
+setSync("off");
+(async()=>{if(SHEET_URL){trySheet();return}let d=null;try{d=window.claude&&await window.claude.use("db")}catch(e){}
+ if(d){artifactDB=true;startDB(d)}})();
 {const p=ls.get("pass","");if(p)unlock(p,true)}
 
 }
