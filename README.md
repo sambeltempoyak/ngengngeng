@@ -1,30 +1,42 @@
 # ngeng ngeng
 
-A trip planner for a group of friends: Edinburgh or Glasgow, 24–27 December 2026.
+A trip planner for five friends: one night in Glasgow, then two in Edinburgh, 24–27 December 2026.
 
 *Ngeng ngeng* is the sound a car or motorbike makes.
 
 ## What it does
-- **Sign in** by tapping or typing your name. There's no password; we trust each other.
-- **Vote**: one tab for every choice.
-  1. The city.
-  2. How we travel, priced door to door from Brent, including airport or station transfers.
-  3. Where we stay: Airbnbs in both cities, with a map, walking times and ♥ votes.
-  4. Other polls.
-- **Plan**: a day-by-day itinerary for each city. Tap ♥ on what you like, or add your own ideas.
-- **Home**: the city face-off, what's still undecided, and the group chat.
-- **Games**: Werewolf, Impostor, Kepo (guess the friend), Not strangers, Who's most likely, Truth or dare, Heads up.
-- **Kitty**: Splitwise-style expenses. Record who paid and who it was for (split equally or by exact amounts), record payments back, and see balances and the fewest payments that settle everything.
+- **Home** shows a short summary of each section:
+  - the next ride, which moves on by itself as the trip goes;
+  - the top stay for each city, or a Google Maps link once it's booked;
+  - the plan so far;
+  - tonight's game.
+- **Transport**: tap your name to see all your tickets.
+  - The Lumo train up (24 Dec), the Megabus from Glasgow to Edinburgh (25 Dec) and the LNER train home (27 Dec).
+  - Each person claims a train seat so nobody doubles up.
+  - Tickets are encrypted (see below).
+- **Accommodation**: Airbnbs ranked mostly on price (60%), then on walking distance from where we arrive (20%) and to the main sights (20%). Places under 4.5★ or with fewer than 20 reviews go to the bottom. Tap ♥ on the ones you'd book.
+- **Itinerary**:
+  - Cards with a photo, a short reason to go and a "More" panel with pros and cons, tagged for architecture, shopping (Fathin) and photo spots (Ocha).
+  - Food is halal or vegetarian only.
+  - The day-by-day timeline builds itself: places with the most ♥ go in first, fitted around our tickets, Christmas closures, opening hours and daylight, then put in the shortest walking order.
+- **Kitty**: Splitwise-style expenses, balances and the fewest payments that settle everything.
+- **Games**: Werewolf, Impostor, Kepo, Not strangers, Who's most likely, Truth or dare, Heads up.
+- **Archive**: the earlier city, travel and stay votes and the first draft plans.
+
+## Tickets are encrypted
+`tickets.enc.json` holds the ticket numbers, booking references and ticket PDFs. They are encrypted with AES-GCM, using a key derived (PBKDF2, 250k rounds) from a group passcode. The repo is public, but without the passcode the file is just noise. The passcode is never stored in the repo. Each phone keeps it locally after you type it once.
 
 ## Where shared data lives
-The live, shared version runs as a Claude artifact, which gives it a shared database.
-Opened anywhere else, such as GitHub Pages or a local file, the app works, but data stays in that one browser (localStorage).
-
-## Look
-Light theme only. Warm brown gradients from the gravel and camel tones of a group photo lead, with palm green for support and burgundy as the accent.
-Fonts are Gabarito and Figtree.
-When you switch tabs, a card folds into a car, train or plane and drives off to open the next tab. This is turned off if you've asked your device for reduced motion.
+- **Claude artifact**: uses the artifact's own shared database.
+- **GitHub Pages**: uses a small Google Apps Script web app backed by a Google Sheet (`backend/Code.gs`).
+  - Writes and reads need the same group passcode, stored on the script as `TRIP_KEY`.
+  - Put the web-app URL in `SHEET_URL` in `index.html`.
+  - Without it, votes stay in each person's own browser.
 
 ## Images
-- Street maps: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, stitched at zoom 14 into `maps/edi.jpg` and `maps/gla.jpg`.
-- Stay photos in `photos/` are the cover photos of the Airbnb listings, linked from each card.
+- Place photos in `places/` are the main Google Maps photo of each place.
+- Stay photos in `stays/` and `photos/` are the Airbnb listing cover photos.
+- Street maps in `maps/` (used in the Archive): © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+
+## Look
+Light theme only, with warm brown gradients, palm green and burgundy. Fonts are Gabarito and Figtree. Switching tabs folds a card into a car, train or plane.

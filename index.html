@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ngeng ngeng · Scotland</title>
-<meta name="claude:search" content="A shared trip planner for a group of friends going to Edinburgh or Glasgow at Christmas. Friends sign in with their name, vote on the city, how to travel and where to stay, see the day-by-day plan, split costs like Splitwise, and play party games like Werewolf, an odd-word impostor game, charades and guess-the-friend. Warm gravel-brown gradients with palm green; tabs open with a card that folds into a little car, train or plane and drives off.">
+<meta name="claude:search" content="A shared trip planner for five friends going to Glasgow and Edinburgh at Christmas. Friends sign in with their name, see their train and coach tickets, compare ranked Airbnb stays, vote on places for an itinerary that sorts itself, split costs like Splitwise, and play party games like Werewolf, an odd-word impostor game, charades and guess-the-friend. Warm gravel-brown gradients with palm green; tabs open with a card that folds into a little car, train or plane and drives off.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -81,7 +81,7 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 </style>
 <header class="top"><div class="wrap">
  <span class="brand">ngeng ngeng</span>
- <nav class="tabs" aria-label="Sections"><a href="#home">Home</a><a href="#vote">Vote</a><a href="#plan">Plan</a><a href="#games">Games</a><a href="#kitty">Kitty</a></nav>
+ <nav class="tabs" aria-label="Sections"><a href="#home">Home</a><a href="#transport">Transport</a><a href="#stay">Accommodation</a><a href="#itin">Itinerary</a><a href="#kitty">Kitty</a><a href="#games">Games</a><a href="#archive">Archive</a></nav>
  <div class="who"><span id="meDot"></span><button class="chip" id="switchMe">Sign in</button></div>
 </div></header>
 
@@ -93,7 +93,7 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
  <h2>Who's this?</h2>
  <p class="muted">Tap your name, or type it if you're not on the list. No password: we trust each other.</p>
  <div class="row" id="gateCrew" style="margin:14px 0"></div>
- <form id="gateForm" class="row"><input type="text" id="gateName" placeholder="Your name" maxlength="24" style="flex:1"><button class="btn">Come in</button></form>
+ <form id="gateForm" style="display:grid;gap:10px"><input type="text" id="gateName" placeholder="Your name" maxlength="24"><input type="text" id="gatePass" placeholder="Group passcode from Ejak (for tickets and shared votes)" autocomplete="off"><button class="btn">Come in</button></form>
 </div></div>
 
 <main>
@@ -124,8 +124,8 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 <div class="hero"><div class="wrap">
  <div style="padding-bottom:28px">
   <p style="margin:0 0 8px;font-weight:700;color:#F0DFCC">Thu 24 – Sun 27 December 2026</p>
-  <h1>Edinburgh or Glasgow? The six of us</h1>
-  <p>Vote on the city, the ride and the stay, check the plan, and bring your phone for game night.</p>
+  <h1>Glasgow, then Edinburgh. The five of us</h1>
+  <p>One night in Glasgow, two in Edinburgh. Your tickets, where we sleep, the plan, and game night, all in one place.</p>
   <div class="row" style="margin-top:14px"><span class="big" id="countdown">–</span><span id="countLab" style="color:#F3E6D8;font-weight:600"></span></div>
  </div>
  <div class="sky"><svg viewBox="0 0 600 260" role="img" aria-label="Scottish city skyline with a castle, a monument and hills, and a little two-tone car driving along a gravel road">
@@ -139,14 +139,16 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
  </svg></div>
 </div><div class="ribbon"></div></div>
 <div class="band"><div class="wrap" style="display:grid;gap:18px">
- <div class="card" style="display:grid;gap:12px"><div class="row" style="justify-content:space-between"><h3>Where are we going?</h3><a class="btn ghost" href="#vote" data-ride>Vote now</a></div>
-  <div class="vs"><div class="city e"><b>Edinburgh</b><span id="eLine"></span><span class="n" id="eVotes">0</span><span>votes</span></div><div class="vsx">vs</div><div class="city g"><b>Glasgow</b><span id="gLine"></span><span class="n" id="gVotes">0</span><span>votes</span></div></div></div>
- <div class="facts" id="facts"></div>
+ <style>.hgrid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}.hgrid>.card{display:grid;gap:10px;align-content:start}
+ .big2{font:800 34px Gabarito,sans-serif;background:var(--g-main);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#6B4E3D;line-height:1}
+ .hs{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;align-items:center}.hs img{width:84px;height:60px;object-fit:cover;border-radius:10px}.hs>div{display:grid}
+ .hd{display:grid;grid-template-columns:4em minmax(0,1fr);gap:8px;font-size:14.5px;border-top:1px solid var(--line);padding-top:6px}
+ .hgame{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:center}.gart{border-radius:14px;padding:8px;display:grid;place-items:center}.gart svg{width:100%;height:auto}</style>
+ <div class="hgrid"><div class="card" id="hRide"></div><div class="card" id="hStay"></div><div class="card" id="hItin"></div><div class="card hgame" id="hGame"></div></div>
  <div class="grid">
-  <div class="card"><h3>Still to decide</h3><ul class="board" id="board"></ul></div>
   <div class="card"><h3>Christmas in Scotland: know this</h3><ul class="board">
-   <li><b>No trains anywhere on the 25th.</b> On the 26th there are no trains in England, but ScotRail runs Glasgow ⇄ Edinburgh every half hour from about 09:15, so a split stay works. Pick a walkable stay for the 25th.</li>
-   <li>Edinburgh Castle is closed 25–26 Dec, and the Christmas market is closed on the 25th. In Glasgow, check museum hours on the 26th.</li>
+   <li><b>No trains anywhere on the 25th.</b> Our Megabus at 11:30 is the only way across, so don't miss it.</li><li><b>Bags:</b> we travel with luggage on the 24th, 25th and 27th. Ask each host about early drop-off or late pick-up.</li>
+   <li>Edinburgh Castle is closed 25–26 Dec and the Christmas market on the 25th. Glasgow Cathedral closes from the 25th.</li>
    <li>Daylight is roughly 08:45–15:45. Do walks and hills in the morning.</li>
    <li>Shops and most restaurants shut on the 25th. Plan to cook, or book early.</li>
   </ul></div>
@@ -158,7 +160,7 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 </section>
 
 <!-- VOTE -->
-<section data-view id="v-vote" hidden>
+<section data-view id="v-vote" data-group="archive" hidden>
 <style>
 .step{display:grid;gap:14px}
 .stepn{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--g-main);color:#fff;font:800 17px Gabarito,sans-serif;margin-right:10px;flex:none}
@@ -193,7 +195,7 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 .po .bar{grid-column:1/-1}
 </style>
 <div class="band"><div class="wrap" style="display:grid;gap:30px">
- <div><h2>Vote together</h2><p class="muted" style="max-width:70ch">Tap once to vote, tap again to undo. Everyone's faces show on what they picked.</p></div>
+ <div><h2>Old vote: city, travel, stays</h2><p class="muted" style="max-width:70ch">How we decided. Stay prices here are the old 3-night, 6-guest totals.</p></div>
 
  <div class="step"><div class="sh"><span class="stepn">1</span><h3>Which city?</h3></div>
   <div class="cities" id="cityVote"></div></div>
@@ -231,7 +233,7 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 </section>
 
 <!-- PLAN -->
-<section data-view id="v-plan" hidden>
+<section data-view id="v-plan" data-group="archive" hidden>
 <style>
 .days{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
 .day{border-top:0;position:relative;overflow:hidden}.day::before{content:"";position:absolute;left:0;right:0;top:0;height:7px;background:var(--g-main)}
@@ -243,7 +245,7 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 .del{border:0;background:none;color:var(--ink2);cursor:pointer;min-height:36px;min-width:36px}
 </style>
 <div class="band"><div class="wrap" style="display:grid;gap:18px">
- <div><h2>The plan, day by day</h2><p class="muted" style="max-width:70ch">A draft for each city, built around Christmas closures and short daylight. Tap ♥ on what you're keen on, or add an idea.</p></div>
+ <div><h2>Old draft plans</h2><p class="muted" style="max-width:70ch">The first single-city drafts, before we split the stay. The live plan is in Itinerary.</p></div>
  <div class="row"><button class="chip" data-pc="edi" aria-pressed="true">Edinburgh plan</button><button class="chip" data-pc="gla" aria-pressed="false">Glasgow plan</button></div>
  <div class="days" id="days"></div>
  <form class="card row" id="addIt"><b>Add an idea</b>
@@ -252,6 +254,80 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
   <input type="text" id="itText" placeholder="e.g. hot chocolate at…" maxlength="80" style="flex:1;min-width:12em">
   <button class="btn">Add</button></form>
 </div></div>
+</section>
+
+<!-- TRANSPORT -->
+<section data-view id="v-transport" hidden>
+<style>
+.leg{display:grid;gap:10px;align-content:start}.leg.past{opacity:.6}
+.steps{list-style:none;padding:0;margin:0;display:grid;gap:8px;border-left:3px solid #CDB6A3;margin-left:6px}
+.steps li{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:8px;padding-left:12px;position:relative}
+.steps li::before{content:"";position:absolute;left:-8px;top:6px;width:11px;height:11px;border-radius:50%;background:var(--g-main);border:2px solid #FFFCF8}
+.steps time{font-weight:800;color:#6B4E3D}.steps b{display:block}
+.note{background:var(--g-soft);border-radius:10px;padding:8px 12px;margin:0}
+.tk{display:flex;gap:18px;flex-wrap:wrap;background:linear-gradient(135deg,#FFF8EE,#F3E6D8);border:1px dashed #B49A84;border-radius:12px;padding:10px 14px}
+.tk>div{display:grid}.tk b{font:800 18px Gabarito,sans-serif;letter-spacing:.02em}
+.warn{background:linear-gradient(135deg,#F6DCDD,#EFCFD1);color:#4A141C;border-radius:12px;padding:10px 14px;margin:0}
+.seat[data-by]{opacity:.55}
+</style>
+<div class="band"><div class="wrap" style="display:grid;gap:18px">
+ <div><h2>Transport</h2><p class="muted" style="max-width:70ch">Tap your name to see all your tickets. Tickets stay locked until you type the group passcode from Ejak (it's only saved on your phone).</p></div>
+ <div class="row" id="tWho"></div>
+ <form class="card row" id="tLock"><b>Unlock tickets</b><input type="text" id="tPass" placeholder="Group passcode" autocomplete="off" style="flex:1;min-width:12em"><button class="btn">Unlock</button></form>
+ <p class="warn" id="tMiss"></p>
+ <div class="grid" id="tLegs" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))"></div>
+</div></div>
+</section>
+
+<!-- ACCOMMODATION -->
+<section data-view id="v-stay" hidden>
+<style>
+.st5{display:grid;gap:8px;align-content:start}.st5.top1{box-shadow:0 0 0 3px #4E5E33,var(--sh)}
+.ph5{position:relative;margin:-18px -18px 2px}.ph5 img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:16px 16px 0 0;background:var(--g-soft)}
+.rk{position:absolute;left:10px;top:10px;background:var(--g-burg);color:#fff;font:800 15px Gabarito,sans-serif;border-radius:999px;padding:3px 11px}
+.sc{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--g-palm);color:#fff;flex:none}.sc b{font:800 20px Gabarito,sans-serif;line-height:1}.sc span{font-size:10.5px}
+.booked{background:linear-gradient(135deg,#EEF1E2,#DEE4C8)}.booked.empty{background:var(--g-soft)}
+</style>
+<div class="band"><div class="wrap" style="display:grid;gap:18px">
+ <div><h2>Accommodation</h2><p class="muted" style="max-width:72ch">1 night in Glasgow, 2 in Edinburgh. Ranked mostly by price, then by how far we'd walk from where we arrive and to the main sights. Tap ♥ on the ones you'd book.</p></div>
+ <div class="row"><button class="chip" data-stc="gla" aria-pressed="true">Glasgow · 24–25</button><button class="chip" data-stc="edi" aria-pressed="false">Edinburgh · 25–27</button></div>
+ <p class="small muted" id="stHead" style="margin:0"></p>
+ <div id="stBooked"></div>
+ <div class="grid" id="stays5"></div>
+</div></div>
+</section>
+
+<!-- ITINERARY -->
+<section data-view id="v-itin" hidden>
+<style>
+.days5{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.day5{position:relative;overflow:hidden}.day5::before{content:"";position:absolute;left:0;right:0;top:0;height:7px;background:var(--g-main)}
+.day5 h3{margin:4px 0 2px}.day5 .sub{color:var(--ink2);font-size:14px;margin-bottom:8px}
+.it5{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto;gap:8px;padding:7px 0;border-top:1px solid var(--line);align-items:start}
+.it5 time{font-weight:800;color:#6B4E3D}.it5 b{display:block;font-size:15px}.it5 .vc{font-size:12.5px;font-weight:700;color:#8A2E3A}
+.it5.ride b,.it5.home b{color:var(--ink2)}.it5.food b{color:#3F5A2E}
+.pc{display:grid;gap:8px;align-content:start}.pc.flash{box-shadow:0 0 0 4px #8A2E3A,var(--sh)}
+.phb{border:0;padding:0;margin:-18px -18px 2px;cursor:pointer;position:relative;display:block;background:none}
+.phb img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:16px 16px 0 0;background:var(--g-soft)}
+.inplan{position:absolute;right:10px;top:10px;background:var(--g-palm);color:#fff;font-weight:700;font-size:12.5px;border-radius:999px;padding:3px 10px}
+.more p{margin:6px 0}.pc2{margin:4px 0}.pc2 b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--g-palm);color:#fff;font-size:13px;margin-right:4px}.pc2.con b{background:var(--g-burg)}
+.pc.open{grid-column:span 2}@media(max-width:700px){.pc.open{grid-column:auto}}
+</style>
+<div class="band"><div class="wrap" style="display:grid;gap:18px">
+ <div><h2>Itinerary</h2><p class="muted" style="max-width:72ch">The timeline builds itself around our tickets, Christmas closures and the 08:45–15:45 daylight. The places with the most ♥ get in first, then it orders them by walking distance. Food is halal or vegetarian only.</p></div>
+ <div class="days5" id="itDays"></div>
+ <h3 style="margin-top:10px">Vote on places</h3>
+ <div class="row"><button class="chip" data-itc="gla" aria-pressed="true">Glasgow</button><button class="chip" data-itc="edi" aria-pressed="false">Edinburgh</button>
+  <span class="small muted" style="margin-left:6px">Show</span>
+  <button class="chip" data-itf="all" aria-pressed="true">All</button><button class="chip" data-itf="arch" aria-pressed="false">Architecture</button><button class="chip" data-itf="shop" aria-pressed="false">Shopping (Fathin)</button><button class="chip" data-itf="photo" aria-pressed="false">Photo spots (Ocha)</button><button class="chip" data-itf="food" aria-pressed="false">Halal &amp; veg food</button></div>
+ <div class="grid" id="itCards"></div>
+ <p class="small muted">Photos: Google Maps. Opening hours over Christmas change, so anything marked "check hours" needs a look before we go.</p>
+</div></div>
+</section>
+
+<!-- ARCHIVE banner -->
+<section data-view id="v-archive" data-group="archive" hidden>
+<div class="band" style="padding-bottom:0"><div class="wrap"><div class="card" style="background:var(--g-soft)"><h2>Archive</h2><p class="muted" style="margin:6px 0 0;max-width:72ch">Our earlier research and the votes that got us here: Glasgow for a night, then Edinburgh for two. Kept for the record; nothing here changes the plan.</p></div></div></div>
 </section>
 
 <!-- GAMES -->
@@ -270,6 +346,7 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 .heads .w{font:700 clamp(40px,9vw,90px)/1 Gabarito,serif;color:#fff}
 .timer{font:700 22px Figtree;color:#fff}
 .back{justify-self:start}
+.gc .gart{padding:0;margin:-6px 0 4px;height:84px}.gc .gart svg{height:84px;width:auto}
 </style>
 <div class="band"><div class="wrap" style="display:grid;gap:18px">
  <div id="gHead"><h2>Game night</h2><p class="muted" style="max-width:70ch">Low-tech games for the flat. For secret-role games, one person deals from their phone and everyone opens their own role on their own phone. No peeking at other phones: honour system.</p></div>
@@ -321,7 +398,7 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 <script>
 {
 /* ---------- data ---------- */
-const CREW=[{id:"ejak",n:"Ejak",c:"#3E5A86"},{id:"fathin",n:"Fathin",c:"#2F6B5A"},{id:"thania",n:"Thania",c:"#A23C55"},{id:"ocha",n:"Ocha",c:"#86581C"},{id:"wisnu",n:"Wisnu",c:"#5A4E8C"},{id:"anin",n:"Anin",c:"#A5432A"}];
+const CREW=[{id:"ejak",n:"Ejak",c:"#3E5A86"},{id:"fathin",n:"Fathin",c:"#2F6B5A"},{id:"thania",n:"Thania",c:"#A23C55"},{id:"ocha",n:"Ocha",c:"#86581C"},{id:"wisnu",n:"Wisnu",c:"#5A4E8C"}];
 const COLS=["#3E5A86","#2F6B5A","#A23C55","#86581C","#5A4E8C","#A5432A","#4E3628","#5A1822"];
 const CITY={edi:"Edinburgh",gla:"Glasgow"};
 const ST=[
@@ -436,8 +513,8 @@ function fail(e){const c=e&&e.code;toast(c==="permission_denied"||c==="invalid_a
 
 /* ---------- sign-in ---------- */
 function gate(){$("#gateCrew").innerHTML=people().map(p=>`<button class="chip" data-me="${esc(p.id)}">${dot(p.id,24)} ${esc(p.n)}</button>`).join("");$("#gate").hidden=false}
-$("#gateCrew").addEventListener("click",e=>{const b=e.target.closest("[data-me]");if(b)setMe(b.dataset.me)});
-$("#gateForm").addEventListener("submit",e=>{e.preventDefault();const n=$("#gateName").value.trim();if(!n)return;const hit=people().find(p=>p.n.toLowerCase()===n.toLowerCase());const id=hit?hit.id:slug(n);if(!hit){S.crew[id]={name:n.slice(0,24),at:Date.now()};if(db)db.doc("crew/"+id).set(S.crew[id]).catch(fail)}setMe(id)});
+$("#gateCrew").addEventListener("click",e=>{const b=e.target.closest("[data-me]");if(!b)return;const pw=$("#gatePass").value.trim();if(pw){ls.set("pass",pw);unlock(pw,true);setTimeout(trySheet,50)}setMe(b.dataset.me)});
+$("#gateForm").addEventListener("submit",e=>{e.preventDefault();const pw=$("#gatePass").value.trim();if(pw){ls.set("pass",pw);unlock(pw,true);setTimeout(trySheet,50)}const n=$("#gateName").value.trim();if(!n){if(me)$("#gate").hidden=true;return}const hit=people().find(p=>p.n.toLowerCase()===n.toLowerCase());const id=hit?hit.id:slug(n);if(!hit){S.crew[id]={name:n.slice(0,24),at:Date.now()};if(db)db.doc("crew/"+id).set(S.crew[id]).catch(fail)}setMe(id)});
 function setMe(id){me=id;ls.set("me",id);$("#gate").hidden=true;render();toast("Hi "+P(id).n+"!")}
 $("#switchMe").addEventListener("click",gate);
 
@@ -450,20 +527,6 @@ function allPolls(){return POLLS.concat(S.polls.filter(p=>typeof p.q==="string"&
 const cheapStay=c=>ST.filter(s=>s.c===c&&s.ok&&!s.w&&s.m<=3).sort((a,b)=>a.t-b.t)[0];
 const cheapGo=c=>OPTS.filter(o=>o.c===c).sort((a,b)=>a.tot-b.tot)[0];
 const lead=(m)=>{let best=null,n=0;for(const [k,v] of Object.entries(m))if(v.length>n){n=v.length;best=k}return [best,n]};
-
-/* ---------- home ---------- */
-function renderHome(){const t=new Date("2026-12-24T07:00:00Z")-Date.now(),d=Math.max(0,Math.ceil(t/864e5));$("#countdown").textContent=d;$("#countLab").textContent=d===1?"day to go":"days to go";
- const cv=byField("city");$("#eVotes").textContent=(cv.edi||[]).length;$("#gVotes").textContent=(cv.gla||[]).length;
- ["edi","gla"].forEach(c=>{const s=cheapStay(c),g=cheapGo(c);$(c==="edi"?"#eLine":"#gLine").textContent=`Travel from ${gbp(Math.round(g.tot))} · central stay from ${gbp(Math.round(s.t/6))} each`});
- const ge=cheapGo("gla"),ee=OPTS.find(o=>o.id==="edi-train"),gs=ST.filter(s=>s.c==="gla"&&s.ok).sort((a,b)=>a.t-b.t)[0];
- $("#facts").innerHTML=[[gbp(Math.round(ge.tot)),"cheapest door to door, return: train to Glasgow"],[gbp(Math.round(ee.tot)),"by train to Edinburgh, door to door"],[gbp(Math.round(gs.t/6)),"each for 3 nights, cheapest Glasgow flat ("+esc(gs.a)+")"],[gbp(Math.round(676/6)),"each for 3 nights, best-value Edinburgh flat (Newington)"]].map(([b,l])=>`<div class="card fact"><b>${b}</b><span class="muted">${l}</span></div>`).join("");
- const [lc,lcn]=lead(byField("city")),[lt,ltn]=lead(byField("travel")),hm=heartMap(),[ls_,lsn]=lead(hm);
- const li=(q,a)=>`<li><b>${q}</b> <span class="muted">${a}</span></li>`;
- $("#board").innerHTML=li("City:",lcn?`${esc(lc==="edi"?"Edinburgh":lc==="gla"?"Glasgow":"either is fine")} leads (${lcn})`:"no votes yet")+li("Travel:",ltn?`${esc((OPTS.find(o=>o.id===lt)||{}).k||"")} leads (${ltn})`:"no votes yet")+li("Stay:",lsn?`${esc((ST.find(s=>s.id===ls_)||{}).n||"")} leads (${lsn} ♥)`:"no hearts yet")+allPolls().slice(0,2).map(p=>{const tl=tally(p),n=tl.reduce((a,x)=>a+x.length,0);let b=-1,bi=0;tl.forEach((x,i)=>{if(x.length>b){b=x.length;bi=i}});return li(esc(p.q)+":",n?`${esc(p.o[bi])} (${b})`:"no votes yet")}).join("");
- $("#crewRow").innerHTML=people().map(p=>`<span class="row" style="gap:6px">${dot(p.id)}<span>${esc(p.n)} <span class="small muted">${S.crew[p.id]?"in":"not in yet"}</span></span></span>`).join("");
- $("#meDot").innerHTML=me?dot(me):"";$("#switchMe").textContent=me?P(me).n+" · switch":"Sign in";
- $("#msgs").innerHTML=S.comments.filter(c=>typeof c.text==="string").map(c=>`<div class="msg">${dot(c.who)}<p><b>${esc(P(c.who).n)}</b> ${esc(c.text)}</p></div>`).join("")||`<p class="muted">No messages yet.</p>`;const m=$("#msgs");m.scrollTop=m.scrollHeight}
-$("#chat").addEventListener("submit",e=>{e.preventDefault();const t=$("#chatIn").value.trim();if(!t)return;addDoc("comments",{text:t.slice(0,300)});$("#chatIn").value=""});
 
 /* ---------- vote ---------- */
 let tc="all",sc="edi",sortBy="pp";
@@ -577,7 +640,7 @@ const TRUTH=["What's the most embarrassing thing on your phone right now?","Who 
 const DARE=["Speak in a Scottish accent until your next turn","Do your best impression of someone here","Sing the chorus of a dangdut song","Let the group post one photo from your gallery to the group chat","Do 10 squats while saying the alphabet","Talk like a news reader for one minute","Show the last photo you took","Wear your scarf as a turban until the next round","Give a 30-second speech praising the person on your right","Pose like the Castle for a group photo"];
 const HEADS={"Edinburgh & Scotland":["Bagpipes","Haggis","Kilt","Loch Ness","Castle","Ghost tour","Whisky","Highland cow","Harry Potter","Ceilidh","Shortbread","Calton Hill","Tartan","Rain","Seagull"],"Indonesia":["Ojek","Rendang","Bakso","Dangdut","Batik","Angklung","Mudik","Becak","Sambal","Warung","Kerupuk","Pocong","Sinetron","Gamelan","Kopi"],"Movies & songs":["Titanic","Frozen","Spider-Man","Mamma Mia","Shrek","Harry Potter","Bohemian Rhapsody","Despacito","Twilight","Home Alone","The Lion King","Barbie","Avengers","Toy Story","Parasite"],"Actions":["Ice skating","Taking a selfie","Hailing a taxi","Cooking rendang","Getting lost","Missing the train","Dancing at a ceilidh","Climbing a hill","Wrapping a present","Eating spicy food","Falling asleep in a lecture","Opening a fridge","Snowball fight","Playing bagpipes","Praying for sun"]};
 let G=null,heldTimer=null;
-function renderGames(){$("#gList").innerHTML=GAMES.map(g=>`<button class="gc ${g.c}" data-g="${g.id}"><b>${g.n}</b><span>${esc(g.d)}</span></button>`).join("")}
+function renderGames(){$("#gList").innerHTML=GAMES.map(g=>`<button class="gc ${g.c}" data-g="${g.id}"><span class="gart">${GART[g.id]}</span><b>${g.n}</b><span>${esc(g.d)}</span></button>`).join("")}
 $("#gList").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(!b)return;G={id:b.dataset.g,i:0,deck:null};$("#gList").hidden=true;$("#gHead").hidden=true;$("#gStage").hidden=false;stage();scrollTo(0,0)});
 function back(){G=null;$("#gList").hidden=false;$("#gHead").hidden=false;$("#gStage").hidden=true}
 /* shared deal: one doc games/deal {game,round,roles:{id:payload},by,at,meta} */
@@ -627,13 +690,352 @@ function stage(){const g=GAMES.find(x=>x.id===G.id),el=$("#gStage");if(!sel)sel=
  on("hOk",()=>{G.score++;G.got.push(G.word);nextW()});on("hPass",nextW);on("hStop",()=>{clearInterval(G.tm);G.run=false;stage()})}
 
 
+const STAYS={"gla":[{"id":"1775377015304415046","n":"Glasgow Riverview Apartment","t":175,"r":4.3,"rv":10,"br":2,"b":3,"ba":2,"lat":55.8557,"lng":-4.2539,"d1":0.45,"d2":0.64,"sc":93},{"id":"1327589327610125166","n":"Modern 3 bedroom flat City centre 3 beds","t":139,"r":4.84,"rv":299,"br":3,"b":3,"ba":2,"lat":55.8567,"lng":-4.2381,"d1":1.27,"d2":0.89,"sc":91},{"id":"1744242243364424669","n":"Skyline Suite | Stylish Flat with City Views","t":154,"r":4.38,"rv":21,"br":3,"b":3,"ba":2,"lat":55.8651,"lng":-4.2679,"d1":0.92,"d2":1.2,"sc":89},{"id":"1378815608072220340","n":"Spacious 2-Bed Flat on Argyle St near SEC & Hydro","t":203,"r":4.32,"rv":22,"br":2,"b":2,"ba":1,"lat":55.85984,"lng":-4.26813,"d1":0.64,"d2":1.13,"sc":85},{"id":"53007486","n":"Entire rental unit - Glasgow City Center","t":240,"r":4.81,"rv":223,"br":2,"b":3,"ba":1.5,"lat":55.85639,"lng":-4.26123,"d1":0.35,"d2":0.86,"sc":84},{"id":"53898059","n":"Modern City Centre/West End 2 Bedroon Flat","t":162,"r":4.53,"rv":183,"br":2,"b":3,"ba":1,"lat":55.86948,"lng":-4.27284,"d1":1.49,"d2":1.7,"sc":82},{"id":"52592665","n":"2 Bedroom flat & Private Parking City Centre","t":288,"r":4.82,"rv":335,"br":2,"b":3,"ba":1,"lat":55.8564,"lng":-4.2554,"d1":0.33,"d2":0.61,"sc":79},{"id":"1270516059389592148","n":"York Street Apartment","t":295,"r":4.78,"rv":130,"br":2,"b":3,"ba":2,"lat":55.8583,"lng":-4.2625,"d1":0.29,"d2":0.83,"sc":77},{"id":"1795497972532136661","n":"4BR, Sleeps 8, City Centre, Free Parking","t":279,"r":4.5,"rv":4,"br":4,"b":5,"ba":1,"lat":55.866,"lng":-4.2693,"d1":1.05,"d2":1.32,"sc":72},{"id":"1759748872055871295","n":"Glasgow Parkside Retreat | 2 Bedrooms Near Hampden","t":150,"r":4.94,"rv":17,"br":2,"b":4,"ba":1,"lat":55.835,"lng":-4.2526,"d1":2.69,"d2":2.9,"sc":69},{"id":"39969358","n":"The OVO Hydro Penthouse With Free Parking","t":237,"r":4.61,"rv":499,"br":3,"b":3,"ba":2,"lat":55.86219,"lng":-4.28785,"d1":1.9,"d2":2.36,"sc":66},{"id":"1143444781955143151","n":"Main door House near City with car parking & patio","t":156,"r":4.62,"rv":218,"br":3,"b":3,"ba":1,"lat":55.85333,"lng":-4.30169,"d1":2.8,"d2":3.33,"sc":65},{"id":"1760269588150701204","n":"2BR Flat · Parking · Central Glasgow · Festival Ct","t":209,"r":4.93,"rv":27,"br":2,"b":4,"ba":2,"lat":55.85588,"lng":-4.29333,"d1":2.23,"d2":2.76,"sc":65},{"id":"24029085","n":"Glasgow Center/West End Apartment","t":266,"r":4.86,"rv":200,"br":3,"b":4,"ba":1,"lat":55.874,"lng":-4.2738,"d1":1.94,"d2":2.07,"sc":64},{"id":"1595618418942007021","n":"Luxury City Centre Apartment | Near Hydro & Major","t":422,"r":4.8,"rv":30,"br":4,"b":4,"ba":3,"lat":55.86333,"lng":-4.25879,"d1":0.48,"d2":0.6,"sc":62},{"id":"1436356651486032118","n":"Spacious and Stunning Apartment","t":153,"r":4.58,"rv":124,"br":4,"b":4,"ba":1,"lat":55.8513,"lng":-4.3065,"d1":3.15,"d2":3.68,"sc":61},{"id":"36596121","n":"⭐️ The Abercromby Townhouse ⭐️ FREE PARKING","t":320,"r":4.83,"rv":575,"br":4,"b":5,"ba":1.5,"lat":55.85154,"lng":-4.22946,"d1":1.96,"d2":1.66,"sc":60},{"id":"726792240785460241","n":"ComfySleep ApartHouse","t":168,"r":4.86,"rv":135,"br":3,"b":4,"ba":2.5,"lat":55.84962,"lng":-4.20194,"d1":3.65,"d2":3.26,"sc":59},{"id":"1298815034987627434","n":"Bright 3BR + PATIO /FREE parking","t":328,"r":4.95,"rv":174,"br":3,"b":5,"ba":1,"lat":55.85564,"lng":-4.22577,"d1":2.05,"d2":1.63,"sc":58},{"id":"1653103520280468732","n":"3 Bedroom City Centre Retreat","t":621,"r":4.87,"rv":46,"br":3,"b":3,"ba":3,"lat":55.86321,"lng":-4.25309,"d1":0.56,"d2":0.31,"sc":38}],"edi":[{"id":"6936386","n":"The Rose Residence","t":390,"r":4.42,"rv":511,"br":2,"b":3,"ba":1,"lat":55.9477,"lng":-3.1846,"d1":0.94,"d2":0.45,"sc":90},{"id":"36953551","n":"Heart of Historic Old Town - Blair St - Sleeps 6","t":693,"r":4.92,"rv":249,"br":2,"b":4,"ba":1,"lat":55.9491,"lng":-3.1876,"d1":0.7,"d2":0.22,"sc":84},{"id":"1744286170260621908","n":"Courtyard 2 Bedroom Apt - Edinburgh, Grassmarket","t":703,"r":4.78,"rv":9,"br":2,"b":3,"ba":2,"lat":55.9485,"lng":-3.1941,"d1":0.67,"d2":0.22,"sc":84},{"id":"1092521026680104650","n":"Sunny City Centre, 6 Guests, Entire Flat Newington","t":449,"r":4.83,"rv":71,"br":2,"b":3,"ba":1,"lat":55.9441,"lng":-3.1851,"d1":1.27,"d2":0.7,"sc":81},{"id":"33763985","n":"Holyrood Skyline Apartment - Arthur's Seat views","t":696,"r":4.59,"rv":91,"br":2,"b":4,"ba":2,"lat":55.94924,"lng":-3.18042,"d1":1,"d2":0.66,"sc":75},{"id":"485856","n":"Royal Mile Apt1- Historic Old Town Centre","t":641,"r":4.77,"rv":668,"br":2,"b":4,"ba":1,"lat":55.9522,"lng":-3.1771,"d1":1.05,"d2":0.92,"sc":74},{"id":"7880735","n":"Lovely Old Town Flat, Close to Castle & Princes St","t":634,"r":4.69,"rv":328,"br":2,"b":3,"ba":2,"lat":55.9468,"lng":-3.2047,"d1":1.1,"d2":0.9,"sc":73},{"id":"1385533790909419167","n":"Old Town - Royal Mile Neighbour 2-Bed, 2 Bath Apt","t":945,"r":4.69,"rv":39,"br":2,"b":3,"ba":2,"lat":55.95058,"lng":-3.18589,"d1":0.64,"d2":0.34,"sc":73},{"id":"705046616205549044","n":"Lovely 2 bedroom Apartment with glimpse of castle","t":725,"r":4.88,"rv":211,"br":2,"b":3,"ba":1,"lat":55.94569,"lng":-3.2014,"d1":1.1,"d2":0.77,"sc":71},{"id":"1813168735470202213","n":"Elegant Georgian 3-Bed Retreat | Royal Circus","t":815,"r":0,"rv":0,"br":3,"b":4,"ba":2,"lat":55.9564,"lng":-3.2048,"d1":0.73,"d2":1.15,"sc":69},{"id":"10009543","n":"Modern Grassmarket Apartment","t":895,"r":4.84,"rv":105,"br":2,"b":3,"ba":1,"lat":55.94594,"lng":-3.19811,"d1":0.99,"d2":0.59,"sc":67},{"id":"45090358","n":"Central quiet traditional apartment","t":741,"r":4.9,"rv":226,"br":2,"b":3,"ba":1,"lat":55.9625,"lng":-3.1963,"d1":0.91,"d2":1.48,"sc":66},{"id":"49742878","n":"Head Brewer: Stylish 3-bed Apt-4th floor","t":915,"r":4.61,"rv":61,"br":3,"b":3,"ba":3.5,"lat":55.9515,"lng":-3.1789,"d1":0.97,"d2":0.79,"sc":65},{"id":"1257161738832846027","n":"JOIVY 3BR Flat in Haymarket with Free Parking","t":669,"r":4.41,"rv":58,"br":3,"b":3,"ba":2,"lat":55.9468,"lng":-3.2137,"d1":1.52,"d2":1.44,"sc":61},{"id":"49186443","n":"Home by The Meadows, close to City Centre","t":683,"r":4.44,"rv":141,"br":3,"b":3,"ba":2,"lat":55.9391,"lng":-3.19571,"d1":1.72,"d2":1.19,"sc":60},{"id":"1415810190896492346","n":"Central Flat Free Parking & Great Transport links","t":437,"r":4.74,"rv":96,"br":2,"b":3,"ba":1,"lat":55.96331,"lng":-3.16755,"d1":1.89,"d2":2.12,"sc":58},{"id":"50385181","n":"Lothian Road - perfect city centre location.","t":1033,"r":4.7,"rv":196,"br":3,"b":3,"ba":1,"lat":55.94724,"lng":-3.20436,"d1":1.05,"d2":0.87,"sc":58},{"id":"520802","n":"Gorgeous Apartment with Stunning Views, Old Town","t":789,"r":4.99,"rv":462,"br":3,"b":4,"ba":2,"lat":55.954,"lng":-3.1681,"d1":1.58,"d2":1.51,"sc":54},{"id":"893085","n":"The David Hume Residence (Edinburgh)","t":1812,"r":4.89,"rv":54,"br":2,"b":2,"ba":2,"lat":55.95007,"lng":-3.1927,"d1":0.5,"d2":0.12,"sc":41},{"id":"932692525484364562","n":"Drumsheugh Garden House","t":1170,"r":4.97,"rv":190,"br":3,"b":4,"ba":2,"lat":55.951,"lng":-3.2161,"d1":1.46,"d2":1.57,"sc":39},{"id":"9801119","n":"The Holyrood Park Residence","t":1835,"r":4.74,"rv":73,"br":3,"b":3,"ba":2,"lat":55.95174,"lng":-3.1777,"d1":1.03,"d2":0.86,"sc":25}]};
+const trusted=s=>(s.r||0)>=4.5&&(s.rv||0)>=20;["gla","edi"].forEach(c=>STAYS[c].sort((a,b)=>trusted(b)-trusted(a)||b.sc-a.sc));
+const COORD={"e-dean":[55.9529,-3.2142],"e-charlotte":[55.95235,-3.20728],"e-nms":[55.947,-3.19057],"e-calton":[55.95505,-3.18274],"e-vennel":[55.94633,-3.19714],"f-mono":[55.85566,-4.24607],"e-parliament":[55.95228,-3.17487],"f-mosquekitchen":[55.9451,-3.18522],"g-gsa":[55.86626,-4.26304],"e-arthur":[55.94408,-3.16183],"e-ramsay":[55.94933,-3.19632],"g-kelvingrove":[55.86859,-4.2906],"g-necropolis":[55.86269,-4.23112],"g-lighthouse":[55.85979,-4.25538],"e-greyfriars":[55.94667,-3.19213],"e-scott":[55.95238,-3.19327],"g-riverside":[55.8651,-4.30621],"e-royalmile":[55.95011,-3.18802],"g-merchant":[55.85876,-4.24893],"g-buchanan":[55.86116,-4.25386],"g-goma":[55.86017,-4.25255],"f-dishoom":[55.8618,-4.25433],"f-efes":[55.85893,-4.24563],"e-gardens":[55.95098,-3.19855],"f-kebabmahal":[55.94615,-3.18598],"g-georgesq":[55.86116,-4.25017],"e-stgiles":[55.94948,-3.19089],"f-elfalafel":[55.94598,-3.18989],"e-stockbridge":[55.95978,-3.20648],"e-circus":[55.95811,-3.20508],"g-willow":[55.86498,-4.26122],"g-uni":[55.87134,-4.2885],"e-castle":[55.94859,-3.19991],"g-cathedral":[55.863,-4.23458],"g-princessq":[55.85931,-4.25434],"g-ashton":[55.87435,-4.29325],"e-victoria":[55.94873,-3.1932],"f-tanjore":[55.94297,-3.18274],"e-stjames":[55.95528,-3.18855]};
+/* itinerary places. o = availability per day: 1 open · "x" outside only · "?" open but check hours · 0 closed. st = minutes there. out = needs daylight. eve = fine after dark. pr = default rank (higher first) */
+const PL=[
+{k:"g-lighthouse",c:"gla",n:"The Lighthouse",tag:["arch","photo"],st:60,pr:9,o:{24:"?",25:0},h:[630,1020],
+ why:"Mackintosh's first public building, now Scotland's centre for design, with a spiral-stair tower over the rooftops.",
+ more:"Mackintosh designed this as the Glasgow Herald building in 1895; the water tower became the spiral he is famous for. Today it holds the Mackintosh Interpretation Centre, with drawings and models that trace how his ideas grew, and a viewing platform for the city centre.",
+ pro:"Free, five minutes from Central station, and the best single primer on Mackintosh before seeing the Willow and the School of Art.",con:"Christmas Eve hours aren't posted yet; the tower stairs are tight with bags."},
+{k:"g-willow",c:"gla",n:"Mackintosh at the Willow",tag:["arch","food"],st:60,pr:8,o:{24:"?",25:0},h:[600,1020],alt:"g-lighthouse",
+ why:"The only tearoom where Mackintosh and Margaret Macdonald designed everything down to the chairs. Tea and cake in a total work of art.",
+ more:"Kate Cranston's tearooms on Sauchiehall Street were restored and reopened, with the Salon de Luxe and its silver high-backed chairs and leaded glass. A small exhibition upstairs tells the story of the building and its patron.",
+ pro:"A Gesamtkunstwerk you can sit inside; vegetarian options on the menu.",con:"Queues and a booking system; Christmas Eve opening needs checking."},
+{k:"g-gsa",c:"gla",n:"Glasgow School of Art, Reid Building",tag:["arch"],st:25,pr:8,o:{24:"x",25:"x"},out:1,
+ why:"Steven Holl's translucent block stares at the shell of Mackintosh's fire-damaged masterpiece across the street. A live architecture debate.",
+ more:"The Reid Building (2014) answers the Mackintosh Building with 'complementary contrast': light shafts, a glass skin and a cut-away ground floor. The Mackintosh Building, gutted by fires in 2014 and 2018, is under long reconstruction, so the two together pose the question of restoration versus replication.",
+ pro:"A five-minute stop for the architects with lots to argue about over lunch.",con:"Outside only over Christmas; Garnethill is uphill with bags."},
+{k:"g-cathedral",c:"gla",n:"Glasgow Cathedral",tag:["arch","photo"],st:45,pr:7,o:{24:"?",25:"x"},h:[600,960],
+ why:"The only mainland Scottish cathedral that survived the Reformation almost whole: a dark, layered Gothic interior.",
+ more:"Built mostly in the 13th century over St Mungo's tomb, it has a lower church with a forest of vaulting that is among the finest in Scotland. Inside on the 24th only: it closes from the 25th to the 28th.",
+ pro:"Free, and pairs naturally with the Necropolis next door.",con:"East end of the centre, 20 minutes' walk from Central; closed from Christmas Day."},
+{k:"g-necropolis",c:"gla",n:"The Necropolis",tag:["photo","arch"],st:45,pr:8,o:{24:1,25:1},out:1,
+ why:"A Victorian city of the dead on a hill, with Glasgow's best skyline view. Ocha's golden-hour shot.",
+ more:"Laid out in 1833 on the model of Père Lachaise, it holds monuments by Mackintosh, Alexander 'Greek' Thomson and others. Climb to the John Knox column for a view back over the cathedral to the city.",
+ pro:"Open every day until dusk, free, and one of the few things open on Christmas morning.",con:"Steep and slippery in the wet; it gets dark by four."},
+{k:"g-georgesq",c:"gla",n:"George Square",tag:["photo"],st:20,pr:5,o:{24:1,25:1},eve:1,
+ why:"The civic heart of Glasgow, framed by the City Chambers; usually lit up for Christmas.",
+ more:"The City Chambers on the east side are a Victorian show of civic pride, with marble staircases inside (tours on weekdays only). The square itself is a five-minute walk from both Central station and Buchanan bus station.",
+ pro:"On the way to everything; good after dark.",con:"A square more than a sight; ten minutes is enough."},
+{k:"g-princessq",c:"gla",n:"Princes Square",tag:["shop","arch"],st:40,pr:6,o:{24:"?",25:0},h:[600,1020],eve:1,
+ why:"A covered Art Nouveau shopping court with ironwork peacocks and a glass roof. Fathin's first stop.",
+ more:"A 19th-century merchants' square roofed over in the 1980s, with wrought-iron balconies and a carved peacock facade on Buchanan Street. Mid-range and designer shops, and cafés on the top level.",
+ pro:"Warm, dry and photogenic for Ocha too.",con:"Christmas Eve closing is early; pricey shops."},
+{k:"g-buchanan",c:"gla",n:"Buchanan Street",tag:["shop","photo"],st:60,pr:7,o:{24:1,25:"x"},eve:1,
+ why:"Glasgow's main pedestrian shopping street, the 'Style Mile', running from the bus station down to the river.",
+ more:"Everything from high-street chains to Buchanan Galleries at the top. On Christmas Eve the street is busy until the shops close around five; after that the lights carry it.",
+ pro:"Right between the station, the bus station and our likely flat.",con:"Shops shut early on the 24th and all day on the 25th."},
+{k:"g-merchant",c:"gla",n:"Merchant City",tag:["arch","photo","food"],st:40,pr:6,o:{24:1,25:1},eve:1,
+ why:"Tobacco-lord warehouses and Greek-revival banks turned into restaurants, bars and murals.",
+ more:"The grid east of Buchanan Street was built by the 18th-century tobacco merchants. Look for the Trades Hall by Robert Adam, Hutchesons' Hall, and the City Centre Mural Trail on the gable ends.",
+ pro:"Good for an evening stroll and halal or vegan dinners nearby.",con:"Mostly bars after dark."},
+{k:"g-riverside",c:"gla",n:"Riverside Museum",tag:["arch"],st:75,pr:6,o:{24:"?",25:0},h:[600,1020],
+ why:"Zaha Hadid's zigzag shed on the Clyde, a museum of transport. A must for the architecture four.",
+ more:"Opened in 2011, its folded roof runs like a tunnel from the city to the river. Inside are trams, cars and a reconstructed Glasgow street; the tall ship Glenlee is moored outside.",
+ pro:"Free and spectacular inside and out.",con:"3.5 km west of the centre (subway or taxi), and Glasgow Life museums may close on the 24th: check."},
+{k:"g-kelvingrove",c:"gla",n:"Kelvingrove Art Gallery",tag:["arch","photo"],st:75,pr:6,o:{24:"?",25:0},h:[600,1020],alt:"g-riverside",
+ why:"A red sandstone palace of art with Dalí's Christ of St John of the Cross and a hall of floating heads.",
+ more:"Built for the 1901 International Exhibition, it mixes natural history, Scottish painting and a Mackintosh and Glasgow Style gallery. The organ is usually played at lunchtime.",
+ pro:"Free, big and warm on a wet day.",con:"West End, 30 minutes on foot; 24 Dec hours need checking."},
+{k:"g-uni",c:"gla",n:"University of Glasgow cloisters",tag:["arch","photo"],st:40,pr:5,o:{24:"?",25:"x"},alt:"g-kelvingrove",
+ why:"George Gilbert Scott's Gothic Revival cloisters, the Hogwarts-looking undercroft everyone photographs.",
+ more:"The main building (1870) crowns Gilmorehill above Kelvingrove Park; the cloisters under the Bute and Randolph halls make a dramatic vaulted walk. The campus may be locked over the Christmas closure, so the views from the park may be all we get.",
+ pro:"Ocha's moody photo spot; free.",con:"University Christmas closure; far west."},
+{k:"g-goma",c:"gla",n:"GoMA and the cone statue",tag:["arch","photo"],st:30,pr:5,o:{24:"?",25:"x"},h:[600,1020],
+ why:"A neoclassical merchant's mansion turned modern-art gallery, guarded by the Duke of Wellington in a traffic cone.",
+ more:"The Royal Exchange building now hosts the Gallery of Modern Art. Outside, the cone on the Duke's head has become the city's unofficial emblem.",
+ pro:"Right on Royal Exchange Square, two minutes from Buchanan Street.",con:"The galleries are small."},
+{k:"g-ashton",c:"gla",n:"Ashton Lane",tag:["photo","food"],st:40,pr:4,o:{24:1,25:0},eve:1,alt:"g-merchant",
+ why:"A cobbled West End lane strung with fairy lights. Ocha's night shot.",
+ more:"Behind Byres Road, with cafés, a small cinema and bars. Best after dark when the lights are on.",
+ pro:"Pretty and lively.",con:"Out west, and mostly pubs."},
+
+{k:"e-calton",c:"edi",n:"Calton Hill",tag:["photo","arch"],st:45,pr:10,o:{25:1,26:1,27:1},out:1,
+ why:"The postcard view: the castle, Old Town and Arthur's Seat from among Playfair's unfinished Parthenon. Ocha's sunset.",
+ more:"The 'Athens of the North' in stone: the National Monument (1822, never finished for lack of money), the Dugald Stewart Monument, Nelson's telescope tower and the City Observatory, now the Collective art centre. Ten minutes' walk from St Andrew Square, where our bus stops.",
+ pro:"Free, always open, and ideal for the dying light on Christmas afternoon.",con:"Windy and dark by 15:45."},
+{k:"e-royalmile",c:"edi",n:"Royal Mile",tag:["photo","shop","arch"],st:60,pr:9,o:{25:1,26:1,27:1},eve:1,
+ why:"The medieval spine of the Old Town, closes and wynds dropping off both sides.",
+ more:"From the castle down to Holyrood, the mile is lined with tenements of up to ten storeys, the earliest high-rise housing in Europe. Duck into the closes (Advocate's, Lady Stair's, Fishers) for the steep, narrow views that make Old Town planning legible.",
+ pro:"The urban morphology lesson of the trip.",con:"Touristy shops; on the 25th almost everything is shut."},
+{k:"e-victoria",c:"edi",n:"Victoria Street",tag:["photo","shop"],st:25,pr:8,o:{25:1,26:1,27:1},eve:1,
+ why:"The curving, colourful street of shopfronts under a terrace walk. Every photo you've seen of Edinburgh.",
+ more:"A Victorian improvement street cut in the 1830s, with a raised terrace above the shops. Leads down to the Grassmarket.",
+ pro:"Short, central, great for Ocha and for Fathin's browsing.",con:"Crowded at midday; shops closed on the 25th."},
+{k:"e-dean",c:"edi",n:"Dean Village",tag:["photo","arch"],st:45,pr:8,o:{25:1,26:1,27:1},out:1,
+ why:"An old mill village in a gorge, ten minutes from the West End. Fairy-tale gables over the Water of Leith.",
+ more:"Grain mills worked here for 800 years. Well Court (1886), built as model workers' housing, is the red-roofed landmark. Walk the Water of Leith path on to Stockbridge.",
+ pro:"Quiet, free, and walkable on Christmas Day.",con:"Slippery paths; darkens early in the gorge."},
+{k:"e-circus",c:"edi",n:"Circus Lane",tag:["photo"],st:20,pr:6,o:{25:1,26:1,27:1},out:1,alt:"e-dean",
+ why:"A curving mews of cottages with St Stephen's tower at the end. Ocha's shot.",
+ more:"The service lane behind the Georgian New Town, where coach houses became homes. Be kind: people live here.",
+ pro:"On the way to Stockbridge.",con:"Small; best with no other tourists."},
+{k:"e-parliament",c:"edi",n:"Scottish Parliament",tag:["arch"],st:25,pr:7,o:{25:"x",26:"x",27:"x"},out:1,
+ why:"Enric Miralles' collage of upturned boats, leaf-shaped roofs and 'thinking pods'. Love it or hate it, the architects must see it.",
+ more:"Opened in 2004, three years late and ten times over budget, the building won the Stirling Prize the following year. Over Christmas it's outside only: walk the landscaped grounds and read the Canongate Wall.",
+ pro:"At the foot of the Royal Mile, by Arthur's Seat.",con:"Visitor centre closed over Christmas."},
+{k:"e-arthur",c:"edi",n:"Arthur's Seat",tag:["photo"],st:120,pr:7,o:{25:1,26:1,27:1},out:1,
+ why:"An extinct volcano in the middle of the city: an hour up for a 360° view.",
+ more:"The summit is 251 m. The easiest route starts at Dunsapie Loch, the classic one from Holyrood. Allow two hours there and back.",
+ pro:"Free; a great Boxing Day morning.",con:"Muddy, windy and needs proper shoes; skip in rain."},
+{k:"e-nms",c:"edi",n:"National Museum of Scotland",tag:["arch"],st:90,pr:8,o:{25:0,26:"?",27:1},h:[600,1020],h26:[720,1020],
+ why:"A Victorian glass Grand Gallery joined to Benson and Forsyth's sandstone tower, with a free roof terrace.",
+ more:"The 1866 cast-iron Grand Gallery is one of the great interiors of the city; the 1998 extension is a modernist castle with a roof garden over the Old Town. Free entry.",
+ pro:"Free, warm, and open on Boxing Day afternoon.",con:"Boxing Day it opens only from 12:00; closed on the 25th."},
+{k:"e-castle",c:"edi",n:"Edinburgh Castle",tag:["arch","photo"],st:120,pr:7,o:{25:0,26:0,27:1},h:[570,960],
+ why:"The fortress on the volcanic rock; open again on the 27th.",
+ more:"Home to the Honours of Scotland, St Margaret's Chapel (the city's oldest building) and the One O'Clock Gun. Book timed tickets online.",
+ pro:"The icon.",con:"Ticketed and busy; closed on the 25th and 26th."},
+{k:"e-stgiles",c:"edi",n:"St Giles' Cathedral",tag:["arch"],st:30,pr:5,o:{25:"?",26:"?",27:"?"},h:[600,960],
+ why:"The crown-steepled High Kirk with the Thistle Chapel's carved stalls.",
+ more:"The crown spire is from the 1490s. The Thistle Chapel (1911, by Robert Lorimer) is a jewel box of Arts and Crafts carving.",
+ pro:"On the Royal Mile, five minutes.",con:"Christmas services limit visiting."},
+{k:"e-greyfriars",c:"edi",n:"Greyfriars Kirkyard",tag:["photo"],st:30,pr:5,o:{25:1,26:1,27:1},out:1,
+ why:"A moody kirkyard with the Covenanters' prison and a castle view.",
+ more:"Famous for Greyfriars Bobby and for names some say inspired Harry Potter. Atmospheric in the winter light.",
+ pro:"Free and next to the museum.",con:"Small; best in the late light."},
+{k:"e-scott",c:"edi",n:"Scott Monument",tag:["arch","photo"],st:20,pr:5,o:{25:"x",26:"x",27:"x"},
+ why:"A 61 m Gothic rocket for Sir Walter Scott, blackened by Victorian smoke.",
+ more:"Designed by George Meikle Kemp, a self-taught joiner, and finished in 1844. Climb its 287 steps when open; over Christmas assume outside only.",
+ pro:"On Princes Street, by the market.",con:"Climbing hours not confirmed for Christmas."},
+{k:"e-stjames",c:"edi",n:"St James Quarter",tag:["shop","arch"],st:90,pr:7,o:{25:0,26:"?",27:"?"},h:[600,1080],eve:1,
+ why:"Edinburgh's new shopping quarter, under the coiled bronze 'Walnut Whip' hotel. Fathin's Boxing Day sales.",
+ more:"Opened in 2021 at the east end of Princes Street, with brands, food halls and a ribbon of glass. The W hotel's curled tower is the most argued-over building in the city.",
+ pro:"Two minutes from our bus stop; warm and dry.",con:"Boxing Day crowds; Sunday hours on the 27th."},
+{k:"e-gardens",c:"edi",n:"Princes Street Gardens and market",tag:["photo","shop"],st:40,pr:6,o:{25:1,26:1,27:1},eve:1,
+ why:"The valley garden under the castle with the Christmas market and big wheel.",
+ more:"The market usually closes on the 25th. On the 26th and 27th the stalls and lights are back.",
+ pro:"Fathin's shopping and Ocha's lights in one.",con:"Very busy; the market is shut on Christmas Day."},
+{k:"e-charlotte",c:"edi",n:"Charlotte Square",tag:["arch"],st:20,pr:5,o:{25:1,26:1,27:1},out:1,
+ why:"Robert Adam's square, the crown of the Georgian New Town.",
+ more:"The north side (1791) is a single palace-fronted terrace: the urban-design model the whole New Town plan aspired to. Bute House, the First Minister's residence, is No. 6.",
+ pro:"A short stop on the way to Dean Village.",con:"Quiet over the holidays."},
+{k:"e-stockbridge",c:"edi",n:"Stockbridge",tag:["shop","food","photo"],st:60,pr:6,o:{25:1,26:1,27:"?"},alt:"e-gardens",
+ why:"A village feel, charity and vintage shops, and a Sunday market. Fathin's treasure hunt.",
+ more:"Along the Water of Leith below the New Town. The Sunday market may or may not run on the 27th: check.",
+ pro:"Cheaper finds than Princes Street.",con:"Shops closed on the 25th."},
+{k:"e-ramsay",c:"edi",n:"Ramsay Garden",tag:["arch","photo"],st:15,pr:6,o:{25:1,26:1,27:1},out:1,
+ why:"Patrick Geddes' picturesque housing at the castle gate: urban renewal as a planner's manifesto.",
+ more:"In the 1890s Geddes turned this corner into student and artists' flats as part of his 'conservative surgery' of the Old Town. A must for urban-design people; his Outlook Tower (Camera Obscura) is next door.",
+ pro:"Two minutes' walk from the castle esplanade.",con:"Outside only; private homes."},
+{k:"e-vennel",c:"edi",n:"The Vennel steps",tag:["photo"],st:15,pr:6,o:{25:1,26:1,27:1},out:1,
+ why:"Steps up from the Grassmarket with the castle framed between tenements. Ocha's classic angle.",
+ more:"Beside the Flodden Wall, one of the few remains of the city wall of 1513.",
+ pro:"Two minutes from Victoria Street.",con:"Popular in good light."},
+
+{k:"f-dishoom",c:"gla",n:"Dishoom Glasgow",tag:["food"],food:"halal",st:60,pr:5,o:{24:"?",25:0},h:[720,1320],
+ why:"Bombay café; its chicken and lamb are halal, with plenty of vegetarian dishes.",more:"Good for a big group dinner on the 24th. Book ahead.",pro:"Halal meat, veg-friendly.",con:"Queues; Christmas Eve hours to check."},
+{k:"f-efes",c:"gla",n:"Türkiye EFES",tag:["food"],food:"halal",st:60,pr:5,o:{24:"?",25:0},h:[720,1320],
+ why:"Turkish grill in Merchant City, halal.",more:"Kebabs, pide and mezze in generous plates.",pro:"Halal and good value.",con:"Hours to check."},
+{k:"f-mono",c:"gla",n:"Mono",tag:["food"],food:"vegan",st:60,pr:4,o:{24:"?",25:0},h:[720,1260],
+ why:"Vegan café-bar and record shop off Merchant City.",more:"Fully plant-based menu, relaxed vibe.",pro:"Everything is safe to order.",con:"Small; hours to check."},
+{k:"f-mosquekitchen",c:"edi",n:"The Original Mosque Kitchen",tag:["food"],food:"halal",st:45,pr:6,o:{25:0,26:"?",27:"?"},h:[690,1260],
+ why:"Cheap, generous halal curries by Edinburgh Central Mosque.",more:"A student favourite since the 1990s; self-service and quick.",pro:"Halal and cheap.",con:"Plain dining; holiday hours vary."},
+{k:"f-kebabmahal",c:"edi",n:"Kebab Mahal",tag:["food"],food:"halal",st:45,pr:6,o:{25:"?",26:"?",27:"?"},h:[720,1380],
+ why:"An Edinburgh institution: fully halal, no alcohol, late hours.",more:"Curries and kebabs at Nicolson Square, two minutes from the museum.",pro:"Fully halal.",con:"Simple and busy."},
+{k:"f-tanjore",c:"edi",n:"Tanjore",tag:["food"],food:"halal",st:60,pr:5,o:{25:0,26:"?",27:"?"},h:[720,1290],
+ why:"South Indian dosas and thalis with halal meat and many vegetarian dishes.",more:"On Clerk Street, Newington.",pro:"Halal and veg.",con:"Hours to check."},
+{k:"f-elfalafel",c:"edi",n:"Elfalafel",tag:["food"],food:"veg",st:30,pr:4,o:{25:0,26:"?",27:"?"},h:[660,1200],
+ why:"Quick vegetarian falafel wraps near the museum.",more:"Good for a takeaway lunch.",pro:"Fast and cheap.",con:"Takeaway style."}];
+
+/* ---------- v5: transport, stays, itinerary ---------- */
+const TAGS={arch:"Architecture",shop:"Shopping",photo:"Photo spot",food:"Food"};
+const FOR={arch:["ejak","thania","wisnu","fathin"],shop:["fathin"],photo:["ocha"]};
+const LEGS=[
+ {id:"out",kind:"train",t0:"2026-12-24T06:11:00Z",t1:"2026-12-24T11:27:00Z",lab:"Thu 24 Dec",title:"London → Glasgow",
+  steps:[["06:11","Lumo from London Euston","Coach G · reserved seat"],["10:55","Arrive Motherwell","8-minute change, same platform area"],["11:03","ScotRail Motherwell → Glasgow Central","Any seat"],["11:27","Glasgow Central","Walk to the flat or drop bags"]],
+  note:"Be at Euston by 05:45. The first tubes on a weekday start around 05:30, so check the TfL journey planner the night before (a night bus may be safer).",seats:["G29","G30","G31","G32"],price:"£34.90 each · LumoFixed"},
+ {id:"bus",kind:"bus",t0:"2026-12-25T11:30:00Z",t1:"2026-12-25T13:04:00Z",lab:"Fri 25 Dec",title:"Glasgow → Edinburgh",
+  steps:[["11:30","Megabus 900C, Buchanan Bus Station, stance 49","Killermont St, G2 3NW · be there by 11:15"],["13:04","Edinburgh, North St David St (stop YC)","By St Andrew Square, EH2 2LL"]],
+  note:"No trains on Christmas Day, so this coach is our only link. Bags: 1 suitcase up to 23 kg plus 1 small carry-on each.",price:"£10.99 each + £2 fee",named:1},
+ {id:"back",kind:"train",t0:"2026-12-27T18:30:00Z",t1:"2026-12-27T23:10:00Z",lab:"Sun 27 Dec",title:"Edinburgh → London",
+  steps:[["18:30","LNER from Edinburgh Waverley","Coach J · reserved seat · Advance Single, small-group fare"],["23:10","London King's Cross","Then the tube home"]],
+  note:"Late Sunday arrival: last tubes leave around midnight, so check the route home before we travel.",seats:["J71","J72","J73","J74"],price:"£53.25 each · Advance"}];
+const BOOKED={gla:null,edi:null}; /* after booking: {n:"Name",addr:"…",map:"https://maps.google.com/?q=…",ci:"15:00",co:"11:00",url:"https://www.airbnb.co.uk/rooms/…"} */
+const NIGHTS={gla:1,edi:2},SDATES={gla:"Thu 24 → Fri 25 Dec · 1 night",edi:"Fri 25 → Sun 27 Dec · 2 nights"};
+const ANCH={gla:{n:"Glasgow Central",ll:[55.8590,-4.2580],n2:"George Square"},edi:{n:"N St David St bus stop",ll:[55.9545,-3.1935],n2:"the Royal Mile"}};
+const walkMin=km=>Math.max(1,Math.round(km*1000*1.3/80));
+const hav=(a,b)=>{const R=6371,r=Math.PI/180,dl=(b[0]-a[0])*r,dg=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+const hm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(Math.round(m%60)).padStart(2,"0");
+PL.forEach(p=>{p.ll=COORD[p.k]});
+
+/* ---------- tickets (encrypted) ---------- */
+let TIX=null,tixBusy=false;
+const b64u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function unlock(pass,quiet){if(tixBusy)return;tixBusy=true;try{const enc=await (await fetch("tickets.enc.json")).json();
+ const base=await crypto.subtle.importKey("raw",new TextEncoder().encode(pass),"PBKDF2",false,["deriveKey"]);
+ const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:b64u8(enc.salt),iterations:enc.it,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["decrypt"]);
+ const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u8(enc.iv)},key,b64u8(enc.ct));
+ TIX=JSON.parse(new TextDecoder().decode(pt));ls.set("pass",pass);trySheet();if(!quiet)toast("Tickets unlocked");}
+ catch(e){if(!quiet)toast("That passcode didn't work");}
+ tixBusy=false;renderTransport();renderHome()}
+const PDFS={};function pdfLink(b64,name){PDFS[name]=b64;return `<button type="button" class="btn ghost" data-pdf="${esc(name)}">Open ticket PDF</button>`}
+async function openPdf(name){const bytes=b64u8(PDFS[name]);let d=null;try{d=window.claude&&await window.claude.use("downloads")}catch(e){}
+ if(d){try{await d.save({filename:name,data:bytes});toast("Saved "+name);return}catch(e){if(e&&e.code==="declined")return}}
+ const u=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));const w=window.open(u,"_blank");if(!w){const a=document.createElement("a");a.href=u;a.download=name;document.body.append(a);a.click();a.remove()}}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-pdf]");if(b)openPdf(b.dataset.pdf)});
+
+let tWho=null;
+function seatOf(id,leg){const s=(S.crew[id]||{}).seat||{};return s[leg]||null}
+function seatTaken(leg){const r={};for(const [w,c] of Object.entries(S.crew)){const v=((c||{}).seat||{})[leg];if(v)(r[v]=r[v]||[]).push(w)}return r}
+function renderTransport(){const who=tWho||me||"ejak";
+ $("#tWho").innerHTML=people().filter(p=>CREW.some(c=>c.id===p.id)).map(p=>`<button class="chip" data-tw="${esc(p.id)}" aria-pressed="${p.id===who}">${dot(p.id,22)} ${esc(p.n)}</button>`).join("");
+ $("#tLock").hidden=!!TIX;
+ const nowT=Date.now();
+ $("#tLegs").innerHTML=LEGS.map((L,i)=>{const past=Date.parse(L.t1)<nowT,taken=L.seats?seatTaken(L.id):{},my=L.seats?seatOf(who,L.id):null;
+  let tk="";
+  if(L.named){const b=TIX&&TIX.bus[who];tk=TIX?(b?`<div class="tk"><div><span class="small muted">Passenger</span><b>${esc(b.name)}</b></div><div><span class="small muted">Ticket</span><b>${esc(b.no)}</b></div></div>${pdfLink(b.pdf,"megabus-25dec-"+who+".pdf")}`:`<p class="warn">No coach ticket under this name in Ejak's booking.</p>`):`<p class="small muted">Unlock to see the named ticket.</p>`}
+  else{const opts=L.seats.map(s=>{const by=(taken[s]||[]).filter(w=>w!==who);return `<button class="chip seat" data-seat="${L.id}:${s}" aria-pressed="${my===s}"${by.length&&my!==s?' data-by="1"':""}>${s.replace(/^\D/,m=>"Coach "+m+" · ")}${by.length?` <span class="small">(${esc(by.map(w=>P(w).n).join(", "))})</span>`:""}</button>`}).join("")+`<button class="chip seat" data-seat="${L.id}:own" aria-pressed="${my==="own"}">I have my own ticket</button>`;
+   const t=TIX&&my&&my!=="own"?TIX[L.id][my]:null;
+   tk=`<p class="small muted" style="margin:0">Ejak's booking has 4 seats for 5 of us. Tap the seat you'll take so we don't double up.</p><div class="row">${opts}</div>`+(t?`<div class="tk"><div><span class="small muted">Seat</span><b>${my}</b></div><div><span class="small muted">Ticket</span><b>${esc(t.no)}</b></div></div>${pdfLink(t.pdf,L.id+"-"+my+".pdf")}`:my==="own"?`<p class="small muted">OK, bring your own ticket.</p>`:TIX?`<p class="small muted">Pick a seat to open its ticket.</p>`:"")}
+  return `<article class="card leg${past?" past":""}"><div class="row" style="justify-content:space-between"><span class="pill ${L.kind==="bus"?"g":"b"}">${L.lab}</span><span class="small muted">${L.price}</span></div>
+  <h3>${L.title}</h3><ol class="steps">${L.steps.map(s=>`<li><time>${s[0]}</time><div><b>${esc(s[1])}</b><span class="small muted">${esc(s[2])}</span></div></li>`).join("")}</ol>
+  <p class="small note">${esc(L.note)}</p>${tk}${TIX?`<p class="small muted" style="margin:0">Booking: ${esc(TIX.refs[L.id])}</p>`:""}</article>`}).join("");
+ const out=seatTaken("out"),back=seatTaken("back"),nOut=Object.keys(out).filter(s=>s!=="own").length;
+ $("#tMiss").innerHTML=`<b>One train ticket each way is missing.</b> Ejak's email has 4 Lumo and 4 LNER tickets, but there are 5 of us on the coach. Whoever booked their own train, tap "I have my own ticket" above. ${nOut?`Seats claimed so far: ${nOut}/4 out.`:""}`}
+$("#tWho").addEventListener("click",e=>{const b=e.target.closest("[data-tw]");if(b){tWho=b.dataset.tw;renderTransport()}});
+$("#tLegs").addEventListener("click",e=>{const b=e.target.closest("[data-seat]");if(!b)return;if(!me)return gate();const [leg,s]=b.dataset.seat.split(":");const who=tWho||me;if(who!==me){toast("You can only pick your own seat");return}
+ if(b.dataset.by&&!confirmSeat(s))return;const cur={...(mine().seat||{})};cur[leg]=cur[leg]===s?null:s;saveMine({seat:cur});renderTransport()});
+function confirmSeat(s){toast("Someone already picked "+s+": choose another");return false}
+$("#tLock").addEventListener("submit",e=>{e.preventDefault();unlock($("#tPass").value.trim())});
+
+/* ---------- stays ---------- */
+let stC="gla";
+function stayList(c){const v=byField2("sv");return STAYS[c].map((s,i)=>({...s,rank:i+1,pp:s.t/5,hv:v[s.id]||[]}))}
+function byField2(f){const r={};for(const [w,c] of Object.entries(S.crew)){const v=(c||{})[f];if(Array.isArray(v))v.forEach(k=>(r[k]=r[k]||[]).push(w))}return r}
+function renderStay(){$$("[data-stc]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.stc===stC));
+ const A=ANCH[stC],B=BOOKED[stC],L=stayList(stC),my=new Set((mine().sv)||[]);
+ $("#stHead").innerHTML=`<b>${SDATES[stC]}</b> · 5 guests · Airbnb totals checked 13 Dec. Score = price 60% + walk to ${esc(A.n)} 20% + walk to ${esc(A.n2)} 20%. Places under 4.5★ or with fewer than 20 reviews go to the bottom.`;
+ $("#stBooked").innerHTML=B?`<div class="card booked"><span class="pill g">Booked</span><h3>${esc(B.n)}</h3><p>${esc(B.addr||"")}</p><div class="row"><a class="btn" href="${esc(B.map)}" target="_blank" rel="noopener">Open in Google Maps</a>${B.url?`<a class="btn ghost" href="${esc(B.url)}" target="_blank" rel="noopener">Listing</a>`:""}</div></div>`:`<div class="card booked empty"><b>Not booked yet.</b> <span class="muted">Once Ejak books, the address and a Google Maps link go here.</span></div>`;
+ $("#stays5").innerHTML=L.map(s=>{const w1=walkMin(s.d1),w2=walkMin(s.d2),few=(s.rv||0)<30;
+  return `<article class="card st5${s.rank===1?" top1":""}"><div class="ph5"><img loading="lazy" src="stays/${s.id}.jpg" alt="Airbnb listing photo: ${esc(s.n)}"><span class="rk">#${s.rank}</span></div>
+  <div class="row" style="justify-content:space-between;align-items:end"><div><div class="price2">${gbp(Math.round(s.pp))}<span class="small muted" style="-webkit-text-fill-color:currentColor"> each</span></div><span class="small muted">${gbp(s.t)} total for ${NIGHTS[stC]} night${NIGHTS[stC]>1?"s":""}</span></div><div class="sc" title="Score out of 100"><b>${s.sc}</b><span>score</span></div></div>
+  <h3 style="font-size:17px">${esc(s.n)}</h3>
+  <div class="small">${s.br} bedroom${s.br>1?"s":""} · ${s.b} beds · ${s.ba} bath${s.ba>1?"s":""} · ★ ${s.r??"new"}${s.rv?` (${s.rv})`:""}${few?` <span class="pill r">few reviews</span>`:""}</div>
+  <div class="small muted">🚶 ${w1} min to ${esc(A.n)} · ${w2} min to ${esc(A.n2)}</div>
+  <div class="row"><button class="heart" data-sv="${s.id}" aria-pressed="${my.has(s.id)}">♥ ${s.hv.length||""}</button><span class="row" style="gap:3px">${s.hv.map(w=>dot(w,22)).join("")}</span><a class="small" style="margin-left:auto" href="https://www.airbnb.co.uk/rooms/${s.id}" target="_blank" rel="noopener">Airbnb ↗</a></div></article>`}).join("")}
+$$("[data-stc]").forEach(b=>b.addEventListener("click",()=>{stC=b.dataset.stc;renderStay()}));
+$("#stays5").addEventListener("click",e=>{const b=e.target.closest("[data-sv]");if(!b)return;const s=new Set(mine().sv||[]),id=b.dataset.sv;s.has(id)?s.delete(id):s.add(id);saveMine({sv:[...s]})});
+
+/* ---------- itinerary: auto-sorted by votes ---------- */
+const DAYS=[
+ {d:24,c:"gla",lab:"Thu 24",sub:"Arrive in Glasgow",seg:[
+  {fix:"11:27",n:"Arrive Glasgow Central",s:"Lumo + ScotRail · bags with us",ll:[55.859,-4.258],kind:"ride"},
+  {win:[700,780],ll:[55.859,-4.258]},
+  {meal:[780,45],c:"gla"},
+  {win:[830,900],ll:[55.8612,-4.2539]},
+  {fix:"15:00",n:"Check in + groceries for Christmas Day",s:"Shops close early today and stay shut tomorrow: buy breakfast and Christmas dinner",dur:75,ll:[55.8612,-4.2502],kind:"home"},
+  {win:[985,1170],ll:[55.8612,-4.2502],eve:1},
+  {fix:"19:30",n:"Dinner, then game night at the flat",s:"See Games",kind:"home"}]},
+ {d:25,c:"gla→edi",lab:"Fri 25",sub:"Christmas Day: Glasgow morning, Edinburgh afternoon",seg:[
+  {win:[525,630],ll:[55.8612,-4.2502],c:"gla"},
+  {fix:"10:30",n:"Check out, walk to Buchanan bus station",s:"Stance 49, be there by 11:15",kind:"home"},
+  {fix:"11:30",n:"Megabus 900C to Edinburgh",s:"Arrive 13:04 at N St David St",dur:94,kind:"ride"},
+  {win:[795,945],ll:[55.9545,-3.1935],c:"edi"},
+  {fix:"15:45",n:"Check in",s:"Ask the host about leaving bags earlier",kind:"home"},
+  {fix:"17:30",n:"Cook Christmas dinner together",s:"Almost everything is closed today",kind:"home"}]},
+ {d:26,c:"edi",lab:"Sat 26",sub:"Boxing Day in Edinburgh",seg:[
+  {win:[540,780],ll:[55.9500,-3.1880]},
+  {meal:[780,60],c:"edi"},
+  {win:[840,1050],ll:[55.9470,-3.1880],eve:1},
+  {meal:[1080,75],c:"edi",dinner:1}]},
+ {d:27,c:"edi",lab:"Sun 27",sub:"Last day, home at night",seg:[
+  {fix:"10:00",n:"Check out, leave bags",s:"Ask the host, or use luggage storage near Waverley",kind:"home"},
+  {win:[615,780],ll:[55.952,-3.189]},
+  {meal:[780,60],c:"edi"},
+  {win:[840,1035],ll:[55.950,-3.190],eve:1},
+  {meal:[1035,45],c:"edi",dinner:1},
+  {fix:"18:10",n:"At Waverley, find coach J",s:"LNER 18:30 → King's Cross 23:10",kind:"ride"}]}];
+const vmap=()=>byField2("pv");
+function rankList(c,d,votes){return PL.filter(p=>!p.food&&p.c===c&&p.o[d]!==0&&p.o[d]!==undefined).map(p=>({p,v:(votes[p.k]||[]).length})).sort((a,b)=>b.v-a.v||b.p.pr-a.p.pr).map(x=>x.p)}
+function openAt(p,d){const h=(d===26&&p.h26)||p.h;return p.o[d]==="x"||!h?[0,1440]:h}
+function routeT(sel,w,d){const tryOrder=ord=>{let pos=w.ll,t=w.win[0];const out=[];for(const p of ord){const st=p.o[d]==="x"?Math.min(p.st,25):p.st,tr=walkMin(hav(pos,p.ll)),oh=openAt(p,d),a=Math.max(t+tr,oh[0]),end=a+st;
+  if(end>w.win[1]||end>oh[1])return null;if(p.out&&!p.eve&&end>950)return null;if(w.eve&&a>960&&!p.eve)return null;out.push({p,a,st,tr});pos=p.ll;t=end+10}return out};
+ const nn=(L,first)=>{const rest=L.slice(),ord=[];let pos=w.ll;while(rest.length){let bi=0,bd=1e9;rest.forEach((p,i)=>{const dd=hav(pos,p.ll)+(first&&!(p.out&&!p.eve)?50:0);if(dd<bd){bd=dd;bi=i}});const p=rest.splice(bi,1)[0];ord.push(p);pos=p.ll}return ord};
+ if(sel.length<=6){let best=null,bw=1e9;const perm=(a,n)=>{if(n===a.length){const r=tryOrder(a);if(r){const wk=r.reduce((s,x)=>s+x.tr,0);if(wk<bw){bw=wk;best=r.map(x=>({...x}))}}return}for(let i=n;i<a.length;i++){[a[n],a[i]]=[a[i],a[n]];perm(a,n+1);[a[n],a[i]]=[a[i],a[n]]}};perm(sel.slice(),0);return best}
+ return tryOrder(nn(sel,false))||tryOrder(nn(sel,true))||tryOrder(sel)}
+function fillWin(w,c,d,used,votes){const cand=rankList(c,d,votes).filter(p=>!used.has(p.k));let sel=[],best=[];
+ for(const p of cand){const r=routeT(sel.concat(p),w,d);if(r){sel.push(p);best=r}}
+ sel.forEach(p=>used.add(p.k));return best}
+function bestFood(c,d,votes,used){return PL.filter(p=>p.food&&p.c===c&&p.o[d]!==0&&p.o[d]!==undefined&&!used.has(p.k)).sort((a,b)=>(votes[b.k]||[]).length-(votes[a.k]||[]).length||b.pr-a.pr)[0]}
+function schedule(){const votes=vmap(),used=new Set(),fu=new Set();
+ return DAYS.map(D=>{const rows=[];for(const s of D.seg){
+  if(s.fix){rows.push({t:s.fix,n:s.n,s:s.s,kind:s.kind})}
+  else if(s.meal){const f=bestFood(s.c,D.d,votes,fu);if(f){fu.add(f.k);rows.push({t:hm(s.meal[0]),n:(s.dinner?"Dinner: ":"Lunch: ")+f.n,s:f.food==="halal"?"Halal":f.food==="vegan"?"Vegan":"Vegetarian",kind:"food",p:f})}}
+  else{const c=s.c||D.c;fillWin(s,c,D.d,used,votes).forEach(x=>rows.push({t:hm(x.a),n:x.p.n,s:(x.tr>2?`${x.tr} min walk · `:"")+`${x.st} min`+(x.p.o[D.d]==="x"?" · outside only":x.p.o[D.d]==="?"?" · check hours":""),kind:"place",p:x.p}))}}
+  rows.sort((a,b)=>a.t.localeCompare(b.t));return {...D,rows}})}
+let itF="all",itC="gla",SCHED=[];
+function renderItin(){SCHED=schedule();const votes=vmap(),my=new Set(mine().pv||[]);
+ $("#itDays").innerHTML=SCHED.map(D=>`<div class="card day5"><h3>${D.lab}</h3><div class="sub">${esc(D.sub)}</div>${D.rows.map(r=>`<div class="it5 ${r.kind}"><time>${r.t}</time><div><b>${esc(r.n)}</b>${r.s?`<span class="small muted">${esc(r.s)}</span>`:""}</div>${r.p?`<span class="vc">${(votes[r.p.k]||[]).length?"♥ "+(votes[r.p.k]||[]).length:""}</span>`:"<span></span>"}</div>`).join("")}</div>`).join("");
+ $$("[data-itc]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.itc===itC));$$("[data-itf]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.itf===itF));
+ const inPlan=new Set(SCHED.flatMap(D=>D.rows.filter(r=>r.p).map(r=>r.p.k)));
+ const L=PL.filter(p=>p.c===itC&&(itF==="all"||p.tag.includes(itF))).map(p=>({p,v:votes[p.k]||[]})).sort((a,b)=>b.v.length-a.v.length||b.p.pr-a.p.pr);
+ $("#itCards").innerHTML=L.map(({p,v})=>{const fans=[...new Set(p.tag.flatMap(t=>FOR[t]||[]))];
+  return `<article class="card pc" data-pk="${p.k}"><button class="phb" data-open="${p.k}" aria-expanded="false" aria-label="More about ${esc(p.n)}"><img loading="lazy" src="places/${p.k}.jpg" alt="${esc(p.n)}">${inPlan.has(p.k)?`<span class="inplan">In the plan</span>`:""}</button>
+  <div class="row" style="gap:6px">${p.tag.map(t=>`<span class="pill ${t==="arch"?"b":t==="shop"?"r":t==="photo"?"g":""}">${TAGS[t]}</span>`).join("")}${p.food?`<span class="pill g">${p.food==="halal"?"Halal":p.food==="vegan"?"Vegan":"Vegetarian"}</span>`:""}</div>
+  <h3>${esc(p.n)}</h3><p style="margin:0">${esc(p.why)}</p>
+  ${fans.length?`<div class="small muted row" style="gap:4px">For ${fans.map(w=>dot(w,20)).join("")}</div>`:""}
+  <div class="more" hidden><p>${esc(p.more)}</p><p class="pc2"><b>+</b> ${esc(p.pro)}</p><p class="pc2 con"><b>−</b> ${esc(p.con)}</p>${p.alt?`<p class="small">Alternative: <a href="#" data-goto="${p.alt}">${esc((PL.find(x=>x.k===p.alt)||{}).n)}</a></p>`:""}<p class="small muted">${days(p)}</p><a class="small" href="https://www.google.com/maps/search/?api=1&query=${p.ll[0]},${p.ll[1]}" target="_blank" rel="noopener">Google Maps ↗</a></div>
+  <div class="row"><button class="heart" data-pv="${p.k}" aria-pressed="${my.has(p.k)}">♥ ${v.length||""}</button><span class="row" style="gap:3px">${v.map(w=>dot(w,22)).join("")}</span><button class="chip" data-open="${p.k}" style="margin-left:auto">More</button></div></article>`}).join("")}
+function days(p){const L={24:"Thu 24",25:"Fri 25",26:"Sat 26",27:"Sun 27"},m={1:"open","x":"outside only","?":"check hours",0:"closed"};return Object.entries(p.o).map(([d,v])=>`${L[d]}: ${m[v]}`).join(" · ")}
+$$("[data-itc]").forEach(b=>b.addEventListener("click",()=>{itC=b.dataset.itc;renderItin()}));
+$$("[data-itf]").forEach(b=>b.addEventListener("click",()=>{itF=b.dataset.itf;renderItin()}));
+$("#itCards").addEventListener("click",e=>{const v=e.target.closest("[data-pv]");if(v){const s=new Set(mine().pv||[]),k=v.dataset.pv;s.has(k)?s.delete(k):s.add(k);saveMine({pv:[...s]});return}
+ const o=e.target.closest("[data-open]");if(o){const c=o.closest(".pc"),m=c.querySelector(".more"),open=m.hidden;m.hidden=!open;c.classList.toggle("open",open);c.querySelectorAll("[data-open]").forEach(x=>{x.setAttribute("aria-expanded",open);if(x.classList.contains("chip"))x.textContent=open?"Less":"More"});return}
+ const g=e.target.closest("[data-goto]");if(g){e.preventDefault();const el=$(`[data-pk="${g.dataset.goto}"]`);if(el){el.scrollIntoView({behavior:"smooth",block:"center"});el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),1600)}}});
+
+/* ---------- game art ---------- */
+const GART={
+wolf:`<svg viewBox="0 0 120 80"><circle cx="92" cy="20" r="12" fill="#FFF3E4"/><path d="M10 80 L30 46 L40 54 L50 30 L62 50 L74 40 L96 80Z" fill="#1F2817"/><path d="M38 66 l6-16 5 8 7-2 5-8 4 16 q-2 8-14 8 q-12 0-13-6z" fill="#3A2C24"/><circle cx="49" cy="61" r="1.6" fill="#FFE9B0"/><circle cx="58" cy="61" r="1.6" fill="#FFE9B0"/></svg>`,
+imp:`<svg viewBox="0 0 120 80"><g fill="#F6EFE7"><rect x="10" y="20" width="24" height="34" rx="4"/><rect x="40" y="20" width="24" height="34" rx="4"/><rect x="70" y="20" width="24" height="34" rx="4" transform="rotate(8 82 37)" fill="#E9CFB4"/></g><text x="22" y="42" font-size="16" text-anchor="middle" fill="#5A1822" font-weight="800">A</text><text x="52" y="42" font-size="16" text-anchor="middle" fill="#5A1822" font-weight="800">A</text><text x="84" y="44" font-size="16" text-anchor="middle" fill="#5A1822" font-weight="800">?</text></svg>`,
+kepo:`<svg viewBox="0 0 120 80"><path d="M20 18 h50 q8 0 8 8 v20 q0 8-8 8 h-30 l-12 10 v-10 h-8 q-8 0-8-8 v-20 q0-8 8-8z" fill="#F6EFE7"/><path d="M62 30 h40 q8 0 8 8 v16 q0 8-8 8 h-6 v9 l-10-9 h-24 q-8 0-8-8 v-16 q0-8 8-8z" fill="#E9CFB4"/><text x="45" y="42" font-size="18" text-anchor="middle" fill="#4E3A33" font-weight="800">?!</text><text x="82" y="52" font-size="16" text-anchor="middle" fill="#4E3A33" font-weight="800">👀</text></svg>`,
+deep:`<svg viewBox="0 0 120 80"><g transform="rotate(-10 40 40)"><rect x="18" y="16" width="36" height="50" rx="5" fill="#F6EFE7"/></g><rect x="44" y="14" width="36" height="50" rx="5" fill="#E9CFB4"/><g transform="rotate(10 90 40)"><rect x="70" y="16" width="36" height="50" rx="5" fill="#CDB6A3"/></g><text x="62" y="44" font-size="13" text-anchor="middle" fill="#2E2823" font-weight="800">LVL 3</text></svg>`,
+likely:`<svg viewBox="0 0 120 80"><circle cx="60" cy="40" r="10" fill="#FFE9B0"/><g stroke="#F6EFE7" stroke-width="5" stroke-linecap="round"><path d="M14 20 L44 34"/><path d="M106 20 L76 34"/><path d="M14 64 L44 48"/><path d="M106 64 L76 48"/></g></svg>`,
+tod:`<svg viewBox="0 0 120 80"><circle cx="40" cy="40" r="22" fill="#F6EFE7"/><text x="40" y="46" font-size="16" text-anchor="middle" fill="#6B5446" font-weight="800">T</text><circle cx="80" cy="40" r="22" fill="#8A2E3A"/><text x="80" y="46" font-size="16" text-anchor="middle" fill="#FFF" font-weight="800">D</text></svg>`,
+heads:`<svg viewBox="0 0 120 80"><circle cx="60" cy="52" r="18" fill="#E9CFB4"/><rect x="44" y="8" width="32" height="24" rx="4" fill="#2B1F18"/><rect x="47" y="11" width="26" height="18" rx="2" fill="#FFF3E4"/><text x="60" y="24" font-size="9" text-anchor="middle" fill="#4E5E33" font-weight="800">HAGGIS</text><circle cx="54" cy="52" r="2" fill="#2B1F18"/><circle cx="66" cy="52" r="2" fill="#2B1F18"/><path d="M54 60 q6 4 12 0" stroke="#2B1F18" stroke-width="2" fill="none"/></svg>`};
+const GPICK=["wolf","imp","kepo","heads","deep","likely","tod"];
+function gameOfDay(){const d=new Date(),k=Math.floor(d.getTime()/864e5);const n=people().filter(p=>CREW.some(c=>c.id===p.id)).length;return GAMES.find(g=>g.id===GPICK[k%GPICK.length])}
+
+/* ---------- home ---------- */
+function nextLeg(){const n=Date.now();return LEGS.find(L=>Date.parse(L.t1)>n)||null}
+function until(t){const ms=Date.parse(t)-Date.now();if(ms<=0)return "now";const m=Math.round(ms/6e4),h=Math.floor(m/60),d=Math.floor(h/24);return d>=2?`in ${d} days`:h>=1?`in ${h} h ${m%60} min`:`in ${m} min`}
+function renderHome(){const t=new Date("2026-12-24T06:11:00Z")-Date.now(),d=Math.max(0,Math.ceil(t/864e5));$("#countdown").textContent=d;$("#countLab").textContent=d===1?"day to go":"days to go";
+ const L=nextLeg();
+ $("#hRide").innerHTML=L?`<div class="row" style="justify-content:space-between"><span class="pill ${L.kind==="bus"?"g":"b"}">${L.lab}</span><b class="small">${until(L.t0)}</b></div><h3>${L.title}</h3><div class="big2">${L.steps[0][0]} → ${L.steps[L.steps.length-1][0]}</div><p style="margin:0">${esc(L.steps[0][1])}</p>${me&&L.seats&&seatOf(me,L.id)?`<p class="small muted" style="margin:0">Your seat: ${esc(seatOf(me,L.id))}</p>`:""}<a class="btn ghost" href="#transport" data-ride>My tickets</a>`:`<h3>Home sweet home</h3><p class="muted">The trip is over. Settle up in the Kitty.</p>`;
+ const legDay=L?L.id:"back",city=L&&L.id==="out"?"gla":"edi";
+ const S1=c=>{const B=BOOKED[c],top=STAYS[c][0];return B?`<div class="hs"><span class="pill g">Booked</span><b>${esc(B.n)}</b><a href="${esc(B.map)}" target="_blank" rel="noopener">Open in Google Maps ↗</a></div>`:`<div class="hs"><img src="stays/${top.id}.jpg" alt=""><div><span class="small muted">${c==="gla"?"Glasgow · 24–25":"Edinburgh · 25–27"} · top pick</span><b>${esc(top.n)}</b><span class="small">${gbp(Math.round(top.t/5))} each · ${walkMin(top.d1)} min walk from ${c==="gla"?"the station":"the bus"}</span></div></div>`};
+ $("#hStay").innerHTML=`<h3>Where we sleep</h3>${S1("gla")}${S1("edi")}<a class="btn ghost" href="#stay" data-ride>All stays</a>`;
+ if(!SCHED.length)SCHED=schedule();
+ $("#hItin").innerHTML=`<h3>The plan so far</h3>${SCHED.map(D=>`<div class="hd"><b>${D.lab}</b><span>${D.rows.filter(r=>r.kind==="place"||r.kind==="food").slice(0,4).map(r=>esc(r.n.replace(/^(Lunch|Dinner): /,"🍽 "))).join(" · ")||"<i>travel</i>"}</span></div>`).join("")}<p class="small muted" style="margin:0">Changes as you vote ♥ in Itinerary.</p><a class="btn ghost" href="#itin" data-ride>Vote on places</a>`;
+ const g=gameOfDay();$("#hGame").innerHTML=`<div class="gart ${g.c}">${GART[g.id]}</div><div><span class="small muted">Tonight's game</span><h3>${esc(g.n)}</h3><p class="small" style="margin:0">${esc(g.d)}</p><a class="btn ghost" href="#games" data-ride style="margin-top:8px;display:inline-block">Play</a></div>`;
+ $("#crewRow").innerHTML=people().map(p=>`<span class="row" style="gap:6px">${dot(p.id)}<span>${esc(p.n)} <span class="small muted">${S.crew[p.id]?"in":"not in yet"}</span></span></span>`).join("");
+ $("#meDot").innerHTML=me?dot(me):"";$("#switchMe").textContent=me?P(me).n+" · switch":"Sign in";
+ $("#msgs").innerHTML=S.comments.filter(c=>typeof c.text==="string").map(c=>`<div class="msg">${dot(c.who)}<p><b>${esc(P(c.who).n)}</b> ${esc(c.text)}</p></div>`).join("")||`<p class="muted">No messages yet.</p>`;const m=$("#msgs");m.scrollTop=m.scrollHeight}
+$("#chat").addEventListener("submit",e=>{e.preventDefault();const t=$("#chatIn").value.trim();if(!t)return;addDoc("comments",{text:t.slice(0,300)});$("#chatIn").value=""});
+
+/* ---------- shared backend: Google Apps Script + Sheet (for the GitHub Pages copy) ---------- */
+const SHEET_URL=""; /* paste the Apps Script web-app URL here (ends in /exec) */
+function sheetDB(url,key){let rows=[],last="",warned=false;const subs=[],errs=[];
+ const col=c=>({docs:rows.filter(r=>r.col===c).map(r=>({id:r.id,exists:true,data:()=>r.data}))});
+ const one=(c,id)=>{const r=rows.find(x=>x.col===c&&x.id===id);return {id,exists:!!r,data:()=>r&&r.data}};
+ const emit=()=>subs.forEach(s=>s.c?s.cb(col(s.c)):s.cb(one(s.dc,s.id)));
+ const bad=e=>{if(!warned){warned=true;errs.forEach(f=>f(e))}};
+ async function pull(){try{const r=await fetch(url+"?key="+encodeURIComponent(key)+"&t="+Date.now());const j=await r.json();if(!j.ok)throw {code:"permission_denied"};warned=false;const sig=JSON.stringify(j.rows);if(sig!==last){last=sig;rows=j.rows;emit()}}catch(e){bad(e)}}
+ async function push(b){const r=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({...b,key})});const j=await r.json();if(!j.ok)throw {code:j.err==="key"?"permission_denied":"x"};setTimeout(pull,400);return j}
+ const put=(c,id,d)=>{rows=rows.filter(x=>!(x.col===c&&x.id===id));rows.push({col:c,id,data:d});emit();return push({op:"set",col:c,id,data:d})};
+ pull();setInterval(()=>{if(!document.hidden)pull()},7000);addEventListener("focus",pull);
+ return {collection:c=>({onSnapshot(cb,err){subs.push({c,cb});if(err)errs.push(err);cb(col(c))},add:d=>put(c,"s"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),d)}),
+  doc:p=>{const [c,id]=p.split("/");return {set:d=>put(c,id,d),delete:()=>{rows=rows.filter(x=>!(x.col===c&&x.id===id));emit();return push({op:"del",col:c,id})},onSnapshot(cb,err){subs.push({dc:c,id,cb});if(err)errs.push(err);cb(one(c,id))}}}}}
+
 /* ---------- ride transition ---------- */
 const RM=matchMedia("(prefers-reduced-motion: reduce)");
 const VEH={
 car:()=>`<svg class="veh" viewBox="0 0 124 60">${carInner()}</svg>`,
 train:()=>`<svg class="veh" viewBox="0 0 130 40"><defs><linearGradient id="trg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5A6B3A"/><stop offset="1" stop-color="#2F3D22"/></linearGradient></defs><rect x="4" y="6" width="100" height="24" rx="6" fill="url(#trg)"/><path d="M104 6 h8 q14 2 14 18 v6 h-22z" fill="#4E5E33"/><g fill="#F0DFCC"><rect x="12" y="11" width="14" height="9" rx="2"/><rect x="32" y="11" width="14" height="9" rx="2"/><rect x="52" y="11" width="14" height="9" rx="2"/><rect x="72" y="11" width="14" height="9" rx="2"/><path d="M108 11 h6 q6 1 7 9 h-13z"/></g><rect x="4" y="24" width="122" height="3" fill="#8A2E3A"/><g fill="#2B1F18"><circle cx="20" cy="33" r="5"/><circle cx="40" cy="33" r="5"/><circle cx="80" cy="33" r="5"/><circle cx="110" cy="33" r="5"/></g></svg>`,
 plane:()=>`<svg class="veh" viewBox="0 0 120 50"><path d="M8 24 q0-6 10-6 h80 q16 0 20 7 q-4 7-20 7 h-80 q-10 0-10-8z" fill="#FFFCF8" stroke="#6B4E3D" stroke-width="2"/><path d="M50 26 l-14 22 h10 l26-22z M46 20 l-12-16 h8 l22 16z M12 20 l-6-14 h7 l10 14z" fill="#8A2E3A"/><g fill="#6B4E3D"><circle cx="66" cy="25" r="2.2"/><circle cx="74" cy="25" r="2.2"/><circle cx="82" cy="25" r="2.2"/><path d="M104 22 h8 q3 2 0 4 h-8z"/></g></svg>`};
-const VFOR={vote:"plane",plan:"train"};
+const VFOR={transport:"train",archive:"plane",vote:"plane",plan:"train"};
 let riding=false,lastView=null;
 function ride(v,el){if(RM.matches||riding||!el){location.hash=v;return}riding=true;
  const W=innerWidth,H=innerHeight,r=el.getBoundingClientRect(),ov=document.createElement("div");ov.id="ride";
@@ -655,25 +1057,28 @@ function ride(v,el){if(RM.matches||riding||!el){location.hash=v;return}riding=tr
 document.addEventListener("click",e=>{const a=e.target.closest("nav.tabs a[href^='#'],a[data-ride]");if(!a)return;e.preventDefault();const v=a.getAttribute("href").slice(1);if(v===(location.hash.slice(1)||"home"))return;ride(v,a)});
 
 /* ---------- routing & render ---------- */
-const VIEWS=["home","vote","plan","games","kitty"];
-function route(){let v=location.hash.slice(1);if(v==="stays"||v==="go"||v==="decide")v="vote";if(!VIEWS.includes(v))v="home";$$("[data-view]").forEach(s=>{s.hidden=s.id!=="v-"+v;if(!s.hidden&&lastView&&lastView!==v){s.classList.remove("enter");void s.offsetWidth;s.classList.add("enter");setTimeout(()=>s.classList.remove("enter"),900)}});lastView=v;$$("nav.tabs a").forEach(a=>a.getAttribute("href")==="#"+v?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"))}
+const VIEWS=["home","transport","stay","itin","kitty","games","archive"];
+function route(){let v=location.hash.slice(1);if(["vote","plan","stays","go","decide"].includes(v))v="archive";if(v==="accommodation")v="stay";if(!VIEWS.includes(v))v="home";$$("[data-view]").forEach(s=>{s.hidden=v==="archive"?s.dataset.group!=="archive":s.id!=="v-"+v;if(!s.hidden&&lastView&&lastView!==v){s.classList.remove("enter");void s.offsetWidth;s.classList.add("enter");setTimeout(()=>s.classList.remove("enter"),900)}});lastView=v;$$("nav.tabs a").forEach(a=>a.getAttribute("href")==="#"+v?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"))}
 addEventListener("hashchange",()=>{route();scrollTo(0,0)});
-function render(){renderHome();renderVote();renderPlan();renderKitty()}
+function render(){SCHED=schedule();renderHome();renderTransport();renderStay();renderItin();renderVote();renderPlan();renderKitty()}
 document.querySelector(".hcar g").innerHTML=carInner();
 const saved=ls.get("state",null);if(saved)Object.assign(S,saved);S.deal=ls.get("deal",null);
 route();render();renderGames();if(!me)gate();
 
-(async()=>{let d=null;try{d=window.claude&&await window.claude.use("db")}catch(e){}
- if(!d)return;db=d;S.crew={};S.comments=[];S.polls=[];S.expenses=[];S.itin=[];S.deal=null;
+function startDB(d){db=d;S.crew={};S.comments=[];S.polls=[];S.expenses=[];S.itin=[];S.deal=null;
  const map=s=>s.docs.filter(x=>x.exists).map(x=>({...x.data(),id:x.id}));
- const err=()=>toast("Live sync paused; reload to retry");
+ const err=()=>toast("Live sync paused: check the passcode, or reload");
  db.collection("crew").onSnapshot(s=>{const c={};s.docs.forEach(x=>{if(x.exists)c[x.id]=x.data()});S.crew=c;render()},err);
  db.collection("comments").onSnapshot(s=>{S.comments=map(s).sort((a,b)=>a.at-b.at);renderHome()},err);
  db.collection("poll").onSnapshot(s=>{S.polls=map(s);render()},err);
  db.collection("expenses").onSnapshot(s=>{S.expenses=map(s);renderKitty()},err);
  db.collection("itin").onSnapshot(s=>{S.itin=map(s);renderPlan()},err);
- db.doc("games/deal").onSnapshot(x=>{S.deal=x.exists?x.data():null;if(G&&(G.id==="wolf"||G.id==="imp"))stage()},err);
-})();
+ db.doc("games/deal").onSnapshot(x=>{S.deal=x.exists?x.data():null;if(G&&(G.id==="wolf"||G.id==="imp"))stage()},err)}
+let artifactDB=false;
+function trySheet(){const p=ls.get("pass","");if(!db&&!artifactDB&&SHEET_URL&&p)startDB(sheetDB(SHEET_URL,p))}
+(async()=>{let d=null;try{d=window.claude&&await window.claude.use("db")}catch(e){}
+ if(d){artifactDB=true;startDB(d)}else trySheet()})();
+{const p=ls.get("pass","");if(p)unlock(p,true)}
 
 }
 </script>
