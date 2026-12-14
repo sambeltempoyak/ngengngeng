@@ -14,7 +14,7 @@ A trip planner for five friends: one night in Glasgow, then two in Edinburgh, 24
   - The Lumo train up (24 Dec), the Megabus from Glasgow to Edinburgh (25 Dec) and the LNER train home (27 Dec).
   - Each person claims a train seat so nobody doubles up.
   - Tickets are encrypted (see below).
-- **Accommodation**: Airbnbs ranked mostly on price (60%), then on walking distance from where we arrive (20%) and to the main sights (20%). Places under 4.5★ or with fewer than 20 reviews go to the bottom. Tap ♥ on the ones you'd book.
+- **Accommodation**: both stays are booked (Skyline Suite in Glasgow, The Rose Residence in Edinburgh), with photos, check-in times, walking times and amenities. The address, Google Maps link, booking code and the "add me to the booking" link are in the encrypted file. The earlier comparison is still there, folded away: Airbnbs ranked mostly on price (60%), then on walking distance from where we arrive (20%) and to the main sights (20%). Places under 4.5★ or with fewer than 20 reviews go to the bottom. Tap ♥ on the ones you'd book.
 - **Itinerary**:
   - Cards with a photo, a short reason to go and a "More" panel with pros and cons, tagged for architecture, shopping (Fathin) and photo spots (Ocha).
   - Food is halal or vegetarian only.
@@ -24,18 +24,17 @@ A trip planner for five friends: one night in Glasgow, then two in Edinburgh, 24
 - **Archive**: the earlier city, travel and stay votes and the first draft plans.
 
 ## Tickets are encrypted
-`tickets.enc.json` holds the ticket numbers, booking references and ticket PDFs. They are encrypted with AES-GCM, using a key derived (PBKDF2, 250k rounds) from a group passcode. The repo is public, but without the passcode the file is just noise. The passcode is never stored in the repo. Each phone keeps it locally after you type it once.
+`tickets.enc.json` holds the ticket numbers, booking references, ticket PDFs and the stay addresses and booking codes. They are encrypted with AES-GCM, using a key derived (PBKDF2, 250k rounds) from a group passcode. The repo is public, but without the passcode the file is just noise. The passcode is never stored in the repo. Each phone keeps it locally after you type it once.
 
 ## Where shared data lives
 - **Claude artifact**: uses the artifact's own shared database.
-- **GitHub Pages**: uses a small Google Apps Script web app backed by a Google Sheet (`backend/Code.gs`).
+- **GitHub Pages** (https://sambeltempoyak.github.io/ngengngeng/): uses a small Google Apps Script web app backed by a Google Sheet (`backend/Code.gs`). It's connected.
   - Writes and reads need the same group passcode, stored on the script as `TRIP_KEY`.
-  - Put the web-app URL in `SHEET_URL` in `index.html`.
-  - Without it, votes stay in each person's own browser.
+  - The web-app URL is in `SHEET_URL` in `index.html`. The app checks for changes every 7 seconds.
 
 ## Images
 - Place photos in `places/` are the main Google Maps photo of each place.
-- Stay photos in `stays/` and `photos/` are the Airbnb listing cover photos.
+- Stay photos in `booked/`, `stays/` and `photos/` are from the Airbnb listings.
 - Street maps in `maps/` (used in the Archive): © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
 
 ## Look

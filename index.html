@@ -91,9 +91,10 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 </style>
 <div class="gate" id="gate" hidden><div class="box">
  <h2>Who's this?</h2>
- <p class="muted">Tap your name, or type it if you're not on the list. No password: we trust each other.</p>
+ <p class="muted">Type the group passcode from Ejak first (it unlocks tickets and shared votes), then tap your name.</p>
+ <input style="width:100%;margin-top:12px" type="text" id="gatePass" placeholder="Group passcode" autocomplete="off">
  <div class="row" id="gateCrew" style="margin:14px 0"></div>
- <form id="gateForm" style="display:grid;gap:10px"><input type="text" id="gateName" placeholder="Your name" maxlength="24"><input type="text" id="gatePass" placeholder="Group passcode from Ejak (for tickets and shared votes)" autocomplete="off"><button class="btn">Come in</button></form>
+ <form id="gateForm" style="display:grid;gap:10px"><input type="text" id="gateName" placeholder="Your name" maxlength="24"><button class="btn">Come in</button></form>
 </div></div>
 
 <main>
@@ -286,14 +287,23 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 .ph5{position:relative;margin:-18px -18px 2px}.ph5 img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:16px 16px 0 0;background:var(--g-soft)}
 .rk{position:absolute;left:10px;top:10px;background:var(--g-burg);color:#fff;font:800 15px Gabarito,sans-serif;border-radius:999px;padding:3px 11px}
 .sc{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--g-palm);color:#fff;flex:none}.sc b{font:800 20px Gabarito,sans-serif;line-height:1}.sc span{font-size:10.5px}
-.booked{background:linear-gradient(135deg,#EEF1E2,#DEE4C8)}.booked.empty{background:var(--g-soft)}
+.bk2{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.bk{display:grid;gap:12px;align-content:start}
+.gal{display:grid;grid-auto-flow:column;grid-auto-columns:86%;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:-18px -18px 0;padding:0;border-radius:16px 16px 0 0}
+.gal img{width:100%;aspect-ratio:3/2;object-fit:cover;scroll-snap-align:start;display:block}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.facts>div{background:var(--g-soft);border-radius:12px;padding:8px 10px;display:grid}.facts b{font:800 18px Gabarito,sans-serif}
+.walks{display:flex;flex-wrap:wrap;gap:6px}.am{display:flex;flex-wrap:wrap;gap:6px}.am span{font-size:13px;background:#F3EAE0;border-radius:999px;padding:3px 10px}
+.priv{background:linear-gradient(135deg,#EEF1E2,#DEE4C8);border-radius:14px;padding:12px 14px;display:grid;gap:8px}
+.cmp>summary{cursor:pointer;font:700 17px Gabarito,sans-serif;padding:12px 16px;border-radius:14px;background:var(--g-soft);list-style:none}.cmp>summary::before{content:"▸ "}.cmp[open]>summary::before{content:"▾ "}
 </style>
 <div class="band"><div class="wrap" style="display:grid;gap:18px">
- <div><h2>Accommodation</h2><p class="muted" style="max-width:72ch">1 night in Glasgow, 2 in Edinburgh. Ranked mostly by price, then by how far we'd walk from where we arrive and to the main sights. Tap ♥ on the ones you'd book.</p></div>
+ <div><h2>Accommodation</h2><p class="muted" style="max-width:72ch">Both booked for 5 adults. Addresses, the Maps link, booking codes and the "add yourself to the booking" link unlock with the group passcode.</p></div>
+ <div class="bk2" id="stBooked"></div>
+ <details class="cmp"><summary>Other places we compared (13 Dec ranking)</summary>
+ <div style="display:grid;gap:14px;margin-top:14px">
  <div class="row"><button class="chip" data-stc="gla" aria-pressed="true">Glasgow · 24–25</button><button class="chip" data-stc="edi" aria-pressed="false">Edinburgh · 25–27</button></div>
  <p class="small muted" id="stHead" style="margin:0"></p>
- <div id="stBooked"></div>
- <div class="grid" id="stays5"></div>
+ <div class="grid" id="stays5"></div></div></details>
 </div></div>
 </section>
 
@@ -845,15 +855,23 @@ const TAGS={arch:"Architecture",shop:"Shopping",photo:"Photo spot",food:"Food"};
 const FOR={arch:["ejak","thania","wisnu","fathin"],shop:["fathin"],photo:["ocha"]};
 const LEGS=[
  {id:"out",kind:"train",t0:"2026-12-24T06:11:00Z",t1:"2026-12-24T11:27:00Z",lab:"Thu 24 Dec",title:"London → Glasgow",
-  steps:[["06:11","Lumo from London Euston","Coach G · reserved seat"],["10:55","Arrive Motherwell","8-minute change, same platform area"],["11:03","ScotRail Motherwell → Glasgow Central","Any seat"],["11:27","Glasgow Central","Walk to the flat or drop bags"]],
+  steps:[["06:11","Lumo from London Euston","Coach G · reserved seat"],["10:55","Arrive Motherwell","8-minute change, same platform area"],["11:03","ScotRail Motherwell → Glasgow Central","Any seat"],["11:27","Glasgow Central","Lunch nearby, then 15 min walk to the flat (check-in from 13:00)"]],
   note:"Be at Euston by 05:45. The first tubes on a weekday start around 05:30, so check the TfL journey planner the night before (a night bus may be safer).",seats:["G29","G30","G31","G32"],price:"£34.90 each · LumoFixed"},
  {id:"bus",kind:"bus",t0:"2026-12-25T11:30:00Z",t1:"2026-12-25T13:04:00Z",lab:"Fri 25 Dec",title:"Glasgow → Edinburgh",
-  steps:[["11:30","Megabus 900C, Buchanan Bus Station, stance 49","Killermont St, G2 3NW · be there by 11:15"],["13:04","Edinburgh, North St David St (stop YC)","By St Andrew Square, EH2 2LL"]],
+  steps:[["11:30","Megabus 900C, Buchanan Bus Station, stance 49","Killermont St, G2 3NW · be there by 11:15"],["13:04","Edinburgh, North St David St (stop YC)","By St Andrew Square · flat is 15 min walk, check-in from 15:00"]],
   note:"No trains on Christmas Day, so this coach is our only link. Bags: 1 suitcase up to 23 kg plus 1 small carry-on each.",price:"£10.99 each + £2 fee",named:1},
  {id:"back",kind:"train",t0:"2026-12-27T18:30:00Z",t1:"2026-12-27T23:10:00Z",lab:"Sun 27 Dec",title:"Edinburgh → London",
   steps:[["18:30","LNER from Edinburgh Waverley","Coach J · reserved seat · Advance Single, small-group fare"],["23:10","London King's Cross","Then the tube home"]],
   note:"Late Sunday arrival: last tubes leave around midnight, so check the route home before we travel.",seats:["J71","J72","J73","J74"],price:"£53.25 each · Advance"}];
-const BOOKED={gla:null,edi:null}; /* after booking: {n:"Name",addr:"…",map:"https://maps.google.com/?q=…",ci:"15:00",co:"11:00",url:"https://www.airbnb.co.uk/rooms/…"} */
+const BOOKED={
+ gla:{id:"1744242243364424669",n:"Skyline Suite",sub:"Stylish flat with city views",area:"Bath St, by Sauchiehall St · city centre",d:"Thu 24 → Fri 25 Dec · 1 night",ci:"after 13:00",co:"by 11:00",tot:154,nights:1,br:3,b:3,ba:2,r:4.38,rv:21,host:"Rajat",ll:[55.865,-4.268],
+  walk:[["Glasgow Central",15],["Buchanan bus station",17],["Mackintosh at the Willow",7],["George Square",19]],
+  am:["Kitchen","Dishwasher","Oven","Washing machine","Bath","Wifi","Self check-in (lockbox)","Coffee"],
+  notes:["Self check-in with a lockbox from 13:00, so we can drop bags straight after lunch on the 24th.","No free parking (paid bays; free only 18:00–08:00), not that we're driving.","Exterior security cameras on the property."]},
+ edi:{id:"6936386",n:"The Rose Residence",sub:"Two-bedroom flat in the Old Town",area:"Drummond St, off South Bridge · Old Town",d:"Fri 25 → Sun 27 Dec · 2 nights",ci:"after 15:00",co:"by 11:00",tot:390,nights:2,br:2,b:3,ba:1,r:4.42,rv:511,host:"Click and Rent Edinburgh",ll:[55.948,-3.185],
+  walk:[["Our bus stop (N St David St)",15],["Waverley station",9],["Royal Mile",5],["National Museum",6],["Mosque Kitchen",5]],
+  am:["Kitchen","Cooker","Washing machine","Wifi","Hairdryer","Iron","Self check-in (lockbox)"],
+  notes:["First floor with a ground-level entrance: almost no stairs with suitcases.","The host will message a few days before with directions and to confirm our arrival time.","1 bathroom for 5: stagger the showers."]}};
 const NIGHTS={gla:1,edi:2},SDATES={gla:"Thu 24 → Fri 25 Dec · 1 night",edi:"Fri 25 → Sun 27 Dec · 2 nights"};
 const ANCH={gla:{n:"Glasgow Central",ll:[55.8590,-4.2580],n2:"George Square"},edi:{n:"N St David St bus stop",ll:[55.9545,-3.1935],n2:"the Royal Mile"}};
 const walkMin=km=>Math.max(1,Math.round(km*1000*1.3/80));
@@ -870,7 +888,7 @@ async function unlock(pass,quiet){if(tixBusy)return;tixBusy=true;try{const enc=a
  const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:b64u8(enc.iv)},key,b64u8(enc.ct));
  TIX=JSON.parse(new TextDecoder().decode(pt));ls.set("pass",pass);trySheet();if(!quiet)toast("Tickets unlocked");}
  catch(e){if(!quiet)toast("That passcode didn't work");}
- tixBusy=false;renderTransport();renderHome()}
+ tixBusy=false;renderTransport();renderBooked();renderHome()}
 const PDFS={};function pdfLink(b64,name){PDFS[name]=b64;return `<button type="button" class="btn ghost" data-pdf="${esc(name)}">Open ticket PDF</button>`}
 async function openPdf(name){const bytes=b64u8(PDFS[name]);let d=null;try{d=window.claude&&await window.claude.use("downloads")}catch(e){}
  if(d){try{await d.save({filename:name,data:bytes});toast("Saved "+name);return}catch(e){if(e&&e.code==="declined")return}}
@@ -905,10 +923,23 @@ $("#tLock").addEventListener("submit",e=>{e.preventDefault();unlock($("#tPass").
 let stC="gla";
 function stayList(c){const v=byField2("sv");return STAYS[c].map((s,i)=>({...s,rank:i+1,pp:s.t/5,hv:v[s.id]||[]}))}
 function byField2(f){const r={};for(const [w,c] of Object.entries(S.crew)){const v=(c||{})[f];if(Array.isArray(v))v.forEach(k=>(r[k]=r[k]||[]).push(w))}return r}
+function renderBooked(){$("#stBooked").innerHTML=["gla","edi"].map(c=>{const B=BOOKED[c],P=TIX&&TIX.stays&&TIX.stays[c];
+ return `<article class="card bk"><div class="gal">${[0,1,2,3,4,5].map(i=>`<img loading="lazy" src="booked/${c}-${i}.jpg" alt="${esc(B.n)}, photo ${i+1}">`).join("")}</div>
+ <div class="row" style="justify-content:space-between"><span class="pill g">Booked · ${c==="gla"?"Glasgow":"Edinburgh"}</span><span class="small muted">${B.d}</span></div>
+ <div><h3 style="margin:0">${esc(B.n)}</h3><div class="small muted">${esc(B.sub)} · ${esc(B.area)}</div></div>
+ <div class="facts"><div><span class="small muted">Check in</span><b>${B.ci.replace("after ","")}</b><span class="small">${B.ci.startsWith("after")?"or later":""}</span></div><div><span class="small muted">Check out</span><b>${B.co.replace("by ","")}</b><span class="small">at the latest</span></div><div><span class="small muted">Each</span><b>${gbp(Math.round(B.tot/5*100)/100)}</b><span class="small">${gbp(B.tot)} total</span></div></div>
+ <div class="small">${B.br} bedrooms · ${B.b} beds · ${B.ba} bathroom${B.ba>1?"s":""} · ★ ${B.r} (${B.rv} reviews) · host ${esc(B.host)}</div>
+ <div class="walks">${B.walk.map(w=>`<span class="pill">🚶 ${w[1]} min · ${esc(w[0])}</span>`).join("")}</div>
+ <div class="am">${B.am.map(a=>`<span>${esc(a)}</span>`).join("")}</div>
+ <ul class="small" style="margin:0;padding-left:18px">${B.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>
+ ${P?`<div class="priv"><div><span class="small muted">Address</span><br><b>${esc(P.addr)}</b></div><div class="small">Booking code <b>${esc(P.code)}</b> · host ${esc(P.phone)}</div>
+  <div class="row"><a class="btn" href="${esc(P.map)}" target="_blank" rel="noopener">Open in Google Maps</a><a class="btn ghost" href="${esc(P.invite)}" target="_blank" rel="noopener">Add me to the booking</a><a class="btn ghost" href="https://www.airbnb.co.uk/rooms/${B.id}" target="_blank" rel="noopener">Listing</a></div></div>`
+ :`<div class="priv"><span class="small">🔒 Address, Maps link and booking details unlock with the group passcode (Transport tab or sign-in).</span><div class="row"><a class="btn ghost" href="https://www.airbnb.co.uk/rooms/${B.id}" target="_blank" rel="noopener">Listing on Airbnb</a></div></div>`}
+ </article>`}).join("")}
 function renderStay(){$$("[data-stc]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.stc===stC));
  const A=ANCH[stC],B=BOOKED[stC],L=stayList(stC),my=new Set((mine().sv)||[]);
  $("#stHead").innerHTML=`<b>${SDATES[stC]}</b> · 5 guests · Airbnb totals checked 13 Dec. Score = price 60% + walk to ${esc(A.n)} 20% + walk to ${esc(A.n2)} 20%. Places under 4.5★ or with fewer than 20 reviews go to the bottom.`;
- $("#stBooked").innerHTML=B?`<div class="card booked"><span class="pill g">Booked</span><h3>${esc(B.n)}</h3><p>${esc(B.addr||"")}</p><div class="row"><a class="btn" href="${esc(B.map)}" target="_blank" rel="noopener">Open in Google Maps</a>${B.url?`<a class="btn ghost" href="${esc(B.url)}" target="_blank" rel="noopener">Listing</a>`:""}</div></div>`:`<div class="card booked empty"><b>Not booked yet.</b> <span class="muted">Once Ejak books, the address and a Google Maps link go here.</span></div>`;
+ renderBooked();
  $("#stays5").innerHTML=L.map(s=>{const w1=walkMin(s.d1),w2=walkMin(s.d2),few=(s.rv||0)<30;
   return `<article class="card st5${s.rank===1?" top1":""}"><div class="ph5"><img loading="lazy" src="stays/${s.id}.jpg" alt="Airbnb listing photo: ${esc(s.n)}"><span class="rk">#${s.rank}</span></div>
   <div class="row" style="justify-content:space-between;align-items:end"><div><div class="price2">${gbp(Math.round(s.pp))}<span class="small muted" style="-webkit-text-fill-color:currentColor"> each</span></div><span class="small muted">${gbp(s.t)} total for ${NIGHTS[stC]} night${NIGHTS[stC]>1?"s":""}</span></div><div class="sc" title="Score out of 100"><b>${s.sc}</b><span>score</span></div></div>
@@ -922,28 +953,29 @@ $("#stays5").addEventListener("click",e=>{const b=e.target.closest("[data-sv]");
 /* ---------- itinerary: auto-sorted by votes ---------- */
 const DAYS=[
  {d:24,c:"gla",lab:"Thu 24",sub:"Arrive in Glasgow",seg:[
-  {fix:"11:27",n:"Arrive Glasgow Central",s:"Lumo + ScotRail · bags with us",ll:[55.859,-4.258],kind:"ride"},
-  {win:[700,780],ll:[55.859,-4.258]},
-  {meal:[780,45],c:"gla"},
-  {win:[830,900],ll:[55.8612,-4.2539]},
-  {fix:"15:00",n:"Check in + groceries for Christmas Day",s:"Shops close early today and stay shut tomorrow: buy breakfast and Christmas dinner",dur:75,ll:[55.8612,-4.2502],kind:"home"},
-  {win:[985,1170],ll:[55.8612,-4.2502],eve:1},
+  {fix:"11:27",n:"Arrive Glasgow Central",s:"Lumo + ScotRail · bags with us",kind:"ride"},
+  {meal:[705,50],c:"gla"},
+  {fix:"12:45",n:"Walk to Skyline Suite, check in at 13:00",s:"Bath St · drop the bags",kind:"home"},
+  {win:[800,955],ll:[55.865,-4.268]},
+  {fix:"16:00",n:"Groceries for Christmas Day",s:"Shops close early today and stay shut tomorrow",dur:45,kind:"home"},
+  {win:[1010,1150],ll:[55.8612,-4.2539],eve:1},
   {fix:"19:30",n:"Dinner, then game night at the flat",s:"See Games",kind:"home"}]},
  {d:25,c:"gla→edi",lab:"Fri 25",sub:"Christmas Day: Glasgow morning, Edinburgh afternoon",seg:[
-  {win:[525,630],ll:[55.8612,-4.2502],c:"gla"},
-  {fix:"10:30",n:"Check out, walk to Buchanan bus station",s:"Stance 49, be there by 11:15",kind:"home"},
+  {win:[525,620],ll:[55.865,-4.268],c:"gla"},
+  {fix:"10:40",n:"Check out, walk to Buchanan bus station",s:"Stance 49, be there by 11:15",kind:"home"},
   {fix:"11:30",n:"Megabus 900C to Edinburgh",s:"Arrive 13:04 at N St David St",dur:94,kind:"ride"},
-  {win:[795,945],ll:[55.9545,-3.1935],c:"edi"},
-  {fix:"15:45",n:"Check in",s:"Ask the host about leaving bags earlier",kind:"home"},
+  {win:[790,880],ll:[55.9545,-3.1935],c:"edi"},
+  {fix:"15:00",n:"Check in at The Rose Residence",s:"Drummond St · drop the bags",kind:"home"},
+  {win:[920,1030],ll:[55.948,-3.185],c:"edi",eve:1},
   {fix:"17:30",n:"Cook Christmas dinner together",s:"Almost everything is closed today",kind:"home"}]},
  {d:26,c:"edi",lab:"Sat 26",sub:"Boxing Day in Edinburgh",seg:[
-  {win:[540,780],ll:[55.9500,-3.1880]},
+  {win:[540,780],ll:[55.948,-3.185]},
   {meal:[780,60],c:"edi"},
   {win:[840,1050],ll:[55.9470,-3.1880],eve:1},
   {meal:[1080,75],c:"edi",dinner:1}]},
  {d:27,c:"edi",lab:"Sun 27",sub:"Last day, home at night",seg:[
-  {fix:"10:00",n:"Check out, leave bags",s:"Ask the host, or use luggage storage near Waverley",kind:"home"},
-  {win:[615,780],ll:[55.952,-3.189]},
+  {fix:"10:45",n:"Check out by 11:00, sort the bags",s:"Ask the host about holding them, or use storage near Waverley (9 min walk)",kind:"home"},
+  {win:[665,780],ll:[55.948,-3.185]},
   {meal:[780,60],c:"edi"},
   {win:[840,1035],ll:[55.950,-3.190],eve:1},
   {meal:[1035,45],c:"edi",dinner:1},
@@ -1005,8 +1037,8 @@ function renderHome(){const t=new Date("2026-12-24T06:11:00Z")-Date.now(),d=Math
  const L=nextLeg();
  $("#hRide").innerHTML=L?`<div class="row" style="justify-content:space-between"><span class="pill ${L.kind==="bus"?"g":"b"}">${L.lab}</span><b class="small">${until(L.t0)}</b></div><h3>${L.title}</h3><div class="big2">${L.steps[0][0]} → ${L.steps[L.steps.length-1][0]}</div><p style="margin:0">${esc(L.steps[0][1])}</p>${me&&L.seats&&seatOf(me,L.id)?`<p class="small muted" style="margin:0">Your seat: ${esc(seatOf(me,L.id))}</p>`:""}<a class="btn ghost" href="#transport" data-ride>My tickets</a>`:`<h3>Home sweet home</h3><p class="muted">The trip is over. Settle up in the Kitty.</p>`;
  const legDay=L?L.id:"back",city=L&&L.id==="out"?"gla":"edi";
- const S1=c=>{const B=BOOKED[c],top=STAYS[c][0];return B?`<div class="hs"><span class="pill g">Booked</span><b>${esc(B.n)}</b><a href="${esc(B.map)}" target="_blank" rel="noopener">Open in Google Maps ↗</a></div>`:`<div class="hs"><img src="stays/${top.id}.jpg" alt=""><div><span class="small muted">${c==="gla"?"Glasgow · 24–25":"Edinburgh · 25–27"} · top pick</span><b>${esc(top.n)}</b><span class="small">${gbp(Math.round(top.t/5))} each · ${walkMin(top.d1)} min walk from ${c==="gla"?"the station":"the bus"}</span></div></div>`};
- $("#hStay").innerHTML=`<h3>Where we sleep</h3>${S1("gla")}${S1("edi")}<a class="btn ghost" href="#stay" data-ride>All stays</a>`;
+ const S1=c=>{const B=BOOKED[c],P=TIX&&TIX.stays&&TIX.stays[c];return `<div class="hs"><img src="booked/${c}-0.jpg" alt=""><div><span class="small muted">${c==="gla"?"Glasgow · Thu 24":"Edinburgh · Fri 25–Sun 27"} · in ${B.ci}</span><b>${esc(B.n)}</b>${P?`<a class="small" href="${esc(P.map)}" target="_blank" rel="noopener">${esc(P.addr.split(",")[0])} · Google Maps ↗</a>`:`<span class="small">${esc(B.area.split(" · ")[0])} · unlock for the map</span>`}</div></div>`};
+ $("#hStay").innerHTML=`<h3>Where we sleep</h3>${S1("gla")}${S1("edi")}<a class="btn ghost" href="#stay" data-ride>Stay details</a>`;
  if(!SCHED.length)SCHED=schedule();
  $("#hItin").innerHTML=`<h3>The plan so far</h3>${SCHED.map(D=>`<div class="hd"><b>${D.lab}</b><span>${D.rows.filter(r=>r.kind==="place"||r.kind==="food").slice(0,4).map(r=>esc(r.n.replace(/^(Lunch|Dinner): /,"🍽 "))).join(" · ")||"<i>travel</i>"}</span></div>`).join("")}<p class="small muted" style="margin:0">Changes as you vote ♥ in Itinerary.</p><a class="btn ghost" href="#itin" data-ride>Vote on places</a>`;
  const g=gameOfDay();$("#hGame").innerHTML=`<div class="gart ${g.c}">${GART[g.id]}</div><div><span class="small muted">Tonight's game</span><h3>${esc(g.n)}</h3><p class="small" style="margin:0">${esc(g.d)}</p><a class="btn ghost" href="#games" data-ride style="margin-top:8px;display:inline-block">Play</a></div>`;
@@ -1016,7 +1048,7 @@ function renderHome(){const t=new Date("2026-12-24T06:11:00Z")-Date.now(),d=Math
 $("#chat").addEventListener("submit",e=>{e.preventDefault();const t=$("#chatIn").value.trim();if(!t)return;addDoc("comments",{text:t.slice(0,300)});$("#chatIn").value=""});
 
 /* ---------- shared backend: Google Apps Script + Sheet (for the GitHub Pages copy) ---------- */
-const SHEET_URL=""; /* paste the Apps Script web-app URL here (ends in /exec) */
+const SHEET_URL="https://script.google.com/macros/s/AKfycbxi9gxDF7yWrpA3DyBTsZINOkwT4dMe5qQ1O7HUinA9uW8ylI2uV9UL-OwaBddaf0aV/exec"; /* paste the Apps Script web-app URL here (ends in /exec) */
 function sheetDB(url,key){let rows=[],last="",warned=false;const subs=[],errs=[];
  const col=c=>({docs:rows.filter(r=>r.col===c).map(r=>({id:r.id,exists:true,data:()=>r.data}))});
  const one=(c,id)=>{const r=rows.find(x=>x.col===c&&x.id===id);return {id,exists:!!r,data:()=>r&&r.data}};
