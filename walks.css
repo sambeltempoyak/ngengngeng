@@ -1,0 +1,53 @@
+/* ngeng ngeng · Walks */
+.wk-head p{max-width:60ch;margin:6px 0 18px}
+.wk-grid{display:grid;gap:16px;grid-template-columns:minmax(300px,400px) 1fr;align-items:start}
+.wk-side{display:grid;gap:16px}
+.wk-form{display:grid;gap:12px;position:relative}
+.wk-field{position:relative;display:grid;gap:4px}
+.wk-field label,.wk-set legend{font:700 13px Figtree,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);padding:0}
+.wk-in{display:flex;gap:8px}
+.wk-in input{flex:1}
+.wk-loc{border:1px solid var(--line);background:var(--g-soft);color:var(--ink);border-radius:10px;min-width:44px;min-height:44px;font-size:20px;cursor:pointer}
+.wk-sug{position:absolute;left:0;right:0;top:100%;z-index:1200;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);padding:6px;display:grid;gap:2px;margin-top:4px}
+.wk-sug button{border:0;background:none;text-align:left;padding:10px;border-radius:8px;cursor:pointer;color:var(--ink);min-height:44px}
+.wk-sug button:hover,.wk-sug button:focus-visible{background:var(--card2)}
+.wk-sug span{padding:10px}
+.wk-set{border:0;margin:0;padding:0;display:grid;gap:8px}
+.wk-set .row{gap:6px}
+.wk-set .chip{padding:6px 12px;font-size:14.5px}
+#wkStatus{margin:0;min-height:1.3em}
+#wkStatus:empty{display:none}
+.wk-mapbox{position:sticky;top:84px}
+#wkMap{height:min(72vh,680px);min-height:360px;border-radius:16px;border:1px solid var(--line);box-shadow:var(--sh);background:#E6D6C6;z-index:1}
+.wk-tip{margin:8px 2px 0}
+.wk-credit{margin:18px 0 0;max-width:80ch}
+.wk-pin,.wk-num{display:grid;place-items:center;border-radius:50%;color:#fff;font:800 13px Gabarito,Figtree,sans-serif;border:2px solid #FFFCF8;box-shadow:0 2px 6px rgba(43,31,24,.45)}
+.wk-pin{width:30px;height:30px;font-size:15px}
+.wk-pin.a{background:#4E5E33}.wk-pin.b{background:#2B1F18}
+.wk-num{width:26px;height:26px;flex:none}
+.wk-me{display:block;width:22px;height:22px;border-radius:50%;background:#2F6FDB;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,111,219,.25)}
+.wk-pop{display:flex;gap:6px}
+.wk-pop .chip{min-height:36px;padding:4px 12px;font:600 14px Figtree,sans-serif}
+.wk-card{display:grid;gap:2px;font:15px/1.45 Figtree,sans-serif;color:var(--ink);min-width:180px}
+.wk-card img{width:100%;max-height:130px;object-fit:cover;border-radius:8px;margin-top:6px}
+.wk-card p{margin:6px 0 4px}
+.wk-sum{display:grid;gap:12px}
+.wk-big{display:flex;align-items:baseline;gap:10px}
+.wk-big b{font:800 36px/1 Gabarito,sans-serif;color:var(--red)}
+.wk-list ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:2px}
+.wk-list li button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:8px 6px;border-radius:10px;cursor:pointer;color:var(--ink);min-height:48px}
+.wk-list li button:hover{background:var(--card2)}
+.wk-list li button>span:last-child{display:grid}
+.wk-list .wk-num{border:0;box-shadow:none}
+.leaflet-container{font:13px Figtree,system-ui,sans-serif}
+.leaflet-popup-content-wrapper{border-radius:14px;background:var(--card)}
+.leaflet-popup-content{margin:12px 14px}
+@media(max-width:860px){
+ .wk-grid{grid-template-columns:1fr}
+ .wk-side{display:contents}
+ .wk-form{order:0}
+ .wk-mapbox{position:static;order:1;scroll-margin-top:110px}
+ #wkResult{order:2;display:grid;gap:16px}
+ #wkMap{height:52vh;min-height:300px}
+ .wk-tip{display:none}
+}
