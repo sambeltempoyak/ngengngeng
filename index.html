@@ -721,10 +721,10 @@ function setTable(game,ids,o){if(!me)return gate();if(ids.length<MINP[game])retu
  logGame(game,{players:ids.length});stage();toast("Done! Code "+fmtCode(code))}
 function joinTable(str){const t=readCode(str);if(!t)return toast("That code doesn't fit. Check the digits, or let this phone sync first if a guest is playing");ls.set("table",{code:t.code,at:Date.now(),by:null});G.typed="";stage();toast("You're at the table")}
 function tableBar(T,verb,extra){const n=sel.size;
- return `<div class="card" style="display:grid;gap:10px"><h3 style="margin:0">Who's playing?</h3>${playerPicker(sel)}${extra||""}<div class="row"><button class="btn red" id="tDeal">${verb} ${n}</button></div>
- ${T?`<p style="margin:0">Table code <b style="font:700 26px Gabarito,serif;letter-spacing:.04em">${fmtCode(T.code)}</b><br><span class="small muted">${T.ids.map(id=>esc(P(id).n)).join(", ")}${T.by?" · set by "+esc(P(T.by).n):""}</span></p>`:""}
+ return `<div class="card" style="display:grid;gap:10px"><h3 style="margin:0">${T?"New round or different players?":"Play on your own phones"}</h3>${T?"":`<ol class="small" style="margin:0;padding-left:20px"><li><b>One person</b> taps who's playing, then the red button.</li><li>A <b>table code</b> appears. Say it out loud.</li><li><b>Everyone else</b> opens this game and types that code below.</li></ol>`}${playerPicker(sel)}${extra||""}<div class="row"><button class="btn red" id="tDeal">${verb} ${n}</button></div>
+ ${T?`<p style="margin:0">Table code (read it out) <b style="font:700 26px Gabarito,serif;letter-spacing:.04em">${fmtCode(T.code)}</b><br><span class="small muted">${T.ids.map(id=>esc(P(id).n)).join(", ")}${T.by?" · set by "+esc(P(T.by).n):""}</span></p>`:""}
  <form class="row" id="tJoin"><input type="text" inputmode="numeric" autocomplete="off" id="tIn" maxlength="20" placeholder="${T?"Got a different code?":"Got a code? Type it here"}" value="${esc(G.typed||"")}" style="flex:1;min-width:150px"><button class="btn ghost">Use code</button></form>
- <p class="small muted" style="margin:0">Phones that are online get the code by themselves. Anyone else types the same number and sees the same game.</p></div>`}
+ <p class="small muted" style="margin:0">${T?"Everyone on this code sees the same game. Phones that are online get a new code by themselves; anyone else types it.":"Phones that are online get the code by themselves."}</p></div>`}
 /* shared game log: col "games", any id other than "deal" — a growing history of rounds played */
 function logGame(game,meta){if(!me)return;addDoc("games",{game,meta:meta||{}})}
 function secretBox(txt,sub){return `<div class="secret" id="hold" tabindex="0" role="button" aria-label="Press and hold to see your card"><div><div class="hint">Press and hold to see your card</div><div class="w" id="holdW" hidden>${txt}</div><div class="hint" id="holdS" hidden>${sub||""}</div></div></div>`}
@@ -753,16 +753,16 @@ function stage(){const g=GAMES.find(x=>x.id===G.id),el=$("#gStage");if(!sel)sel=
   G.pool=pool}
  else if(G.id==="deep"){const lv=G.lv||0;pk="deep"+lv;h+=`<div class="row">${DEEP.map((l,i)=>`<button class="chip" data-lv="${i}" aria-pressed="${i===lv}">${esc(l[0])}</button>`).join("")}</div>`;
   if(T){const i=posGet(T,pk);h+=`<div class="bigcard"><div>${turnTag(i,"answers","Your question")}${esc(cardOf(T,pk,DEEP[lv][1],i))}</div></div>${stepper(i)}`}
-  else h+=`<div class="bigcard">${esc(G.card||"Tap Next card to start")}</div><div class="row"><button class="btn red" id="next">Next card</button></div>`;
-  h+=tableBar(T,"Shuffle for")}
+  else h+=tableBar(T,"Shuffle for")+`<p class="muted small" style="margin:0">Or just pass this one phone around:</p><div class="bigcard">${esc(G.card||"Tap Next card to start")}</div><div class="row"><button class="btn red" id="next">Next card</button></div>`;
+  if(T)h+=tableBar(T,"Shuffle again for")}
  else if(G.id==="likely"){pk="likely";
   if(T){const i=posGet(T,pk);h+=`<div class="bigcard"><div>${turnTag(i,"reads it out","You read this one out")}Who's most likely to ${esc(cardOf(T,pk,LIKELY,i))}</div></div>${stepper(i)}<p class="muted small">Count 1, 2, 3, then everyone points.</p>`}
-  else h+=`<div class="bigcard">${G.card?"Who's most likely to "+esc(G.card):"Tap Next card"}</div><div class="row"><button class="btn red" id="next">Next card</button><span class="muted small">Count 1, 2, 3, then everyone points.</span></div>`;
-  h+=tableBar(T,"Shuffle for")}
+  else h+=tableBar(T,"Shuffle for")+`<p class="muted small" style="margin:0">Or just pass this one phone around:</p><div class="bigcard">${G.card?"Who's most likely to "+esc(G.card):"Tap Next card"}</div><div class="row"><button class="btn red" id="next">Next card</button><span class="muted small">Count 1, 2, 3, then everyone points.</span></div>`;
+  if(T)h+=tableBar(T,"Shuffle again for")}
  else if(G.id==="tod"){pk="tod";
   if(T){const i=posGet(T,pk),txt=G.tk==="t"?"Truth: "+cardOf(T,"truth",TRUTH,i):G.tk==="d"?"Dare: "+cardOf(T,"dare",DARE,i):"Truth or dare?";h+=`<div class="bigcard"><div>${turnTag(i,"picks","Your turn")}${esc(txt)}</div></div><div class="row"><button class="btn" id="truth">Truth</button><button class="btn red" id="dare">Dare</button></div>${stepper(i,"turn")}`}
-  else h+=`<div class="bigcard">${esc(G.card||"Truth or dare?")}</div><div class="row"><button class="btn" id="truth">Truth</button><button class="btn red" id="dare">Dare</button></div>`;
-  h+=tableBar(T,"Shuffle for")}
+  else h+=tableBar(T,"Shuffle for")+`<p class="muted small" style="margin:0">Or just pass this one phone around:</p><div class="bigcard">${esc(G.card||"Truth or dare?")}</div><div class="row"><button class="btn" id="truth">Truth</button><button class="btn red" id="dare">Dare</button></div>`;
+  if(T)h+=tableBar(T,"Shuffle again for")}
  else if(G.id==="heads"){const cats=Object.keys(HEADS);G.cat=G.cat||cats[0];
   if(G.run){h+=`<div class="heads"><div><div class="timer" id="hT">${G.left}s</div><div class="w">${esc(G.word)}</div><div class="timer">Score ${G.score}</div></div></div><div class="row"><button class="btn" id="hOk">✓ Got it</button><button class="btn ghost" id="hPass">Pass</button><button class="btn red" id="hStop">Stop</button></div>`}
   else h+=`<div class="row">${cats.map(c=>`<button class="chip" data-cat="${esc(c)}" aria-pressed="${c===G.cat}">${esc(c)}</button>`).join("")}</div><div class="row"><label class="row small" style="gap:6px">Seconds <select id="hSec" style="width:auto"><option>45</option><option selected>60</option><option>90</option></select></label><button class="btn red" id="hGo">Start</button></div>${G.score!=null?`<p class="card">Last round: <b>${G.score}</b> correct${G.got&&G.got.length?": "+esc(G.got.join(", ")):""}</p>`:""}<p class="muted small">Hold the phone on your forehead, screen facing out. The others describe or act; tap ✓ when you get it.</p>`}
