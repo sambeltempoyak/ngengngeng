@@ -377,7 +377,7 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 .gc .gart{padding:0;margin:-6px 0 4px;height:84px}.gc .gart svg{height:84px;width:auto}
 </style>
 <div class="band"><div class="wrap" style="display:grid;gap:18px">
- <div id="gHead"><h2>Game night</h2><p class="muted" style="max-width:70ch">Low-tech games for the flat. For secret-role games, one person deals from their phone and everyone opens their own role on their own phone. No peeking at other phones: honour system.</p></div>
+ <div id="gHead"><h2>Game night</h2><p class="muted" style="max-width:70ch">Low-tech games for the flat. One person taps who's playing and deals. That makes a table code: phones that are online pick it up by themselves, and anyone else types the same number. Then everyone reads their own role or question on their own phone. No peeking at other phones: honour system.</p></div>
  <div id="gLog"></div>
  <div class="gl" id="gList"></div>
  <div class="stage" id="gStage" hidden></div>
@@ -685,8 +685,46 @@ function renderGames(){$("#gList").innerHTML=GAMES.map(g=>`<button class="gc ${g
  $("#gLog").innerHTML=log.length?`<div class="card"><h3 style="margin:0 0 8px">Past games</h3><ul class="small" style="margin:0;padding-left:18px">${log.map(logLine).join("")}</ul></div>`:""}
 $("#gList").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(!b)return;G={id:b.dataset.g,i:0,deck:null};$("#gList").hidden=true;$("#gHead").hidden=true;$("#gStage").hidden=false;stage();scrollTo(0,0)});
 function back(){G=null;$("#gList").hidden=false;$("#gHead").hidden=false;$("#gStage").hidden=true}
-/* shared deal: one doc games/deal {game,round,roles:{id:payload},by,at,meta} */
-function deal(game,roles,meta){const d={game,round:Date.now(),roles,by:me,at:Date.now(),meta:meta||{}};S.deal=d;if(db)db.doc("games/deal").set(d).catch(fail);else ls.set("deal",d);logGame(game,{players:Object.keys(roles).length,...meta});stage();toast("Dealt! Everyone opens their own card.")}
+/* ---------- shared table code ----------
+   One number carries the whole table: who plays, the game options and a random seed.
+   Every phone works out the same roles, turn order and card order from it, with no network needed.
+   value = ((mask*2048 + seed)*32 + opts)*32 + check
+     mask  one bit per person in roster() order (the five of us first, then guests by id)
+     seed  0..2047, the random part
+     opts  wolves-1 (2 bits) | seer (1) | doctor (1) | impostor gets no word (1)
+     check 5 bits hashed from seed, opts and the player ids, so a typo or a different guest list is caught */
+function xmur(s){let h=1779033703^s.length;for(let i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),3432918353);h=h<<13|h>>>19}return ()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return (h^=h>>>16)>>>0}}
+function rngOf(key){let a=xmur(key)();return ()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
+const sShuffle=(a,r)=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function roster(){const base=CREW.map(p=>p.id);return base.concat(people().map(p=>p.id).filter(id=>!base.includes(id)).sort()).slice(0,30)}
+const optBits=o=>(Math.min(3,Math.max(1,o.w||1))-1)|(o.seer?4:0)|(o.doc?8:0)|(o.blank?16:0);
+const codeCheck=(seed,ob,ids)=>xmur(seed+"|"+ob+"|"+ids.join(","))()&31;
+function makeCode(ids,o,seed){const r=roster(),on=r.filter(id=>ids.includes(id));let mask=0;r.forEach((id,i)=>{if(on.includes(id))mask+=2**i});const ob=optBits(o);return String(((mask*2048+seed)*32+ob)*32+codeCheck(seed,ob,on)).padStart(8,"0")}
+function readCode(str){const s=String(str||"").replace(/\D/g,"");if(s.length<8||s.length>15)return null;let v=Number(s);const chk=v%32;v=Math.floor(v/32);const ob=v%32;v=Math.floor(v/32);const seed=v%2048,mask=Math.floor(v/2048),r=roster();if(!mask||mask>=2**r.length)return null;const ids=r.filter((id,i)=>Math.floor(mask/2**i)%2===1);if(codeCheck(seed,ob,ids)!==chk)return null;return {code:s.padStart(8,"0"),seed,ids,opts:{w:(ob&3)+1,seer:!!(ob&4),doc:!!(ob&8),blank:!!(ob&16)}}}
+const fmtCode=c=>String(c).replace(/(\d{4})(?=\d)/g,"$1 ");
+/* the table in use: the newer of the synced one (games/deal) and one typed on this phone */
+function table(){const a=S.deal&&S.deal.meta&&S.deal.meta.code?{code:S.deal.meta.code,at:S.deal.at,by:S.deal.by}:null,b=ls.get("table",null),t=a&&b?(b.at>a.at?b:a):(a||b);if(!t)return null;const r=readCode(t.code);return r?{...r,by:t.by,at:t.at}:null}
+const tkey=(t,x)=>t.seed+"|"+t.ids.join(",")+"|"+x;
+function wolfRoles(t){const ids=sShuffle(t.ids,rngOf(tkey(t,"wolf"))),r=[];for(let i=0;i<t.opts.w;i++)r.push("Werewolf");if(t.opts.seer)r.push("Seer");if(t.opts.doc)r.push("Doctor");while(r.length<ids.length)r.push("Villager");const roles={};ids.forEach((id,i)=>roles[id]=r[i]);return roles}
+function impRoles(t){const r=rngOf(tkey(t,"imp")),pr=sShuffle(WORDS[Math.floor(r()*WORDS.length)],r),imp=t.ids[Math.floor(r()*t.ids.length)],roles={};t.ids.forEach(id=>roles[id]=id===imp?(t.opts.blank?"You're the impostor":pr[1]):pr[0]);return {roles,meta:{imp,a:pr[0],b:t.opts.blank?"(no word)":pr[1]}}}
+const turnOf=(t,i)=>sShuffle(t.ids,rngOf(tkey(t,"turn")))[i%t.ids.length];
+/* card i of a deck: the deck is reshuffled each time it runs out, the same way on every phone */
+function cardOf(t,name,list,i){return sShuffle(list,rngOf(tkey(t,name+":"+Math.floor(i/list.length))))[i%list.length]}
+/* where this phone is in each deck, kept per code so a reload doesn't lose the place */
+function posGet(t,k){const p=ls.get("pos",null);return p&&p.code===t.code?(p.m[k]||0):0}
+function posSet(t,k,v){let p=ls.get("pos",null);if(!p||p.code!==t.code)p={code:t.code,m:{}};p.m[k]=Math.max(0,v);ls.set("pos",p)}
+const MINP={wolf:4,imp:3,deep:2,likely:2,tod:2};
+/* set a new table: saved on this phone and shared as games/deal {game,round,roles,by,at,meta:{code}} */
+function setTable(game,ids,o){if(!me)return gate();if(ids.length<MINP[game])return toast("Need at least "+MINP[game]+" players");const code=makeCode(ids,o,crypto.getRandomValues(new Uint16Array(1))[0]%2048),t=readCode(code),now=Date.now();
+ let roles={},meta={};if(game==="wolf")roles=wolfRoles(t);else if(game==="imp"){const x=impRoles(t);roles=x.roles;meta=x.meta}else t.ids.forEach(id=>roles[id]="playing");
+ const d={game,round:now,roles,by:me,at:now,meta:{...meta,code}};S.deal=d;ls.set("table",{code,at:now,by:me});if(db)db.doc("games/deal").set(d).catch(fail);else ls.set("deal",d);
+ logGame(game,{players:ids.length});stage();toast("Done! Code "+fmtCode(code))}
+function joinTable(str){const t=readCode(str);if(!t)return toast("That code doesn't fit. Check the digits, or let this phone sync first if a guest is playing");ls.set("table",{code:t.code,at:Date.now(),by:null});G.typed="";stage();toast("You're at the table")}
+function tableBar(T,verb,extra){const n=sel.size;
+ return `<div class="card" style="display:grid;gap:10px"><h3 style="margin:0">${T?"New round or different players?":"Play on your own phones"}</h3>${T?"":`<ol class="small" style="margin:0;padding-left:20px"><li><b>One person</b> taps who's playing, then the red button.</li><li>A <b>table code</b> appears. Say it out loud.</li><li><b>Everyone else</b> opens this game and types that code below.</li></ol>`}${playerPicker(sel)}${extra||""}<div class="row"><button class="btn red" id="tDeal">${verb} ${n}</button></div>
+ ${T?`<p style="margin:0">Table code (read it out) <b style="font:700 26px Gabarito,serif;letter-spacing:.04em">${fmtCode(T.code)}</b><br><span class="small muted">${T.ids.map(id=>esc(P(id).n)).join(", ")}${T.by?" · set by "+esc(P(T.by).n):""}</span></p>`:""}
+ <form class="row" id="tJoin"><input type="text" inputmode="numeric" autocomplete="off" id="tIn" maxlength="20" placeholder="${T?"Got a different code?":"Got a code? Type it here"}" value="${esc(G.typed||"")}" style="flex:1;min-width:150px"><button class="btn ghost">Use code</button></form>
+ <p class="small muted" style="margin:0">${T?"Everyone on this code sees the same game. Phones that are online get a new code by themselves; anyone else types it.":"Phones that are online get the code by themselves."}</p></div>`}
 /* shared game log: col "games", any id other than "deal" — a growing history of rounds played */
 function logGame(game,meta){if(!me)return;addDoc("games",{game,meta:meta||{}})}
 function secretBox(txt,sub){return `<div class="secret" id="hold" tabindex="0" role="button" aria-label="Press and hold to see your card"><div><div class="hint">Press and hold to see your card</div><div class="w" id="holdW" hidden>${txt}</div><div class="hint" id="holdS" hidden>${sub||""}</div></div></div>`}
@@ -695,39 +733,53 @@ function bindHold(){const h=$("#hold");if(!h)return;const on=e=>{e.preventDefaul
 function playerPicker(sel){return `<div class="row" id="pp">${people().map(p=>`<button class="chip" data-pp="${esc(p.id)}" aria-pressed="${sel.has(p.id)}">${esc(p.n)}</button>`).join("")}</div>`}
 let sel=null;
 function stage(){const g=GAMES.find(x=>x.id===G.id),el=$("#gStage");if(!sel)sel=new Set(CREW.map(p=>p.id));let h=`<button class="btn ghost back" id="gBack">← All games</button><h2>${g.n}</h2>`;
- const d=S.deal&&S.deal.game===G.id?S.deal:null,myCard=d&&me&&d.roles?d.roles[me]:null;
- if(G.id==="wolf"){const n=sel.size,w=G.w??(n>=8?2:1);G.w=w;
-  h+=`<p class="muted">Pick who's playing (not the narrator), set the wolves, and deal. Roles: Werewolf, Seer (checks one person each night), Doctor (saves one person each night), Villagers.</p>${playerPicker(sel)}
-  <div class="row"><span>Werewolves</span><button class="chip" id="wm">−</button><b>${w}</b><button class="chip" id="wp">+</button><label class="row small" style="gap:6px"><input type="checkbox" id="wSeer" ${G.seer!==false?"checked":""}> Seer</label><label class="row small" style="gap:6px"><input type="checkbox" id="wDoc" ${G.doc!==false?"checked":""}> Doctor</label><button class="btn red" id="wDeal">Deal roles to ${n}</button></div>`;
-  if(d){h+=myCard?secretBox(esc(myCard),{"Werewolf":"Eat a villager each night. Stay hidden.","Seer":"Each night, ask the narrator if one person is a wolf.","Doctor":"Each night, save one person (you can save yourself once).","Villager":"Find the wolves. Vote wisely."}[myCard]||""):`<p class="card">You're not in this round, so you're the narrator.</p>`;
-   h+=`<details class="card"><summary><b>Narrator script</b> (narrator only)</summary><ol><li>"Everyone close your eyes."</li><li>"Werewolves, open your eyes and agree on a victim." Wait, then "Close your eyes."</li><li>"Doctor, open your eyes and point at someone to save." "Close."</li><li>"Seer, open your eyes and point at someone." Nod if they're a wolf, shake your head if not. "Close."</li><li>"Everyone wake up." Say who was eaten, unless the doctor saved them.</li><li>Discuss, then vote someone out. Repeat until the wolves are gone (village wins) or the wolves equal the villagers (wolves win).</li></ol><p class="small muted">Dealt by ${esc(P(d.by).n)}. Roles: ${Object.entries(d.roles).map(([k,v])=>esc(P(k).n)+" <span hidden class='nr'>= "+esc(v)+"</span>").join(", ")}</p><button class="chip" id="showNr">Show all roles (narrator only)</button></details>`}}
- else if(G.id==="imp"){h+=`<p class="muted">Pick the players and deal. Everyone gets a word; one person gets a slightly different one and doesn't know it. Take turns describing your word in one sentence, then vote for the impostor.</p>${playerPicker(sel)}<div class="row"><label class="row small" style="gap:6px"><input type="checkbox" id="blank" ${G.blank?"checked":""}> Hard mode: impostor gets no word at all</label><button class="btn red" id="iDeal">Deal words to ${sel.size}</button></div>`;
-  if(d){h+=myCard?secretBox(esc(myCard),"Describe it without saying it."):`<p class="card">You're not in this round.</p>`;h+=`<details class="card"><summary><b>Reveal the answer</b> (after the vote)</summary><p>The impostor was <b>${esc(P(d.meta.imp).n)}</b>. Words: ${esc(d.meta.a)} vs ${esc(d.meta.b)}.</p></details>`}}
+ const T=table();let pk="";if(T&&T.code!==G.seen){G.seen=T.code;sel=new Set(T.ids);G.w=T.opts.w;G.seer=T.opts.seer;G.doc=T.opts.doc;G.blank=T.opts.blank;G.tk=null}
+ const turnTag=(i,verb,mineTxt)=>{const who=turnOf(T,i),m=who===me;return `<div class="small" style="font-family:Figtree;font-weight:700;margin-bottom:10px;color:${m?"#8A2E3A":"#6B5A50"}">#${i+1} · ${m?esc(mineTxt):esc(P(who).n)+" "+verb}</div>`};
+ const stepper=(i,word)=>`<div class="row"><button class="btn ghost" id="tPrev"${i?"":" disabled"}>← Back</button><button class="btn red" id="tNext">Next ${word||"card"} →</button><span class="muted small">Everyone taps along. The number shows you're on the same one.</span></div>`;
+ if(G.id==="wolf"){const n=sel.size,w=G.w??(n>=8?2:1);G.w=w;const ok=T&&T.ids.length>=MINP.wolf,roles=ok?wolfRoles(T):null,myCard=roles&&me?roles[me]:null;
+  h+=`<p class="muted">Pick who's playing (not the narrator), set the wolves, and deal. Roles: Werewolf, Seer (checks one person each night), Doctor (saves one person each night), Villagers.</p>`;
+  if(ok){h+=myCard?secretBox(esc(myCard),{"Werewolf":"Eat a villager each night. Stay hidden.","Seer":"Each night, ask the narrator if one person is a wolf.","Doctor":"Each night, save one person (you can save yourself once).","Villager":"Find the wolves. Vote wisely."}[myCard]||""):`<p class="card">You're not in this round, so you're the narrator.</p>`;
+   h+=`<details class="card"><summary><b>Narrator script</b> (narrator only)</summary><ol><li>"Everyone close your eyes."</li><li>"Werewolves, open your eyes and agree on a victim." Wait, then "Close your eyes."</li><li>"Doctor, open your eyes and point at someone to save." "Close."</li><li>"Seer, open your eyes and point at someone." Nod if they're a wolf, shake your head if not. "Close."</li><li>"Everyone wake up." Say who was eaten, unless the doctor saved them.</li><li>Discuss, then vote someone out. Repeat until the wolves are gone (village wins) or the wolves equal the villagers (wolves win).</li></ol><p class="small muted">Roles: ${Object.entries(roles).map(([k,v])=>esc(P(k).n)+" <span hidden class='nr'>= "+esc(v)+"</span>").join(", ")}</p><button class="chip" id="showNr">Show all roles (narrator only)</button></details>`}
+  h+=tableBar(T,ok?"Deal again to":"Deal roles to",`<div class="row"><span>Werewolves</span><button class="chip" id="wm">−</button><b>${w}</b><button class="chip" id="wp">+</button><label class="row small" style="gap:6px"><input type="checkbox" id="wSeer" ${G.seer!==false?"checked":""}> Seer</label><label class="row small" style="gap:6px"><input type="checkbox" id="wDoc" ${G.doc!==false?"checked":""}> Doctor</label></div>`)}
+ else if(G.id==="imp"){const ok=T&&T.ids.length>=MINP.imp,x=ok?impRoles(T):null,myCard=x&&me?x.roles[me]:null;
+  h+=`<p class="muted">Pick the players and deal. Everyone gets a word; one person gets a slightly different one and doesn't know it. Take turns describing your word in one sentence, then vote for the impostor.</p>`;
+  if(ok){h+=myCard?secretBox(esc(myCard),"Describe it without saying it."):`<p class="card">You're not in this round.</p>`;h+=`<details class="card"><summary><b>Reveal the answer</b> (after the vote)</summary><p>The impostor was <b>${esc(P(x.meta.imp).n)}</b>. Words: ${esc(x.meta.a)} vs ${esc(x.meta.b)}.</p></details>`}
+  h+=tableBar(T,ok?"Deal again to":"Deal words to",`<label class="row small" style="gap:6px"><input type="checkbox" id="blank" ${G.blank?"checked":""}> Hard mode: impostor gets no word at all</label>`)}
  else if(G.id==="kepo"){const mk=(mine().kepo)||{};
   h+=`<p class="muted">Step 1: everyone answers on their own phone (answers stay hidden). Step 2: tap "Draw an answer", read it out, and everyone guesses who wrote it.</p><form class="card" id="kepoF" style="display:grid;gap:10px"><h3>My answers</h3>${KQ.map(([k,t])=>`<label style="display:grid;gap:4px"><span class="small"><b>${esc(t)}</b></span><input type="text" data-k="${k}" maxlength="80" value="${esc(mk[k]||"")}"></label>`).join("")}<button class="btn">Save my answers</button></form>`;
   const pool=[];for(const [w,c] of Object.entries(S.crew)){for(const [k,t] of KQ){const a=(c.kepo||{})[k];if(typeof a==="string"&&a.trim())pool.push({w,q:t,a})}}
   h+=`<div class="row"><button class="btn red" id="kDraw">Draw an answer (${pool.length} in the pot)</button></div>`;
   if(G.cur)h+=`<div class="bigcard"><div><div class="small muted" style="font-family:Figtree">${esc(G.cur.q)}</div>"${esc(G.cur.a)}"</div></div><details class="card"><summary><b>Who wrote it?</b></summary><p class="row">${dot(G.cur.w)} <b>${esc(P(G.cur.w).n)}</b></p></details>`;
   G.pool=pool}
- else if(G.id==="deep"){const lv=G.lv||0;h+=`<div class="row">${DEEP.map((l,i)=>`<button class="chip" data-lv="${i}" aria-pressed="${i===lv}">${esc(l[0])}</button>`).join("")}</div><div class="bigcard">${esc(G.card||"Tap Next card to start")}</div><div class="row"><button class="btn red" id="next">Next card</button></div>`}
- else if(G.id==="likely"){h+=`<div class="bigcard">${G.card?"Who's most likely to "+esc(G.card):"Tap Next card"}</div><div class="row"><button class="btn red" id="next">Next card</button><span class="muted small">Count 1, 2, 3, then everyone points.</span></div>`}
- else if(G.id==="tod"){h+=`<div class="bigcard">${esc(G.card||"Truth or dare?")}</div><div class="row"><button class="btn" id="truth">Truth</button><button class="btn red" id="dare">Dare</button></div>`}
+ else if(G.id==="deep"){const lv=G.lv||0;pk="deep"+lv;h+=`<div class="row">${DEEP.map((l,i)=>`<button class="chip" data-lv="${i}" aria-pressed="${i===lv}">${esc(l[0])}</button>`).join("")}</div>`;
+  if(T){const i=posGet(T,pk);h+=`<div class="bigcard"><div>${turnTag(i,"answers","Your question")}${esc(cardOf(T,pk,DEEP[lv][1],i))}</div></div>${stepper(i)}`}
+  else h+=tableBar(T,"Shuffle for")+`<p class="muted small" style="margin:0">Or just pass this one phone around:</p><div class="bigcard">${esc(G.card||"Tap Next card to start")}</div><div class="row"><button class="btn red" id="next">Next card</button></div>`;
+  if(T)h+=tableBar(T,"Shuffle again for")}
+ else if(G.id==="likely"){pk="likely";
+  if(T){const i=posGet(T,pk);h+=`<div class="bigcard"><div>${turnTag(i,"reads it out","You read this one out")}Who's most likely to ${esc(cardOf(T,pk,LIKELY,i))}</div></div>${stepper(i)}<p class="muted small">Count 1, 2, 3, then everyone points.</p>`}
+  else h+=tableBar(T,"Shuffle for")+`<p class="muted small" style="margin:0">Or just pass this one phone around:</p><div class="bigcard">${G.card?"Who's most likely to "+esc(G.card):"Tap Next card"}</div><div class="row"><button class="btn red" id="next">Next card</button><span class="muted small">Count 1, 2, 3, then everyone points.</span></div>`;
+  if(T)h+=tableBar(T,"Shuffle again for")}
+ else if(G.id==="tod"){pk="tod";
+  if(T){const i=posGet(T,pk),txt=G.tk==="t"?"Truth: "+cardOf(T,"truth",TRUTH,i):G.tk==="d"?"Dare: "+cardOf(T,"dare",DARE,i):"Truth or dare?";h+=`<div class="bigcard"><div>${turnTag(i,"picks","Your turn")}${esc(txt)}</div></div><div class="row"><button class="btn" id="truth">Truth</button><button class="btn red" id="dare">Dare</button></div>${stepper(i,"turn")}`}
+  else h+=tableBar(T,"Shuffle for")+`<p class="muted small" style="margin:0">Or just pass this one phone around:</p><div class="bigcard">${esc(G.card||"Truth or dare?")}</div><div class="row"><button class="btn" id="truth">Truth</button><button class="btn red" id="dare">Dare</button></div>`;
+  if(T)h+=tableBar(T,"Shuffle again for")}
  else if(G.id==="heads"){const cats=Object.keys(HEADS);G.cat=G.cat||cats[0];
   if(G.run){h+=`<div class="heads"><div><div class="timer" id="hT">${G.left}s</div><div class="w">${esc(G.word)}</div><div class="timer">Score ${G.score}</div></div></div><div class="row"><button class="btn" id="hOk">✓ Got it</button><button class="btn ghost" id="hPass">Pass</button><button class="btn red" id="hStop">Stop</button></div>`}
   else h+=`<div class="row">${cats.map(c=>`<button class="chip" data-cat="${esc(c)}" aria-pressed="${c===G.cat}">${esc(c)}</button>`).join("")}</div><div class="row"><label class="row small" style="gap:6px">Seconds <select id="hSec" style="width:auto"><option>45</option><option selected>60</option><option>90</option></select></label><button class="btn red" id="hGo">Start</button></div>${G.score!=null?`<p class="card">Last round: <b>${G.score}</b> correct${G.got&&G.got.length?": "+esc(G.got.join(", ")):""}</p>`:""}<p class="muted small">Hold the phone on your forehead, screen facing out. The others describe or act; tap ✓ when you get it.</p>`}
  el.innerHTML=h;bindHold();
  $("#gBack").onclick=back;
- $$("#pp [data-pp]").forEach(b=>b.onclick=()=>{sel.has(b.dataset.pp)?sel.delete(b.dataset.pp):sel.add(b.dataset.pp);stage()});
+ $$("#pp [data-pp]").forEach(b=>b.onclick=()=>{const w=$("#wSeer"),bl=$("#blank");if(w){G.seer=w.checked;G.doc=$("#wDoc").checked}if(bl)G.blank=bl.checked;sel.has(b.dataset.pp)?sel.delete(b.dataset.pp):sel.add(b.dataset.pp);stage()});
  const on=(id,f)=>{const x=$("#"+id);if(x)x.onclick=f};
  on("wm",()=>{G.w=Math.max(1,G.w-1);stage()});on("wp",()=>{G.w=Math.min(3,G.w+1);stage()});
- on("wDeal",()=>{G.seer=$("#wSeer").checked;G.doc=$("#wDoc").checked;const ids=shuffle([...sel]);if(ids.length<4)return toast("Need at least 4 players");const r=[];for(let i=0;i<G.w;i++)r.push("Werewolf");if(G.seer)r.push("Seer");if(G.doc)r.push("Doctor");while(r.length<ids.length)r.push("Villager");const roles={};ids.forEach((id,i)=>roles[id]=r[i]);deal("wolf",roles)});
  on("showNr",()=>$$(".nr").forEach(s=>s.hidden=!s.hidden));
- on("iDeal",()=>{G.blank=$("#blank").checked;const ids=[...sel];if(ids.length<3)return toast("Need at least 3 players");const pr=shuffle(pick(WORDS)),imp=pick(ids),roles={};ids.forEach(id=>roles[id]=id===imp?(G.blank?"You're the impostor":pr[1]):pr[0]);deal("imp",roles,{imp,a:pr[0],b:G.blank?"(no word)":pr[1]})});
+ const ti=$("#tIn");if(ti)ti.oninput=()=>G.typed=ti.value;const tj=$("#tJoin");if(tj)tj.onsubmit=e=>{e.preventDefault();joinTable($("#tIn").value)};
+ on("tDeal",()=>{const o={w:G.w||1,seer:G.seer!==false,doc:G.doc!==false,blank:!!G.blank};if(G.id==="wolf"){o.seer=$("#wSeer").checked;o.doc=$("#wDoc").checked}if(G.id==="imp")o.blank=$("#blank").checked;setTable(G.id,[...sel],o)});
  const kf=$("#kepoF");if(kf)kf.onsubmit=e=>{e.preventDefault();const k={};$$("#kepoF [data-k]").forEach(i=>{if(i.value.trim())k[i.dataset.k]=i.value.trim().slice(0,80)});saveMine({kepo:k});toast("Saved. No peeking at others!")};
  on("kDraw",()=>{if(!G.pool.length)return toast("No answers yet: everyone fill in theirs first");G.cur=pick(G.pool);stage()});
  $$("[data-lv]").forEach(b=>b.onclick=()=>{G.lv=+b.dataset.lv;G.card=null;stage()});
  on("next",()=>{if(G.id==="deep"){G.deck=G.deck&&G.deck.lv===G.lv&&G.deck.c.length?G.deck:{lv:G.lv,c:shuffle(DEEP[G.lv||0][1])};G.card=G.deck.c.pop()}else{G.deck=G.deck&&G.deck.length?G.deck:shuffle(LIKELY);G.card=G.deck.pop()}stage()});
- on("truth",()=>{G.card="Truth: "+pick(TRUTH);stage()});on("dare",()=>{G.card="Dare: "+pick(DARE);stage()});
+ on("truth",()=>{if(T)G.tk="t";else G.card="Truth: "+pick(TRUTH);stage()});on("dare",()=>{if(T)G.tk="d";else G.card="Dare: "+pick(DARE);stage()});
+ on("tNext",()=>{posSet(T,pk,posGet(T,pk)+1);G.tk=null;stage()});on("tPrev",()=>{posSet(T,pk,posGet(T,pk)-1);G.tk=null;stage()});
  $$("[data-cat]").forEach(b=>b.onclick=()=>{G.cat=b.dataset.cat;stage()});
  on("hGo",()=>{G.left=+$("#hSec").value;G.score=0;G.got=[];G.deck=shuffle(HEADS[G.cat]);G.word=G.deck.pop();G.run=true;clearInterval(G.tm);G.tm=setInterval(()=>{G.left--;const t=$("#hT");if(t)t.textContent=G.left+"s";if(G.left<=0){clearInterval(G.tm);G.run=false;logGame("heads",{cat:G.cat,score:G.score});stage();toast("Time's up!")}},1000);stage()});
  const nextW=()=>{if(!G.deck.length)G.deck=shuffle(HEADS[G.cat]);G.word=G.deck.pop();stage()};
@@ -1161,7 +1213,7 @@ function startDB(d){db=d;S.crew={};S.comments=[];S.polls=[];S.expenses=[];S.itin
  db.collection("itin").onSnapshot(s=>{S.itin=map(s);renderPlan()},err);
  db.collection("walks").onSnapshot(s=>{S.walks=map(s);if(window.Walks&&window.Walks.groupChanged)window.Walks.groupChanged()},err);
  /* "games" holds one live doc (id "deal") plus a growing log of past rounds (any other id) */
- db.collection("games").onSnapshot(s=>{let deal=null;const log=[];s.docs.forEach(x=>{if(!x.exists)return;const d=x.data();if(x.id==="deal")deal=d;else log.push({...d,id:x.id})});S.deal=deal;S.games=log.sort((a,b)=>b.at-a.at);if(G&&(G.id==="wolf"||G.id==="imp"))stage();renderGames()},err)}
+ db.collection("games").onSnapshot(s=>{let deal=null;const log=[];s.docs.forEach(x=>{if(!x.exists)return;const d=x.data();if(x.id==="deal")deal=d;else log.push({...d,id:x.id})});S.deal=deal;S.games=log.sort((a,b)=>b.at-a.at);const nc=table();if(G&&MINP[G.id]&&(nc?nc.code:"")!==(G.seen||""))stage();renderGames()},err)}
 let artifactDB=false;
 function trySheet(){const p=ls.get("pass","");if(!db&&SHEET_URL&&p)startDB(sheetDB(SHEET_URL,p,setSync))}
 setSync("off");

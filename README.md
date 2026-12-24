@@ -68,6 +68,8 @@ Built to be light on a phone: the planning runs in a background worker, saved wa
 
 ### Games
 Werewolf, Impostor, Kepo, Not strangers, Who's most likely, Truth or dare, Heads up.
+- **Table code**: tap who's playing and deal. The app makes an 8-digit code that holds the players, the game options and a random seed. Every phone works out the same roles, turn order and question order from that number alone, so it works with no signal. Phones that are online pick the code up by themselves; anyone else types it in. A wrong digit is caught by a check built into the code.
+- Werewolf and Impostor give each person their own secret card. Not strangers, Who's most likely and Truth or dare show the same numbered card on every phone and say whose turn it is.
 
 ## Tickets are encrypted
 `tickets.enc.json` holds the ticket numbers, booking references, ticket PDFs and the stay addresses and booking codes. They are encrypted with AES-GCM, using a key derived (PBKDF2, 250k rounds) from a group passcode. The repo is public, but without the passcode the file is just noise. The passcode is never stored in the repo. Each phone keeps it locally after you type it once.
