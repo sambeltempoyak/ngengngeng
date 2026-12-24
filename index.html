@@ -2,8 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ngeng ngeng · Scotland</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ngeng ngeng</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#4E3628">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ngeng ngeng">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="claude:search" content="A shared trip planner for five friends going to Glasgow and Edinburgh at Christmas. Friends sign in with their name, see their train and coach tickets, compare ranked Airbnb stays, vote on places for an itinerary that sorts itself, split costs like Splitwise, and play party games like Werewolf, an odd-word impostor game, charades and guess-the-friend. Warm gravel-brown gradients with palm green; tabs open with a card that folds into a little car, train or plane and drives off.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -77,12 +85,21 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 .tabs a{flex:none;padding:8px 14px;border-radius:999px;text-decoration:none;color:var(--ink2);font-weight:700}
 .tabs a[aria-current]{background:var(--g-main);color:#fff}
 .who{margin-left:auto;display:flex;gap:8px;align-items:center}
-@media(max-width:760px){.top{backdrop-filter:none}.tabs{justify-content:space-around;position:fixed;bottom:0;left:0;right:0;background:linear-gradient(180deg,#FBF4EC,#EFE2D5);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:30}.tabs a{font-size:14px;padding:10px 12px}body{padding-bottom:70px}}
+.subtabs{display:flex;gap:4px;overflow-x:auto;flex-basis:100%;scrollbar-width:none;margin:-2px 0 0}
+.subtabs::-webkit-scrollbar{display:none}
+.subtabs a{flex:none;padding:6px 12px;border-radius:999px;text-decoration:none;color:var(--ink2);font-weight:600;font-size:14.5px;border:1px solid transparent}
+.subtabs a[aria-current]{background:var(--g-soft);color:var(--ink);border-color:var(--line);font-weight:700}
+.subtabs .trip{flex:none;align-self:center;font:700 12px Figtree,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#4E5E33;padding:0 8px 0 2px}
+.tabs a svg{width:18px;height:18px;vertical-align:-3px;margin-right:6px}
+#installBtn{white-space:nowrap}
+.ioshint{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:70;background:var(--g-card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:var(--sh);max-width:440px;margin:0 auto}
+@media(max-width:760px){.top{backdrop-filter:none}.tabs{justify-content:space-around;position:fixed;bottom:0;left:0;right:0;background:linear-gradient(180deg,#FBF4EC,#EFE2D5);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:30}.tabs a{font-size:14px;padding:8px 18px;display:grid;justify-items:center;gap:2px;flex:1;text-align:center;border-radius:14px}.tabs a svg{margin:0;width:22px;height:22px}.top .wrap{padding-top:calc(8px + env(safe-area-inset-top));gap:6px 8px}.brand{font-size:21px}.who{gap:6px}.who .chip{padding:5px 10px;min-height:36px;font-size:14px}#syncDot{margin-right:0!important}#meDot{display:none}body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}}
 </style>
 <header class="top"><div class="wrap">
  <span class="brand">ngeng ngeng</span>
- <nav class="tabs" aria-label="Sections"><a href="#home">Home</a><a href="#transport">Transport</a><a href="#stay">Accommodation</a><a href="#itin">Itinerary</a><a href="#kitty">Kitty</a><a href="#games">Games</a><a href="#archive">Archive</a></nav>
- <div class="who"><span id="syncDot" class="small muted" style="margin-right:8px;cursor:default" title="Checking connection…">●</span><span id="meDot"></span><button class="chip" id="switchMe">Sign in</button></div>
+ <nav class="tabs" aria-label="Sections"><a href="#home" data-main="trips"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M4 12h16"/></svg>Trips</a><a href="#walks" data-main="walks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20c2-6 5-3 7-8s4-6 7-8"/><circle cx="5" cy="20" r="1.6"/><path d="M19 4l-4 .6M19 4l-.6 4"/></svg>Walks</a><a href="#games" data-main="games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="15" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="9" cy="15" r="1"/></svg>Games</a></nav>
+ <div class="who"><span id="syncDot" class="small muted" style="margin-right:8px;cursor:default" title="Checking connection…">●</span><span id="meDot"></span><button class="chip" id="installBtn" hidden>Install</button><button class="chip" id="switchMe">Sign in</button></div>
+ <nav class="subtabs" id="tripTabs" aria-label="Trips"><span class="trip">Scotland</span><a href="#home">Overview</a><a href="#transport">Transport</a><a href="#stay">Accommodation</a><a href="#itin">Itinerary</a><a href="#kitty">Kitty</a><a href="#archive">Archive</a></nav>
 </div></header>
 
 <style>
@@ -404,7 +421,14 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
  </div>
 </div></div>
 </section>
+<!-- WALKS -->
+<section data-view id="v-walks" hidden><div class="band"><div class="wrap" id="walksRoot">
+ <h2>Walks</h2>
+ <p class="muted" id="walksLoading">Loading the map…</p>
+</div></div></section>
 </main>
+
+<div class="ioshint" id="iosHint" hidden><b>Install ngeng ngeng</b><p class="small" style="margin:4px 0 10px">Tap the Share button in Safari, then <b>Add to Home Screen</b>.</p><button class="btn ghost" id="iosHintOk">Got it</button></div>
 
 <script>
 {
@@ -1101,11 +1125,16 @@ function ride(v,el){if(RM.matches||riding||!el){location.hash=v;return}riding=tr
  puff.style.left=(vx-30)+"px";puff.style.top=(vy+72)+"px";
  puff.animate([{opacity:0,transform:"translateX(0) scale(.8)"},{opacity:1,transform:"translateX(-10px) scale(1)",offset:.3},{opacity:0,transform:"translateX(-60px) scale(1.15)"}],{delay:700,duration:700,fill:"forwards"});
  setTimeout(()=>{location.hash=v},900);setTimeout(()=>{ov.remove();riding=false},1450)}
-document.addEventListener("click",e=>{const a=e.target.closest("nav.tabs a[href^='#'],a[data-ride]");if(!a)return;e.preventDefault();const v=a.getAttribute("href").slice(1);if(v===(location.hash.slice(1)||"home"))return;ride(v,a)});
+document.addEventListener("click",e=>{const a=e.target.closest("nav.tabs a[href^='#'],nav.subtabs a[href^='#'],a[data-ride]");if(!a)return;e.preventDefault();const v=a.getAttribute("href").slice(1);if(v===(location.hash.slice(1)||"home"))return;ride(v,a)});
 
 /* ---------- routing & render ---------- */
-const VIEWS=["home","transport","stay","itin","kitty","games","archive"];
-function route(){let v=location.hash.slice(1);if(["vote","plan","stays","go","decide"].includes(v))v="archive";if(v==="accommodation")v="stay";if(!VIEWS.includes(v))v="home";$$("[data-view]").forEach(s=>{s.hidden=v==="archive"?s.dataset.group!=="archive":s.id!=="v-"+v;if(!s.hidden&&lastView&&lastView!==v){s.classList.remove("enter");void s.offsetWidth;s.classList.add("enter");setTimeout(()=>s.classList.remove("enter"),900)}});lastView=v;$$("nav.tabs a").forEach(a=>a.getAttribute("href")==="#"+v?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"))}
+const VIEWS=["home","transport","stay","itin","kitty","games","archive","walks"];
+const TRIPV=["home","transport","stay","itin","kitty","archive"];
+let walksOn=false;
+function loadWalks(){if(walksOn)return;walksOn=true;const add=(tag,attrs)=>new Promise((ok,no)=>{const e=document.createElement(tag);Object.assign(e,attrs);e.onload=ok;e.onerror=no;document.head.append(e)});
+ Promise.all([add("link",{rel:"stylesheet",href:"vendor/leaflet/leaflet.css"}),add("link",{rel:"stylesheet",href:"walks.css"}),add("script",{src:"vendor/leaflet/leaflet.js"})]).then(()=>add("script",{src:"walks.js"})).then(()=>window.Walks.mount($("#walksRoot"),{toast}))
+  .catch(()=>{walksOn=false;$("#walksLoading").textContent="Couldn't load the map. Check your connection and open Walks again."})}
+function route(){let v=location.hash.slice(1);if(["vote","plan","stays","go","decide"].includes(v))v="archive";if(v==="accommodation")v="stay";if(v==="trips")v="home";if(v==="walk")v="walks";if(!VIEWS.includes(v))v="home";const trip=TRIPV.includes(v);$("#tripTabs").hidden=!trip;if(v==="walks")loadWalks();document.title=v==="walks"?"Walks · ngeng ngeng":v==="games"?"Games · ngeng ngeng":"ngeng ngeng · Scotland";$$("[data-view]").forEach(s=>{s.hidden=v==="archive"?s.dataset.group!=="archive":s.id!=="v-"+v;if(!s.hidden&&lastView&&lastView!==v){s.classList.remove("enter");void s.offsetWidth;s.classList.add("enter");setTimeout(()=>s.classList.remove("enter"),900)}});lastView=v;const main=trip?"trips":v;$$("nav.tabs a").forEach(a=>a.dataset.main===main?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));$$("nav.subtabs a").forEach(a=>{const on=a.getAttribute("href")==="#"+v;on?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current");if(on)a.parentNode.scrollLeft=a.offsetLeft-a.parentNode.offsetLeft-90});if(v==="walks"&&window.Walks&&window.Walks.shown)window.Walks.shown()}
 addEventListener("hashchange",()=>{route();scrollTo(0,0)});
 function render(){SCHED=schedule();renderHome();renderTransport();renderStay();renderItin();renderVote();renderPlan();renderKitty()}
 document.querySelector(".hcar g").innerHTML=carInner();
@@ -1132,6 +1161,16 @@ setSync("off");
 (async()=>{if(SHEET_URL){trySheet();return}let d=null;try{d=window.claude&&await window.claude.use("db")}catch(e){}
  if(d){artifactDB=true;startDB(d)}})();
 {const p=ls.get("pass","");if(p)unlock(p,true)}
+
+/* ---------- installable app (PWA) ---------- */
+{const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,btn=$("#installBtn");let deferred=null;
+ if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)&&window.top===window){addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}
+ addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;btn.hidden=false});
+ addEventListener("appinstalled",()=>{deferred=null;btn.hidden=true;toast("Installed. Find ngeng ngeng on your home screen")});
+ const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+ if(ios&&!standalone&&window.top===window)btn.hidden=false;
+ btn.addEventListener("click",async()=>{if(deferred){deferred.prompt();try{await deferred.userChoice}catch(e){}deferred=null;btn.hidden=true}else $("#iosHint").hidden=false});
+ $("#iosHintOk").addEventListener("click",()=>{$("#iosHint").hidden=true})}
 
 }
 </script>
