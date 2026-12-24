@@ -34,21 +34,37 @@ Everything about the Scotland trip lives here, under its own row of tabs.
 - **Archive**: the earlier city, travel and stay votes and the first draft plans.
 
 ### Walks
-Search where you're going and it finds a way on foot that passes the best views and historic buildings without wandering too far.
-- Pick how far you may wander: straight there, a little detour (up to 25% longer), scenic (50%) or the long way round (twice as long).
-- Pick what pulls the route: views, historic buildings, parks and water.
-- The map shows the scenic route, the shortest route (dashed) and numbered sights. Tap one for a short Wikipedia note. **Follow me** shows where you are, **Save GPX** exports the route.
+Search where you're going and it finds a way on foot that passes the best views and historic buildings without wandering too far. A walk has two lives:
+
+Walks opens on a list of your **saved walks**, with one big **＋ Make a new walk** button. An open walk always shows **‹ Walks** and **＋ New** at the top.
+
+**1. Making it (online, takes a little while, done once).**
+- Search a start and an end on the live OpenStreetMap, or tap the map.
+- Pick how far you may wander: straight there, a little detour (up to 25% longer), scenic (50%) or the long way round (twice as long). Pick what pulls the route: views, historic buildings, parks and water.
+- A loading bar and a short running list say what is happening. It downloads the streets and sights, chooses the route, fetches the buildings along it and a simpler map of the wider surroundings, and collects each sight's story and photo.
+
+**2. Using it (saved on the phone, instant, works with no signal).**
+- Every walk is saved with everything inside it: the route, the sights, their stories and photos, a detailed map of its own area and a simpler one (main roads, parks, water) around that.
+- That map is drawn on the phone in the app's own colours. Nothing is downloaded while you look at it, so panning and zooming stay light and no part of the screen waits to load.
+- The walk's card comes in three sizes. **Small**: a strip at the bottom, so the map and your position stay in view. **Half**: the list of sights. **Full**: a sight's whole story. Tap the strip or drag it to change size.
+- Tap a number on the map for a small card about that sight (photo, a line of its story, arrows to the next one); **Read the story** opens the big one: the opening of its Wikipedia article, plus facts from the map (when it was built, who designed it, whether it is listed).
+- **Start walking** (or ◎) keeps you in the middle of the map, and the strip says how far is left and which sight comes next. Drag the map and it stops following; ◎ brings it back. **GPX** exports the route.
+
+**3. Sharing it with the group.**
+- Everyone makes their own walks. A walk names itself from the places at each end ("Start Square to Castle Square"; our own stay shows as "our Airbnb" once the passcode has unlocked it) and files itself into a folder: from the note you typed ("after the pub"), from a pub start in the evening, or from the day and time ("Thursday night walk"). These are plain rules in `walks.js`, not an AI service. The ⋯ menu renames, moves, adds a note, shares or deletes.
+- **Share with the group** puts the route and its sights (a few thousand characters, no map, photos or stories) in the shared sheet. Friends see it in the same folder with the maker's name; tapping it makes their phone fetch its own map and stories for exactly that route, after which it works offline for them too.
+- This needs the `walks` and `walkdata` collections in `backend/Code.gs`. If the deployed script is older, sharing says so and everything else keeps working.
 
 No Google and no API key. Everything comes from OpenStreetMap:
 - place search: [Photon](https://photon.komoot.io) (Nominatim as a fallback);
-- streets, viewpoints, historic and heritage places, parks and water: one [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) request per area, saved on the phone so re-planning is instant;
-- map: [Leaflet](https://leafletjs.com) (in `vendor/`) with OpenStreetMap tiles.
+- streets, viewpoints, historic and heritage places, parks, water and buildings: the [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API);
+- the planner's live map: [Leaflet](https://leafletjs.com) (in `vendor/`) with OpenStreetMap tiles. These tiles are only viewed, never stored: the tile servers' rules forbid bulk downloads. The saved map is built from the map *data* instead, which the ODbL licence lets us keep with credit.
 
 The route is worked out on the phone (`walks.js`). The method follows [orofarne/scenic-routing-mcp](https://github.com/orofarne/scenic-routing-mcp), which needs its own server; this is the same idea in the browser:
 1. every street gets a cost: its length, times how pleasant that kind of street is, with a discount where a "heat" map of sights, parks and water is warm, so the shortest-path search drifts through lovely places;
 2. the strongest sights that fit in the detour budget are chosen and put in the best order (an exact search over up to 12 candidates), and the route is made to pass them.
 
-Walks are planned up to 6 km as the crow flies. The public map servers are shared and free, so please don't hammer them.
+Built to be light on a phone: the planning runs in a background worker, saved walks live in the phone's own database (IndexedDB, typically 0.2 to 1 MB each), and a map tile takes a few milliseconds to draw. Location tracking pauses when the app is not on screen. Walks are planned up to 6 km as the crow flies. The public map servers are shared and free, so please don't hammer them.
 
 ### Games
 Werewolf, Impostor, Kepo, Not strangers, Who's most likely, Truth or dare, Heads up.

@@ -24,7 +24,10 @@ function doGet(e) {
   if (!ok_(e.parameter.key)) return out_({ ok: false, err: 'key' });
   const v = sheet_().getDataRange().getValues().slice(1);
   const rows = [];
-  v.forEach(r => { if (!r[0]) return; try { rows.push({ col: r[0], id: String(r[1]), data: JSON.parse(r[2]), at: r[3] }); } catch (x) {} });
+  // Shared walks: the light list (col 'walks') rides along with everything else. A walk's route (col 'walkdata')
+  // is heavier, so it is only sent when asked for by name: ?col=walkdata&id=...
+  const one = e.parameter.col && e.parameter.id;
+  v.forEach(r => { if (!r[0]) return; if (one ? (r[0] !== e.parameter.col || String(r[1]) !== e.parameter.id) : r[0] === 'walkdata') return; try { rows.push({ col: r[0], id: String(r[1]), data: JSON.parse(r[2]), at: r[3] }); } catch (x) {} });
   return out_({ ok: true, rows: rows });
 }
 
@@ -32,7 +35,7 @@ function doPost(e) {
   let b;
   try { b = JSON.parse(e.postData.contents); } catch (x) { return out_({ ok: false, err: 'json' }); }
   if (!ok_(b.key)) return out_({ ok: false, err: 'key' });
-  const cols = ['crew', 'comments', 'poll', 'expenses', 'itin', 'games'];
+  const cols = ['crew', 'comments', 'poll', 'expenses', 'itin', 'games', 'walks', 'walkdata'];
   if (cols.indexOf(b.col) < 0 || !b.id || String(b.id).length > 40) return out_({ ok: false, err: 'bad' });
   const json = JSON.stringify(b.data || null);
   if (json.length > 40000) return out_({ ok: false, err: 'big' });
