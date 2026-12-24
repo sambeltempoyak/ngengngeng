@@ -21,6 +21,8 @@ A trip planner for five friends: one night in Glasgow, then two in Edinburgh, 24
   - The day-by-day timeline builds itself: places with the most ♥ go in first, fitted around our tickets, Christmas closures, opening hours and daylight, then put in the shortest walking order.
 - **Kitty**: Splitwise-style expenses, balances and the fewest payments that settle everything.
 - **Games**: Werewolf, Impostor, Kepo, Not strangers, Who's most likely, Truth or dare, Heads up.
+  - **Table code**: tap who's playing and deal. The app makes an 8-digit code that holds the players, the game options and a random seed. Every phone works out the same roles, turn order and question order from that number alone, so it works with no signal. Phones that are online pick the code up by themselves; anyone else types it in. A wrong digit is caught by a check built into the code.
+  - Werewolf and Impostor give each person their own secret card. Not strangers, Who's most likely and Truth or dare show the same numbered card on every phone and say whose turn it is.
 - **Archive**: the earlier city, travel and stay votes and the first draft plans.
 
 ## Tickets are encrypted
