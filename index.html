@@ -422,10 +422,7 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 </div></div>
 </section>
 <!-- WALKS -->
-<section data-view id="v-walks" hidden><div class="band"><div class="wrap" id="walksRoot">
- <h2>Walks</h2>
- <p class="muted" id="walksLoading">Loading the map…</p>
-</div></div></section>
+<section data-view id="v-walks" hidden><div id="walksRoot"><div class="band"><div class="wrap"><h2>Walks</h2><p class="muted" id="walksLoading">Loading the map…</p></div></div></div></section>
 </main>
 
 <div class="ioshint" id="iosHint" hidden><b>Install ngeng ngeng</b><p class="small" style="margin:4px 0 10px">Tap the Share button in Safari, then <b>Add to Home Screen</b>.</p><button class="btn ghost" id="iosHintOk">Got it</button></div>
@@ -1134,7 +1131,7 @@ let walksOn=false;
 function loadWalks(){if(walksOn)return;walksOn=true;const add=(tag,attrs)=>new Promise((ok,no)=>{const e=document.createElement(tag);Object.assign(e,attrs);e.onload=ok;e.onerror=no;document.head.append(e)});
  Promise.all([add("link",{rel:"stylesheet",href:"vendor/leaflet/leaflet.css"}),add("link",{rel:"stylesheet",href:"walks.css"}),add("script",{src:"vendor/leaflet/leaflet.js"})]).then(()=>add("script",{src:"walks.js"})).then(()=>window.Walks.mount($("#walksRoot"),{toast}))
   .catch(()=>{walksOn=false;$("#walksLoading").textContent="Couldn't load the map. Check your connection and open Walks again."})}
-function route(){let v=location.hash.slice(1);if(["vote","plan","stays","go","decide"].includes(v))v="archive";if(v==="accommodation")v="stay";if(v==="trips")v="home";if(v==="walk")v="walks";if(!VIEWS.includes(v))v="home";const trip=TRIPV.includes(v);$("#tripTabs").hidden=!trip;if(v==="walks")loadWalks();document.title=v==="walks"?"Walks · ngeng ngeng":v==="games"?"Games · ngeng ngeng":"ngeng ngeng · Scotland";$$("[data-view]").forEach(s=>{s.hidden=v==="archive"?s.dataset.group!=="archive":s.id!=="v-"+v;if(!s.hidden&&lastView&&lastView!==v){s.classList.remove("enter");void s.offsetWidth;s.classList.add("enter");setTimeout(()=>s.classList.remove("enter"),900)}});lastView=v;const main=trip?"trips":v;$$("nav.tabs a").forEach(a=>a.dataset.main===main?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));$$("nav.subtabs a").forEach(a=>{const on=a.getAttribute("href")==="#"+v;on?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current");if(on)a.parentNode.scrollLeft=a.offsetLeft-a.parentNode.offsetLeft-90});if(v==="walks"&&window.Walks&&window.Walks.shown)window.Walks.shown()}
+function route(){let v=location.hash.slice(1);if(["vote","plan","stays","go","decide"].includes(v))v="archive";if(v==="accommodation")v="stay";if(v==="trips")v="home";if(v==="walk")v="walks";if(!VIEWS.includes(v))v="home";const trip=TRIPV.includes(v);$("#tripTabs").hidden=!trip;document.body.classList.toggle("in-walks",v==="walks");if(v==="walks")loadWalks();else if(window.Walks&&window.Walks.hidden)window.Walks.hidden();document.title=v==="walks"?"Walks · ngeng ngeng":v==="games"?"Games · ngeng ngeng":"ngeng ngeng · Scotland";$$("[data-view]").forEach(s=>{s.hidden=v==="archive"?s.dataset.group!=="archive":s.id!=="v-"+v;if(!s.hidden&&lastView&&lastView!==v){s.classList.remove("enter");void s.offsetWidth;s.classList.add("enter");setTimeout(()=>s.classList.remove("enter"),900)}});lastView=v;const main=trip?"trips":v;$$("nav.tabs a").forEach(a=>a.dataset.main===main?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));$$("nav.subtabs a").forEach(a=>{const on=a.getAttribute("href")==="#"+v;on?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current");if(on)a.parentNode.scrollLeft=a.offsetLeft-a.parentNode.offsetLeft-90});if(v==="walks"&&window.Walks&&window.Walks.shown)window.Walks.shown()}
 addEventListener("hashchange",()=>{route();scrollTo(0,0)});
 function render(){SCHED=schedule();renderHome();renderTransport();renderStay();renderItin();renderVote();renderPlan();renderKitty()}
 document.querySelector(".hcar g").innerHTML=carInner();

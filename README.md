@@ -37,7 +37,9 @@ Everything about the Scotland trip lives here, under its own row of tabs.
 Search where you're going and it finds a way on foot that passes the best views and historic buildings without wandering too far.
 - Pick how far you may wander: straight there, a little detour (up to 25% longer), scenic (50%) or the long way round (twice as long).
 - Pick what pulls the route: views, historic buildings, parks and water.
-- The map shows the scenic route, the shortest route (dashed) and numbered sights. Tap one for a short Wikipedia note. **Follow me** shows where you are, **Save GPX** exports the route.
+- The map fills the screen. A search card sits on top and a sheet slides up from the bottom with the distance, the time and the sights in walking order.
+- While it works, a loading bar and a short running list say what is happening (finding the places, downloading streets, choosing stops).
+- Tap any numbered sight, on the map or in the list, for its short story: the opening of its Wikipedia article with a photo when there is one, plus facts from the map (when it was built, who designed it, whether it is listed). **Follow me** shows where you are, **Save GPX** exports the route.
 
 No Google and no API key. Everything comes from OpenStreetMap:
 - place search: [Photon](https://photon.komoot.io) (Nominatim as a fallback);
@@ -47,6 +49,8 @@ No Google and no API key. Everything comes from OpenStreetMap:
 The route is worked out on the phone (`walks.js`). The method follows [orofarne/scenic-routing-mcp](https://github.com/orofarne/scenic-routing-mcp), which needs its own server; this is the same idea in the browser:
 1. every street gets a cost: its length, times how pleasant that kind of street is, with a discount where a "heat" map of sights, parks and water is warm, so the shortest-path search drifts through lovely places;
 2. the strongest sights that fit in the detour budget are chosen and put in the best order (an exact search over up to 12 candidates), and the route is made to pass them.
+
+Built to be light on a phone: the planning runs in a background worker so the map never freezes, each area is downloaded once and kept, the last walk reopens with no download, stories are fetched only when tapped, and location tracking pauses when the app is not on screen. On a laptop-class CPU a city-centre plan (25,000 street corners) takes about 0.4 s after the download, and re-planning with a different detour about 0.2 s.
 
 Walks are planned up to 6 km as the crow flies. The public map servers are shared and free, so please don't hammer them.
 
