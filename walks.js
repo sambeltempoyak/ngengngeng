@@ -502,34 +502,49 @@ async function getWorld(bb, step) {
 
 /* One planning job. Runs inside a Web Worker when the phone allows it, so the screen never freezes.
    It ends by packing everything a saved walk needs: the route, the sights and a small map of the area. */
+/* what to call a spot nobody named: the nearest named sight, or failing that the street it is on */
+function nameNear(W, p) {
+  let best = "", bd = 70;
+  for (const q of W.pois) if (q.name) { const d = hav(p.lat, p.lon, q.lat, q.lon); if (d < bd) { bd = d; best = q.name; } }
+  if (best) return best;
+  bd = 45;
+  for (const w of W.ways) if (w.n) for (const i of w.ix) { const dl = Math.abs(W.LAT[i] - p.lat); if (dl > 0.0006) continue; const d = hav(p.lat, p.lon, W.LAT[i], W.LON[i]); if (d < bd) { bd = d; best = w.n; } }
+  return best;
+}
 async function job(m, post) {
   const step = (key, text, pct) => post({ id: m.id, type: "step", key, text, pct });
   try {
     const t0 = now(), W = await getWorld(m.bb, step), t1 = now();
     step("graph", `Read ${W.N.toLocaleString("en-GB")} street corners and ${W.pois.length.toLocaleString("en-GB")} sights`, 60);
-    step("plan", m.ratio <= 1.01 ? "Measuring the shortest way" : "Choosing the loveliest stops inside your detour", 66);
-    const r = plan(W, m.from, m.to, { ratio: m.ratio, prefs: m.prefs }), t2 = now();
-    if (r.error || !isFinite(r.direct.len)) { post({ id: m.id, type: "error", code: r.error || "nopath" }); return; }
-    const slim = s => s.map(p => ({ id: p.id, lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6), cat: p.cat, kind: p.kind, name: p.name, wikipedia: p.wikipedia, wikidata: p.wikidata, facts: p.facts, at: Math.round(p.at), stop: p.stop, w: p.w }));
-    const line = c => c.map(x => [+x[0].toFixed(6), +x[1].toFixed(6)]);
-    let sights = r.scenic.sights; if (sights.length > 30) { const keep = new Set(sights.slice().sort((a, b) => (b.stop - a.stop) || (b.w - a.w)).slice(0, 30)); sights = sights.filter(s => keep.has(s)); }
-    const pb = packBox(W, m.bb);
+    let res, t2;
+    if (m.given) { res = m.given; step("plan", "Keeping the route exactly as your friend made it", 66); t2 = now(); }
+    else {
+      step("plan", m.ratio <= 1.01 ? "Measuring the shortest way" : "Choosing the loveliest stops inside your detour", 66);
+      const r = plan(W, m.from, m.to, { ratio: m.ratio, prefs: m.prefs }); t2 = now();
+      if (r.error || !isFinite(r.direct.len)) { post({ id: m.id, type: "error", code: r.error || "nopath" }); return; }
+      const slim = s => s.map(p => ({ id: p.id, lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6), cat: p.cat, kind: p.kind, name: p.name, wikipedia: p.wikipedia, wikidata: p.wikidata, facts: p.facts, at: Math.round(p.at), stop: p.stop, w: p.w }));
+      const line = c => c.map(x => [+x[0].toFixed(6), +x[1].toFixed(6)]);
+      let sights = r.scenic.sights; if (sights.length > 30) { const keep = new Set(sights.slice().sort((a, b) => (b.stop - a.stop) || (b.w - a.w)).slice(0, 30)); sights = sights.filter(s => keep.has(s)); }
+      res = { ratio: m.ratio, same: r.scenic === r.direct || Math.abs(r.scenic.len - r.direct.len) < 15,
+        direct: { len: r.direct.len, coords: line(r.direct.coords), sights: r.direct.sights.length }, scenic: { len: r.scenic.len, coords: line(r.scenic.coords), sights: slim(sights) },
+        ends: { from: nameNear(W, m.from), to: nameNear(W, m.to) } };
+    }
+    const route = res.scenic.coords, pb = packBox(W, m.bb);
     /* buildings only along the walk itself (within 200 m), so a long walk through a dense centre stays a small download */
     let bld = null, cx = null;
     step("bld", "Fetching the buildings along your walk and the wider map around it", 72);
     try {
       const pts = []; let last = null;
-      for (const c of r.scenic.coords) if (!last || hav(last[0], last[1], c[0], c[1]) > 70) { pts.push(c[0].toFixed(5) + "," + c[1].toFixed(5)); last = c; }
-      const end = r.scenic.coords[r.scenic.coords.length - 1]; pts.push(end[0].toFixed(5) + "," + end[1].toFixed(5));
+      for (const c of route) if (!last || hav(last[0], last[1], c[0], c[1]) > 70) { pts.push(c[0].toFixed(5) + "," + c[1].toFixed(5)); last = c; }
+      const end = route[route.length - 1]; pts.push(end[0].toFixed(5) + "," + end[1].toFixed(5));
       const ob = aroundBox(pb), q = `(${ob.s.toFixed(4)},${ob.w.toFixed(4)},${ob.n.toFixed(4)},${ob.e.toFixed(4)})`;
       bld = await overpass(`[out:json][timeout:50];way[building](around:200,${pts.join(",")});out ids geom qt;(way[highway~"^(motorway|trunk|primary|secondary|tertiary)$"]${q};way[natural=water]${q};way[waterway~"^(river|canal)$"]${q};way[leisure~"^(park|nature_reserve|golf_course)$"]${q};way[landuse~"^(forest|recreation_ground|cemetery)$"]${q};way[natural=wood]${q};);out tags geom qt;`, 55000, 2, null, got => step("bld", "Fetching the buildings along your walk and the wider map around it · " + mb(got), 72 + 12 * (1 - Math.exp(-got / 2e6))));
       cx = { bb: ob, elements: bld.elements };
     } catch (e) { step("bld", "The buildings wouldn't download, so the map shows streets, parks and water", 84); }
     step("map", "Drawing your own map of the area to keep", 88);
     const pack = makePack(W, pb, bld, cx), t3 = now();
-    post({ id: m.id, type: "done", res: { ratio: m.ratio, same: r.scenic === r.direct || Math.abs(r.scenic.len - r.direct.len) < 15,
-      direct: { len: r.direct.len, coords: line(r.direct.coords), sights: r.direct.sights.length }, scenic: { len: r.scenic.len, coords: line(r.scenic.coords), sights: slim(sights) },
-      stats: { corners: W.N, streets: W.M, sights: W.pois.length, dataMs: Math.round(t1 - t0), planMs: Math.round(t2 - t1), packMs: Math.round(t3 - t2), buildings: pack.bld.off.length - 1 }, pack } });
+    res.stats = { corners: W.N, streets: W.M, sights: W.pois.length, dataMs: Math.round(t1 - t0), planMs: Math.round(t2 - t1), packMs: Math.round(t3 - t2), buildings: pack.bld.off.length - 1 };
+    res.pack = pack; post({ id: m.id, type: "done", res });
   } catch (e) { post({ id: m.id, type: "error", code: "net" }); }
 }
 
@@ -540,7 +555,7 @@ async function searchPlaces(text, near) {
   try {
     const u = PHOTON + "?limit=6&q=" + encodeURIComponent(text) + (near ? "&lat=" + near.lat.toFixed(3) + "&lon=" + near.lng.toFixed(3) : "");
     const j = await fetchJson(u, null, 9000);
-    const out = (j.features || []).map(f => ({ label: placeLabel(f.properties) || text, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0] }));
+    const out = (j.features || []).map(f => ({ label: placeLabel(f.properties) || text, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], kind: f.properties.osm_value || "" }));
     if (out.length) return out;
   } catch (e) {}
   const j = await fetchJson(NOMINATIM + "?format=jsonv2&limit=5&q=" + encodeURIComponent(text), null, 9000);
@@ -717,6 +732,44 @@ function thumb(coords) {
   return pts.join(" ");
 }
 
+/* ---- automatic names and folders. Plain rules on the phone: the places at each end, the note, and the hour it was made. ---- */
+const cap = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+const vague = l => !l || /^(my location|dropped pin)$/i.test(l) || /^-?\d+\.\d+, -?\d+\.\d+$/.test(l);
+function endName(p, label, guess, places) {
+  const lab = String(label || "").toLowerCase();
+  for (const q of places || []) if ((q.lat != null && hav(p.lat, p.lon, q.lat, q.lon) < 90) || (q.match && lab.includes(q.match))) return q.name;
+  if (!vague(label)) return short(label);
+  return guess || "";
+}
+function autoName(w, places) {
+  const e = (w.res && w.res.ends) || {}, a = endName(w.from || {}, w.fromLabel, e.from, places), b = endName(w.to || {}, w.toLabel, e.to, places);
+  return a && b ? cap(a) + " to " + b : b ? "Walk to " + b : a ? "Walk from " + a : "A walk";
+}
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const PUB = /^(pub|bar|biergarten|nightclub)$/;
+const tidyNote = t => cap(String(t || "").replace(/\s+/g, " ").trim().slice(0, 40));
+const folderKey = t => String(t || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(x => x && !/^(the|a|an|our|walk|walks|stroll|trip|route)$/.test(x)).join(" ");
+/* a note decides the folder; otherwise a pub start in the evening does; otherwise the day and time of day */
+function autoFolder(w, existing) {
+  const d = new Date(w.created || Date.now()), h = d.getHours();
+  let f = "";
+  if (w.note) f = tidyNote(w.note);
+  else if (w.from && PUB.test(w.from.kind || "") && (h >= 16 || h < 5) && !vague(w.fromLabel)) f = "After " + short(w.fromLabel);
+  else { const day = DAYS[new Date(d.getTime() - 5 * 3600000).getDay()], part = h < 5 || h >= 21 ? "night" : h < 12 ? "morning" : h < 17 ? "afternoon" : "evening"; f = day + " " + part + " walk"; }
+  const k = folderKey(f); for (const x of existing || []) if (x && folderKey(x) === k) return x;
+  return f;
+}
+/* what goes to the group: the route and its sights, but not the map, stories or photos, which each phone fetches for itself */
+function shareBody(w) {
+  const r = w.res, sights = r.scenic.sights.map(p => { const q = Object.assign({}, p); delete q.story; return q; });
+  const make = (thin, facts) => ({ v: 1, from: w.from, to: w.to, fromLabel: w.fromLabel, toLabel: w.toLabel, ratio: w.ratio, bb: w.pack.bb, res: { ratio: r.ratio, same: r.same, ends: r.ends,
+    direct: { len: r.direct.len, sights: r.direct.sights, coords: r.same ? [] : r.direct.coords.filter((c, i, a) => i % thin === 0 || i === a.length - 1) },
+    scenic: { len: r.scenic.len, coords: r.scenic.coords, sights: facts ? sights : sights.map(p => Object.assign({}, p, { facts: {} })) } } });
+  for (const [thin, facts] of [[1, true], [3, true], [4, false]]) { const b = make(thin, facts); if (JSON.stringify(b).length < 38000) return b; }
+  return null;
+}
+const indexOf = e => ({ name: e.name || "", folder: e.folder || "", note: e.note || "", by: e.by || "", created: e.created, len: Math.round(e.len), n: e.n, ratio: e.ratio, thumb: e.thumb || "", fromLabel: e.fromLabel, toLabel: e.toLabel });
+
 let worker = null, jobSeq = 0; const pending = new Map();
 function runJob(m, onStep) {
   return new Promise((res, rej) => {
@@ -730,10 +783,11 @@ function runJob(m, onStep) {
   });
 }
 
-const UI = { map: null, el: null, mode: "", from: null, to: null, ratio: 1.5, prefs: { vista: true, historic: true, green: true }, walk: null, metas: [], busy: false, watch: null, following: false, locked: false, me: null, toast: t => {} };
+let HOST = {};
+const UI = { closed: new Set(), map: null, el: null, mode: "", from: null, to: null, ratio: 1.5, prefs: { vista: true, historic: true, green: true }, walk: null, metas: [], busy: false, watch: null, following: false, locked: false, me: null, toast: t => {} };
 
 function mount(el, host) {
-  UI.el = el; if (host && host.toast) UI.toast = host.toast;
+  UI.el = el; HOST = host || {}; if (HOST.toast) UI.toast = HOST.toast;
   const saved = store.get("walk", {});
   if (saved.ratio) UI.ratio = saved.ratio; if (saved.prefs) Object.assign(UI.prefs, saved.prefs);
   UI.from = saved.from || null; UI.to = saved.to || null;
@@ -755,6 +809,7 @@ function mount(el, host) {
    </div>
    <div class="wk-chips" id="wkLevels" role="group" aria-label="How far may we wander?">${LEVELS.map(l => `<button type="button" class="wk-chip" data-r="${l.r}"><b>${l.n}</b><span>${l.s}</span></button>`).join("")}</div>
    <div class="wk-chips" id="wkPrefs" role="group" aria-label="Pull the route towards"><button type="button" class="wk-chip p" data-p="vista"><i style="background:${CATS.vista.g}"></i>Views</button><button type="button" class="wk-chip p" data-p="historic"><i style="background:${CATS.historic.g}"></i>Historic buildings</button><button type="button" class="wk-chip p" data-p="green"><i style="background:linear-gradient(135deg,#4E5E33,#6C8FA3)"></i>Parks and water</button></div>
+   <div class="wk-field"><label class="wk-sr" for="wkNote">What kind of walk is this?</label><input type="text" id="wkNote" maxlength="40" placeholder="What kind of walk? e.g. after the pub (optional)" enterkeyhint="done" list="wkFolders"><datalist id="wkFolders"></datalist></div>
    <button class="wk-go" id="wkGo">Make and save the walk</button>
   </form>
   <div class="wk-prog" id="wkProg" hidden><div class="wk-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Making your walk"><i id="wkFill"></i></div><ol id="wkSteps"></ol></div>
@@ -768,11 +823,12 @@ function mount(el, host) {
  <button type="button" class="wk-fab" id="wkMe" title="Show where I am" aria-label="Show where I am">◎</button>
  <div class="wk-home" id="wkHome"><div class="wk-home-in">
   <h2>Walks</h2>
-  <p class="wk-lede">Walks that bend towards the best views and old buildings. Make one while you have signal. It's then kept on this phone with its own map and stories, and opens at once anywhere.</p>
+  <p class="wk-lede">Walks that bend towards the best views and old buildings. Make one while you have signal. It's then kept on this phone with its own map and stories, and opens at once anywhere. Share the good ones with the group from the ⋯ menu.</p>
   <button type="button" class="wk-go" id="wkHomeNew">＋ Make a new walk</button>
   <div id="wkHomeList"></div>
   <p class="wk-foot">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. Place search by Photon, stories from Wikipedia. No Google, no API key.</p>
  </div></div>
+ <dialog class="wk-dlg" id="wkDlg"></dialog>
 </div>`;
   const $ = s => el.querySelector(s);
   const L = root.L, phone = () => root.matchMedia("(max-width:860px)").matches;
@@ -809,18 +865,90 @@ function mount(el, host) {
     UI.map.invalidateSize({ animate: false });
   }
 
-  /* ---- home: saved walks ---- */
-  function home() {
-    const ms = UI.metas;
-    $("#wkHomeList").innerHTML = ms.length ? `<h3>Saved walks</h3><ol class="wk-cards">${ms.map(m => `<li><button type="button" class="wk-cardbtn" data-open="${esc(m.id)}"><svg viewBox="0 0 64 64" aria-hidden="true"><polyline points="${esc(m.thumb || "")}" fill="none" stroke="#FFFCF8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><polyline points="${esc(m.thumb || "")}" fill="none" stroke="#8A2E3A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="wk-li"><b>${esc(short(m.fromLabel))} → ${esc(short(m.toLabel))}</b><span>${km(m.len)} · ${mins(m.len)} · ${m.n} ${m.n === 1 ? "sight" : "sights"}</span><span>${esc((LEVELS.find(l => l.r === m.ratio) || LEVELS[2]).n)} · made ${new Date(m.created).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · ${mb(m.bytes)}</span></span></button><button type="button" class="wk-del" data-del="${esc(m.id)}" aria-label="Delete this walk">✕</button></li>`).join("")}</ol>`
-      : `<div class="wk-empty"><b>No walks yet</b><span>Your saved walks will wait here. Make the first one while you have a connection.</span></div>`;
+  /* ---- home: walks on this phone and walks the group shared, sorted into folders ---- */
+  const group = () => (HOST.group && HOST.group.ready() ? HOST.group : null);
+  const who = id => (id && HOST.who ? HOST.who(id) : "");
+  const myId = () => (HOST.me ? HOST.me() : "") || "";
+  const places = () => { try { return HOST.places ? HOST.places() : []; } catch (e) { return []; } };
+  function entries() {
+    const g0 = group(), G = new Map((g0 ? g0.list() : []).map(g => [g.id, g])), out = [];
+    for (const m of UI.metas) { const g = G.get(m.id); out.push(Object.assign({}, m, g ? { name: g.name || m.name, folder: g.folder || m.folder, note: g.note || m.note, by: g.by || m.by } : null, { local: true, shared: !!g })); G.delete(m.id); }
+    for (const g of G.values()) if (g && g.created && g.len) out.push(Object.assign({}, g, { local: false, shared: true }));
+    out.sort((a, b) => a.created - b.created);
+    const names = []; for (const e of out) { e.name = e.name || autoName(e); e.folder = e.folder || autoFolder(e, names); if (!names.includes(e.folder)) names.push(e.folder); }
+    return out.reverse();
   }
+  const folders = () => [...new Set((UI.entries || entries()).map(e => e.folder))];
+  function home() {
+    const es = UI.entries = entries(), by = new Map(); for (const e of es) { if (!by.has(e.folder)) by.set(e.folder, []); by.get(e.folder).push(e); }
+    $("#wkFolders").innerHTML = [...by.keys()].map(f => `<option value="${esc(f)}">`).join("");
+    const card = e => { const w = who(e.by), line = e.local ? (e.shared ? "Shared with the group" : "Only on this phone") + (w ? " · by " + esc(w) : "") : (w ? "From " + esc(w) : "From the group") + " · tap to save it on this phone";
+      return `<li class="${e.local ? "" : "remote"}"><button type="button" class="wk-cardbtn" data-open="${esc(e.id)}"><svg viewBox="0 0 64 64" aria-hidden="true"><polyline points="${esc(e.thumb || "")}" fill="none" stroke="#FFFCF8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><polyline points="${esc(e.thumb || "")}" fill="none" stroke="${e.local ? "#8A2E3A" : "#6C8FA3"}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="wk-li"><b>${esc(e.name)}</b><span>${km(e.len)} · ${mins(e.len)} · ${e.n} ${e.n === 1 ? "sight" : "sights"}</span><span>${line}</span></span></button><button type="button" class="wk-del" data-menu="${esc(e.id)}" aria-label="Rename, move, share or delete this walk">⋯</button></li>`; };
+    $("#wkHomeList").innerHTML = es.length ? [...by].map(([f, l]) => `<details class="wk-folder" data-f="${esc(f)}" ${UI.closed.has(f) ? "" : "open"}><summary><b>${esc(f)}</b><span>${l.length} ${l.length === 1 ? "walk" : "walks"}</span></summary><ol class="wk-cards">${l.map(card).join("")}</ol></details>`).join("")
+      : `<div class="wk-empty"><b>No walks yet</b><span>Your walks, and the ones your friends share, will wait here. Make the first one while you have a connection.</span></div>`;
+  }
+  UI.home = () => { if (UI.mode === "home") home(); };
+  $("#wkHomeList").addEventListener("toggle", e => { const d = e.target; if (d.dataset && d.dataset.f != null) { if (d.open) UI.closed.delete(d.dataset.f); else UI.closed.add(d.dataset.f); } }, true);
   async function thumbs() { for (const m of UI.metas) if (!m.thumb) { const w = await DB.get(m.id).catch(() => null); if (!w) continue; m.thumb = thumb(w.res.scenic.coords); DB.put(w, m).catch(() => {}); } if (UI.mode === "home") home(); }
-  $("#wkHomeList").addEventListener("click", async e => {
-    const o = e.target.closest("[data-open]"), d = e.target.closest("[data-del]");
-    if (o) { const w = await DB.get(o.dataset.open); if (w) open(w); else UI.toast("That walk is no longer on this phone"); }
-    if (d) { if (!root.confirm("Delete this saved walk from this phone?")) return; await DB.del(d.dataset.del).catch(() => {}); UI.metas = UI.metas.filter(m => m.id !== d.dataset.del); home(); }
+  const entry = id => (UI.entries || []).find(e => e.id === id);
+  async function openEntry(e) {
+    if (!e) return;
+    if (!e.local) { fetchShared(e); return; }
+    const w = await DB.get(e.id); if (!w) { UI.toast("That walk is no longer on this phone"); return; }
+    w.name = e.name; w.folder = e.folder; w.by = e.by; open(w);
+  }
+  $("#wkHomeList").addEventListener("click", e => {
+    const o = e.target.closest("[data-open]"), d = e.target.closest("[data-menu]");
+    if (o) openEntry(entry(o.dataset.open)); else if (d) menu(entry(d.dataset.menu));
   });
+
+  /* ---- the little menu of a walk, and a box to type a new name or folder ---- */
+  const dlg = $("#wkDlg");
+  function ask(title, hint, value, list) {
+    return new Promise(res => {
+      dlg.innerHTML = `<form method="dialog" class="wk-ask"><h3>${esc(title)}</h3><p>${esc(hint)}</p><input type="text" id="wkAsk" maxlength="60" value="${esc(value || "")}" ${list ? 'list="wkFolders"' : ""} autocomplete="off"><div class="wk-dbtns"><button type="button" class="wk-bb" data-x="no">Cancel</button><button type="submit" class="wk-bb new">Save</button></div></form>`;
+      const done = v => { dlg.close(); res(v); };
+      dlg.querySelector("form").addEventListener("submit", ev => { ev.preventDefault(); done(tidyName(dlg.querySelector("#wkAsk").value)); });
+      dlg.querySelector("[data-x]").addEventListener("click", () => done(null));
+      dlg.oncancel = () => res(null);
+      if (!dlg.open) dlg.showModal(); dlg.querySelector("#wkAsk").select();
+    });
+  }
+  const tidyName = t => String(t || "").replace(/\s+/g, " ").trim().slice(0, 60);
+  const shareErr = e => UI.toast(e && e.code === "x" ? "Sharing isn't switched on in the group's sheet yet. Ejak has the steps." : e && e.code === "permission_denied" ? "The group passcode isn't right, so this can't be shared" : "Couldn't reach the group just now. Try again in a moment.");
+  async function edit(e, patch) {
+    Object.assign(e, patch);
+    if (e.local) { const w = await DB.get(e.id), m = UI.metas.find(x => x.id === e.id); if (w && m) { Object.assign(w, patch); Object.assign(m, patch); await DB.put(w, m).catch(() => {}); } }
+    if (e.shared && group()) await group().setIndex(e.id, indexOf(e)).catch(shareErr);
+    home();
+  }
+  async function share(e) {
+    const g = group(); if (!g) { UI.toast("Sign in with the group passcode first, then share"); return; }
+    const w = await DB.get(e.id), body = w && shareBody(w); if (!body) { UI.toast("This walk is too long to share"); return; }
+    if (!e.by) e.by = myId();
+    UI.toast("Sharing with the group…");
+    try { await g.setBody(e.id, body); await g.setIndex(e.id, indexOf(e)); const m = UI.metas.find(x => x.id === e.id); if (m && !m.by) { m.by = e.by; w.by = e.by; DB.put(w, m).catch(() => {}); } UI.toast("Shared. Your friends will see it under Walks."); } catch (x) { shareErr(x); }
+    home();
+  }
+  function menu(e) {
+    if (!e) return; const w = who(e.by);
+    dlg.innerHTML = `<div class="wk-menu"><h3>${esc(e.name)}</h3><p>${esc(e.folder)}${w ? " · by " + esc(w) : ""}${e.note ? " · “" + esc(e.note) + "”" : ""}</p>
+<button type="button" data-a="rename">Rename</button><button type="button" data-a="folder">Move to another folder</button><button type="button" data-a="note">${e.note ? "Change the note" : "Add a note"}</button>
+${e.local ? (e.shared ? `<button type="button" data-a="unshare">Stop sharing with the group</button>` : `<button type="button" data-a="share">Share with the group</button>`) : `<button type="button" data-a="save">Save it on this phone</button>`}
+${e.local ? `<button type="button" data-a="del" class="bad">Delete from this phone</button>` : ""}<button type="button" data-a="close" class="wk-bb">Close</button></div>`;
+    dlg.oncancel = null; if (!dlg.open) dlg.showModal();
+    dlg.querySelector(".wk-menu").addEventListener("click", async ev => {
+      const b = ev.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a;
+      if (a === "rename") { const v = await ask("Rename this walk", "The name everyone sees.", e.name); if (v) edit(e, { name: v }); }
+      else if (a === "folder") { const v = await ask("Move to a folder", "Pick one you have, or type a new one.", e.folder, true); if (v) edit(e, { folder: autoFolder({ note: v }, folders()) }); }
+      else if (a === "note") { const v = await ask("What kind of walk is this?", "A few words, such as: after the pub, morning coffee run. The walk moves to the folder that fits.", e.note || ""); if (v != null) edit(e, v ? { note: v, folder: autoFolder({ note: v }, folders()) } : { note: "" }); }
+      else { dlg.close();
+        if (a === "share") share(e);
+        else if (a === "save") fetchShared(e);
+        else if (a === "unshare") { if (root.confirm("Stop sharing this walk? It stays on phones that already saved it.")) { await group().del(e.id).catch(shareErr); home(); } }
+        else if (a === "del") { if (root.confirm(e.shared ? "Delete this walk from this phone? It stays shared with the group." : "Delete this walk from this phone?")) { await DB.del(e.id).catch(() => {}); UI.metas = UI.metas.filter(m => m.id !== e.id); home(); } } }
+    });
+  }
   $("#wkHomeNew").addEventListener("click", () => setMode("plan"));
   $("#wkPlanHome").addEventListener("click", () => setMode("home"));
   $("#wkBarHome").addEventListener("click", () => setMode("home"));
@@ -888,6 +1016,34 @@ function mount(el, host) {
   };
 
   /* ---- making a walk: slow, online, done once ---- */
+  /* fetch the map and stories for a route (a new one, or one a friend shared), save it on this phone and open it */
+  async function build(msg, info) {
+    const t0 = now(); let res;
+    try { res = await runJob(msg, s => prog.step(s.key, s.text, s.pct)); }
+    catch (e) { if (e && e.code === "worker") res = await runJob(msg, s => prog.step(s.key, s.text, s.pct)); else throw e; }
+    const sights = res.scenic.sights;
+    if (sights.length) { prog.step("story", `Collecting the stories · 0 of ${sights.length}`, 90); await collectStories(sights, (d, n) => prog.step("story", `Collecting the stories · ${d} of ${n}`, 90 + 8 * d / n)); }
+    prog.step("save", "Saving the walk on this phone", 99);
+    res.stats.totalMs = Math.round(now() - t0);
+    const pack = res.pack; delete res.pack;
+    const walk = Object.assign({ from: msg.from, to: msg.to, ratio: msg.ratio, res, pack }, info);
+    if (!walk.name) walk.name = autoName(walk, places());
+    if (!walk.folder) walk.folder = autoFolder(walk, folders());
+    const meta = { id: walk.id, created: walk.created, fromLabel: walk.fromLabel, toLabel: walk.toLabel, name: walk.name, folder: walk.folder, note: walk.note || "", by: walk.by || "", len: res.scenic.len, n: sights.length, ratio: walk.ratio, bytes: packBytes(walk), thumb: thumb(res.scenic.coords) };
+    let kept = true; try { await DB.put(walk, meta); } catch (e) { kept = false; }
+    if (kept) UI.metas = [meta, ...UI.metas.filter(m => m.id !== meta.id)]; else UI.toast("Couldn't save it on this phone (storage is full or blocked). It stays open until you leave.");
+    prog.set(100); prog.end(); open(walk);
+  }
+  async function fetchShared(e) {
+    const g = group(); if (UI.busy || !g) return; UI.busy = true; setMode("plan"); let ok = false;
+    try {
+      prog.start(); prog.step("find", `Fetching “${e.name}” from the group`, 6);
+      const body = await g.body(e.id); if (!body || !body.res) throw { code: "gone" };
+      await build({ from: body.from, to: body.to, ratio: body.ratio, prefs: {}, bb: body.bb, given: body.res }, { id: e.id, created: e.created, fromLabel: body.fromLabel, toLabel: body.toLabel, name: e.name, folder: e.folder, note: e.note || "", by: e.by || "" });
+      ok = true;
+    } catch (x) { prog.end(); setMode("home"); UI.toast(x && x.code === "gone" ? "That walk is no longer shared" : navigator.onLine === false ? "You're offline. Saving a friend's walk needs a connection." : "Couldn't fetch that walk just now. Try again in a moment."); }
+    finally { UI.busy = false; }
+  }
   async function go() {
     if (UI.busy) return; UI.busy = true; status(""); let ok = false, started = false;
     try {
@@ -899,20 +1055,10 @@ function mount(el, host) {
       if (bb.crow < 30) { status("Start and end are the same spot. Pick somewhere to go."); return; }
       prog.start(); started = true;
       prog.step("find", `${short(from.label)} to ${short(to.label)}, ${km(bb.crow)} apart as the crow flies`, 9);
-      const msg = { from: { lat: from.lat, lon: from.lon }, to: { lat: to.lat, lon: to.lon }, ratio: UI.ratio, prefs: UI.prefs, bb };
-      const t0 = now(); let res;
-      try { res = await runJob(msg, s => prog.step(s.key, s.text, s.pct)); }
-      catch (e) { if (e && e.code === "worker") res = await runJob(msg, s => prog.step(s.key, s.text, s.pct)); else throw e; }
-      const sights = res.scenic.sights;
-      if (sights.length) { prog.step("story", `Collecting the stories · 0 of ${sights.length}`, 90); await collectStories(sights, (d, n) => prog.step("story", `Collecting the stories · ${d} of ${n}`, 90 + 8 * d / n)); }
-      prog.step("save", "Saving the walk on this phone", 99);
-      res.stats.totalMs = Math.round(now() - t0);
-      const pack = res.pack; delete res.pack;
-      const walk = { id: "w" + Date.now().toString(36), created: Date.now(), fromLabel: from.label, toLabel: to.label, from: msg.from, to: msg.to, ratio: UI.ratio, res, pack };
-      const meta = { id: walk.id, created: walk.created, fromLabel: walk.fromLabel, toLabel: walk.toLabel, len: res.scenic.len, n: sights.length, ratio: UI.ratio, bytes: packBytes(walk), thumb: thumb(res.scenic.coords) };
-      let kept = true; try { await DB.put(walk, meta); } catch (e) { kept = false; }
-      if (kept) UI.metas = [meta, ...UI.metas]; else UI.toast("Couldn't save it on this phone (storage is full or blocked). It stays open until you leave.");
-      prog.set(100); ok = true; prog.end(); open(walk);
+      const note = tidyNote($("#wkNote").value);
+      await build({ from: { lat: from.lat, lon: from.lon, kind: from.kind || "" }, to: { lat: to.lat, lon: to.lon, kind: to.kind || "" }, ratio: UI.ratio, prefs: UI.prefs, bb },
+        { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), created: Date.now(), fromLabel: from.label, toLabel: to.label, note, by: myId() });
+      $("#wkNote").value = ""; ok = true;
     } catch (e) {
       const c = e && e.code;
       status(c === "nostart" || c === "noend" || c === "nopath" ? "I couldn't find footpaths joining those two places. Try pins a little closer to a street."
@@ -963,7 +1109,7 @@ function mount(el, host) {
     const line = L.polyline(s.coords, { color: "#8A2E3A", weight: 5.5, opacity: 1, interactive: false }).addTo(UI.layers);
     marks = s.sights.map((p, i) => { const m = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "", html: `<span class="wk-num" style="background:${CATS[p.cat].g}">${i + 1}</span>`, iconSize: [28, 28], iconAnchor: [14, 14] }), title: p.name || p.kind }).addTo(UI.layers); m.on("click", () => { if (phone()) call(i); else detail(i); }); return m; });
     drawPins(walk.from, walk.to);
-    $("#wkTitle").innerHTML = `<b>${esc(short(walk.fromLabel))} → ${esc(short(walk.toLabel))}</b><span>${esc((LEVELS.find(l => l.r === walk.ratio) || LEVELS[2]).n)}</span>`;
+    $("#wkTitle").innerHTML = `<b>${esc(walk.name || short(walk.fromLabel) + " to " + short(walk.toLabel))}</b><span>${esc(km(walk.res.scenic.len))}${who(walk.by) ? " · by " + esc(who(walk.by)) : ""}</span>`;
     strip(); list(); sheet(phone() ? "mini" : "half");
     UI.fit = () => { const o = pad(), lb = line.getBounds(), zr = UI.map.getBoundsZoom(lb, false, L.point(o.paddingTopLeft).add(o.paddingBottomRight));
       UI.map.setMinZoom(Math.max(11, Math.min(zr, 17, Math.ceil(UI.map.getBoundsZoom(box, true))))); UI.map.fitBounds(lb, Object.assign({ animate: false }, o)); };
@@ -1070,7 +1216,8 @@ function mount(el, host) {
 }
 function shown() { if (UI.place) { UI.place(); setTimeout(UI.place, 60); if (UI.resume) UI.resume(); } }
 function hidden() { if (UI.pause) UI.pause(); }
+function groupChanged() { if (UI.home) UI.home(); }
 
-root.Walks = { mount, shown, hidden, engine, job, paperLayer, ui: UI };
+root.Walks = { mount, shown, hidden, groupChanged, naming: { autoName, autoFolder, shareBody }, engine, job, paperLayer, ui: UI };
 if (typeof document === "undefined" && typeof root.importScripts === "function") root.onmessage = e => job(e.data, m => root.postMessage(m));
 })(typeof window !== "undefined" ? window : typeof self !== "undefined" ? self : globalThis);

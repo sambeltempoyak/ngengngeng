@@ -1095,7 +1095,10 @@ function sheetDB(url,key,onStatus){let rows=[],last="",warned=false;const subs=[
  async function push(b){const r=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({...b,key})});const j=await r.json();if(!j.ok)throw {code:j.err==="key"?"permission_denied":"x"};st("ok");setTimeout(pull,400);return j}
  const put=(c,id,d)=>{rows=rows.filter(x=>!(x.col===c&&x.id===id));rows.push({col:c,id,data:d});emit();return push({op:"set",col:c,id,data:d})};
  pull();setInterval(()=>{if(!document.hidden)pull()},7000);addEventListener("focus",pull);
- return {collection:c=>({onSnapshot(cb,err){subs.push({c,cb});if(err)errs.push(err);cb(col(c))},add:d=>put(c,"s"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),d)}),
+ /* one row asked for by name: used for a shared walk's route, which is too heavy to ride along in every refresh */
+ const get=async(c,id)=>{const r=await fetch(url+"?key="+encodeURIComponent(key)+"&col="+encodeURIComponent(c)+"&id="+encodeURIComponent(id)+"&t="+Date.now());const j=await r.json();if(!j.ok)throw {code:"permission_denied"};const row=(j.rows||[]).find(x=>x.col===c&&x.id===id);return row?row.data:null};
+ const quiet=(c,id,d)=>push({op:"set",col:c,id,data:d});
+ return {get,quiet,collection:c=>({onSnapshot(cb,err){subs.push({c,cb});if(err)errs.push(err);cb(col(c))},add:d=>put(c,"s"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),d)}),
   doc:p=>{const [c,id]=p.split("/");return {set:d=>put(c,id,d),delete:()=>{rows=rows.filter(x=>!(x.col===c&&x.id===id));emit();return push({op:"del",col:c,id})},onSnapshot(cb,err){subs.push({dc:c,id,cb});if(err)errs.push(err);cb(one(c,id))}}}}}
 
 /* ---------- ride transition ---------- */
@@ -1129,8 +1132,13 @@ document.addEventListener("click",e=>{const a=e.target.closest("nav.tabs a[href^
 const VIEWS=["home","transport","stay","itin","kitty","games","archive","walks"];
 const TRIPV=["home","transport","stay","itin","kitty","archive"];
 let walksOn=false;
+/* what Walks may ask of the rest of the app: who I am, our own places (only known once the passcode unlocked them), and the group's shared walks */
+const WALKHOST={toast:t=>toast(t),me:()=>me,who:id=>{const p=people().find(x=>x.id===id);return p?p.n:""},
+ places(){const out=[];if(!TIX||!TIX.stays)return out;for(const c of ["gla","edi"]){const P=TIX.stays[c];if(!P)continue;const m=String(P.map||"").match(/(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})/)||String(P.map||"").match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);const first=String(P.addr||"").split(",")[0].trim().toLowerCase();out.push({name:"our Airbnb",lat:m?+m[1]:null,lon:m?+m[2]:null,match:first.length>5?first:""})}return out},
+ group:{ready:()=>!!db,list:()=>S.walks||[],setIndex:(id,d)=>db.doc("walks/"+id).set(d),del:async id=>{await db.doc("walks/"+id).delete();if(db.quiet)await db.doc("walkdata/"+id).delete().catch(()=>{})},
+  setBody:(id,d)=>db.quiet?db.quiet("walkdata",id,d):db.doc("walkdata/"+id).set(d),body:id=>db.get?db.get("walkdata",id):Promise.reject({code:"x"})}};
 function loadWalks(){if(walksOn)return;walksOn=true;const add=(tag,attrs)=>new Promise((ok,no)=>{const e=document.createElement(tag);Object.assign(e,attrs);e.onload=ok;e.onerror=no;document.head.append(e)});
- Promise.all([add("link",{rel:"stylesheet",href:"vendor/leaflet/leaflet.css"}),add("link",{rel:"stylesheet",href:"walks.css"}),add("script",{src:"vendor/leaflet/leaflet.js"})]).then(()=>add("script",{src:"walks.js"})).then(()=>window.Walks.mount($("#walksRoot"),{toast}))
+ Promise.all([add("link",{rel:"stylesheet",href:"vendor/leaflet/leaflet.css"}),add("link",{rel:"stylesheet",href:"walks.css"}),add("script",{src:"vendor/leaflet/leaflet.js"})]).then(()=>add("script",{src:"walks.js"})).then(()=>window.Walks.mount($("#walksRoot"),WALKHOST))
   .catch(()=>{walksOn=false;$("#walksLoading").textContent="Couldn't load the map. Check your connection and open Walks again."})}
 function route(){let v=location.hash.slice(1);if(["vote","plan","stays","go","decide"].includes(v))v="archive";if(v==="accommodation")v="stay";if(v==="trips")v="home";if(v==="walk")v="walks";if(!VIEWS.includes(v))v="home";const trip=TRIPV.includes(v);$("#tripTabs").hidden=!trip;document.body.classList.toggle("in-walks",v==="walks");if(v==="walks")loadWalks();else if(window.Walks&&window.Walks.hidden)window.Walks.hidden();document.title=v==="walks"?"Walks · ngeng ngeng":v==="games"?"Games · ngeng ngeng":"ngeng ngeng · Scotland";$$("[data-view]").forEach(s=>{s.hidden=v==="archive"?s.dataset.group!=="archive":s.id!=="v-"+v;if(!s.hidden&&lastView&&lastView!==v){s.classList.remove("enter");void s.offsetWidth;s.classList.add("enter");setTimeout(()=>s.classList.remove("enter"),900)}});lastView=v;const main=trip?"trips":v;$$("nav.tabs a").forEach(a=>a.dataset.main===main?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));$$("nav.subtabs a").forEach(a=>{const on=a.getAttribute("href")==="#"+v;on?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current");if(on)a.parentNode.scrollLeft=a.offsetLeft-a.parentNode.offsetLeft-90});if(v==="walks"&&window.Walks&&window.Walks.shown)window.Walks.shown()}
 addEventListener("hashchange",()=>{route();scrollTo(0,0)});
@@ -1143,7 +1151,7 @@ let syncState=null;
 function setSync(s){if(syncState===s)return;syncState=s;const el=$("#syncDot");if(!el)return;
  const map={off:["muted","Not connected yet — type the group passcode and sign in to sync kitty, games and votes with everyone"],connecting:["muted","Connecting…"],ok:["good","Connected — kitty, games and votes are synced with everyone"],err:["bad","Can't reach the shared sheet right now — changes are only saved on this phone until it reconnects"],badkey:["bad","That passcode isn't right, so this phone isn't synced with the group — re-enter it from the Sign in button"]};
  const [cls,title]=map[s]||map.off;el.title=title;el.style.color=cls==="good"?"#4E5E33":cls==="bad"?"#8A2E3A":"";el.textContent=cls==="good"?"●":cls==="bad"?"●":"○"}
-function startDB(d){db=d;S.crew={};S.comments=[];S.polls=[];S.expenses=[];S.itin=[];S.deal=null;S.games=[];setSync("connecting");
+function startDB(d){db=d;S.crew={};S.comments=[];S.polls=[];S.expenses=[];S.itin=[];S.deal=null;S.games=[];S.walks=[];setSync("connecting");
  const map=s=>s.docs.filter(x=>x.exists).map(x=>({...x.data(),id:x.id}));
  const err=()=>{toast("Live sync paused: check the passcode, or reload");setSync("err")};
  db.collection("crew").onSnapshot(s=>{S.crew={};s.docs.forEach(x=>{if(x.exists)S.crew[x.id]=x.data()});render()},err);
@@ -1151,6 +1159,7 @@ function startDB(d){db=d;S.crew={};S.comments=[];S.polls=[];S.expenses=[];S.itin
  db.collection("poll").onSnapshot(s=>{S.polls=map(s);render()},err);
  db.collection("expenses").onSnapshot(s=>{S.expenses=map(s);renderKitty()},err);
  db.collection("itin").onSnapshot(s=>{S.itin=map(s);renderPlan()},err);
+ db.collection("walks").onSnapshot(s=>{S.walks=map(s);if(window.Walks&&window.Walks.groupChanged)window.Walks.groupChanged()},err);
  /* "games" holds one live doc (id "deal") plus a growing log of past rounds (any other id) */
  db.collection("games").onSnapshot(s=>{let deal=null;const log=[];s.docs.forEach(x=>{if(!x.exists)return;const d=x.data();if(x.id==="deal")deal=d;else log.push({...d,id:x.id})});S.deal=deal;S.games=log.sort((a,b)=>b.at-a.at);if(G&&(G.id==="wolf"||G.id==="imp"))stage();renderGames()},err)}
 let artifactDB=false;

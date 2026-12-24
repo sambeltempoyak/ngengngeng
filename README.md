@@ -50,6 +50,11 @@ Walks opens on a list of your **saved walks**, with one big **＋ Make a new wal
 - Tap a number on the map for a small card about that sight (photo, a line of its story, arrows to the next one); **Read the story** opens the big one: the opening of its Wikipedia article, plus facts from the map (when it was built, who designed it, whether it is listed).
 - **Start walking** (or ◎) keeps you in the middle of the map, and the strip says how far is left and which sight comes next. Drag the map and it stops following; ◎ brings it back. **GPX** exports the route.
 
+**3. Sharing it with the group.**
+- Everyone makes their own walks. A walk names itself from the places at each end ("Start Square to Castle Square"; our own stay shows as "our Airbnb" once the passcode has unlocked it) and files itself into a folder: from the note you typed ("after the pub"), from a pub start in the evening, or from the day and time ("Thursday night walk"). These are plain rules in `walks.js`, not an AI service. The ⋯ menu renames, moves, adds a note, shares or deletes.
+- **Share with the group** puts the route and its sights (a few thousand characters, no map, photos or stories) in the shared sheet. Friends see it in the same folder with the maker's name; tapping it makes their phone fetch its own map and stories for exactly that route, after which it works offline for them too.
+- This needs the `walks` and `walkdata` collections in `backend/Code.gs`. If the deployed script is older, sharing says so and everything else keeps working.
+
 No Google and no API key. Everything comes from OpenStreetMap:
 - place search: [Photon](https://photon.komoot.io) (Nominatim as a fallback);
 - streets, viewpoints, historic and heritage places, parks, water and buildings: the [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API);

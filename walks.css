@@ -72,10 +72,30 @@ body.in-walks{overflow:hidden}
 .wk-cards li{display:flex;align-items:center;gap:4px;background:var(--g-card);border:1px solid var(--line);border-radius:18px;box-shadow:0 8px 20px -14px rgba(43,31,24,.5)}
 .wk-cardbtn{flex:1;min-width:0;display:flex;align-items:center;gap:12px;border:0;background:none;text-align:left;padding:10px;cursor:pointer;color:var(--ink);font:inherit;border-radius:18px}
 .wk-cardbtn svg{flex:none;width:64px;height:64px;border-radius:14px;background:#EADBCB}
-.wk-cardbtn .wk-li b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wk-cardbtn .wk-li b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25}
 .wk-del{flex:none;width:44px;height:44px;margin-right:6px;border:0;background:none;color:var(--ink2);font-size:15px;border-radius:50%;cursor:pointer}
 .wk-empty{display:grid;gap:4px;padding:22px 16px;border:1.5px dashed #C9B19C;border-radius:18px;text-align:center;color:var(--ink2);font-size:14.5px}
 .wk-empty b{color:var(--ink);font-size:16px}
+
+.wk-folder{border:0}
+.wk-folder summary{display:flex;align-items:baseline;gap:8px;cursor:pointer;padding:8px 2px;list-style:none;min-height:40px}
+.wk-folder summary::-webkit-details-marker{display:none}
+.wk-folder summary::before{content:"▸";color:var(--red);font-size:14px}
+.wk-folder[open] summary::before{content:"▾"}
+.wk-folder summary b{font:800 18px Gabarito,Figtree,sans-serif;color:var(--ink)}
+.wk-folder summary span{font-size:13px;color:var(--ink2)}
+.wk-cards li.remote{border-style:dashed;background:linear-gradient(180deg,#F8F3EC,#EEF1F0)}
+.wk-del{font-size:22px;font-weight:700}
+.wk-dlg{border:1px solid var(--line);border-radius:22px;padding:0;width:min(420px,calc(100vw - 28px));background:var(--g-card);color:var(--ink);box-shadow:0 24px 60px -20px rgba(43,31,24,.7)}
+.wk-dlg::backdrop{background:rgba(43,31,24,.45)}
+.wk-menu,.wk-ask{display:grid;gap:8px;padding:18px}
+.wk-dlg h3{margin:0;font:800 20px Gabarito,Figtree,sans-serif}
+.wk-dlg p{margin:0 0 4px;font-size:13.5px;line-height:1.45;color:var(--ink2)}
+.wk-menu button{min-height:48px;border:1px solid var(--line);border-radius:14px;background:var(--g-soft);color:var(--ink);font:600 15.5px Figtree,sans-serif;cursor:pointer;text-align:left;padding:8px 14px}
+.wk-menu button.bad{color:var(--red)}
+.wk-menu button.wk-bb{text-align:center;border-radius:999px;margin-top:4px}
+.wk-ask input{border:1px solid var(--line);background:#FFFDFA;color:var(--ink);border-radius:12px;padding:10px 12px;min-height:48px;font:500 16px Figtree,system-ui,sans-serif;width:100%}
+.wk-dbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
 
 /* ---- the walk card. Desktop: a panel on the left. Phone: a sheet in three sizes (see below). ---- */
 .wk-sheet{position:absolute;z-index:5;left:16px;top:86px;bottom:16px;width:410px;display:flex;flex-direction:column;background:var(--g-card);border:1px solid var(--line);border-radius:20px;box-shadow:0 10px 30px -12px rgba(43,31,24,.55);overflow:hidden}
