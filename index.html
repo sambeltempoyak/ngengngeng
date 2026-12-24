@@ -511,7 +511,7 @@ const POLLS=[{id:"budget",q:"Max we each pay for the stay (3 nights)",o:["Up to 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ls={get(k,d){try{const v=localStorage.getItem("ngeng2-"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("ngeng2-"+k,JSON.stringify(v))}catch(e){}}};
-const slug=n=>n.trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,20)||"guest";
+const slug=n=>n.trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").replace(/^(?=[^a-z])/,"p-").slice(0,20)||"guest";
 const gbp=n=>"£"+(Math.round(n*100)/100).toLocaleString("en-GB",{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -613,7 +613,7 @@ function renderPlan(){$$("[data-pc]").forEach(x=>x.setAttribute("aria-pressed",x
  const likes=id=>Object.entries(S.crew).filter(([w,c])=>(c.likes||[]).includes(id)).map(([w])=>w);const my=new Set(mine().likes||[]);
  $("#days").innerHTML=PLAN[pc].map((d,di)=>{const extra=S.itin.filter(x=>+x.day===di&&typeof x.text==="string"&&(x.city||"edi")===pc).map(x=>[String(x.time||"").slice(0,5),x.text,"Idea from "+P(x.who).n,"u"+x.id,x]);
   const rows=d.it.map((x,j)=>[x[0],x[1],x[2],(pc==="edi"?"p":"g")+di+"-"+j]).concat(extra).sort((a,b)=>{const t=s=>/^\d/.test(s)?s:s==="AM"?"08:00":"99";return t(a[0]).localeCompare(t(b[0]))});
-  return `<article class="card day"><h3>${d.lab}</h3><div class="sub">${esc(d.sub)}</div>${rows.map(r=>{const Lk=likes(r[3]);return `<div class="it"><time>${esc(r[0])}</time><div><div class="n">${esc(r[1])}</div>${r[2]?`<div class="d">${esc(r[2])}</div>`:""}${r[4]&&r[4].who===me?`<button class="del small" data-delit="${esc(r[4].id)}">remove</button>`:""}</div><button class="like" data-like="${r[3]}" aria-pressed="${my.has(r[3])}">♥ ${Lk.length||""}</button></div>`}).join("")}</article>`}).join("")}
+  return `<article class="card day"><h3>${d.lab}</h3><div class="sub">${esc(d.sub)}</div>${rows.map(r=>{const Lk=likes(r[3]);return `<div class="it"><time>${esc(r[0])}</time><div><div class="n">${esc(r[1])}</div>${r[2]?`<div class="d">${esc(r[2])}</div>`:""}${r[4]&&r[4].who===me?`<button class="del small" data-delit="${esc(r[4].id)}">remove</button>`:""}</div><button class="like" data-like="${esc(r[3])}" aria-pressed="${my.has(r[3])}">♥ ${Lk.length||""}</button></div>`}).join("")}</article>`}).join("")}
 $$("[data-pc]").forEach(b=>b.addEventListener("click",()=>{pc=b.dataset.pc;ls.set("pc",pc);renderPlan()}));
 $("#days").addEventListener("click",e=>{const b=e.target.closest("[data-like]");if(b){const s=new Set(mine().likes||[]);s.has(b.dataset.like)?s.delete(b.dataset.like):s.add(b.dataset.like);saveMine({likes:[...s]});return}const d=e.target.closest("[data-delit]");if(d)delDoc("itin",d.dataset.delit)});
 $("#addIt").addEventListener("submit",e=>{e.preventDefault();const t=$("#itText").value.trim();if(!t)return;addDoc("itin",{city:pc,day:+$("#itDay").value,time:$("#itTime").value.trim().slice(0,5),text:t.slice(0,80)});$("#itText").value="";$("#itTime").value=""});
@@ -1145,13 +1145,13 @@ function sheetDB(url,key,onStatus){let rows=[],last="",warned=false;const subs=[
  st("connecting");
  async function pull(){try{const r=await fetch(url+"?key="+encodeURIComponent(key)+"&t="+Date.now());const j=await r.json();if(!j.ok)throw {code:"permission_denied"};warned=false;st("ok");const sig=JSON.stringify(j.rows);if(sig!==last){last=sig;rows=j.rows;emit()}}catch(e){bad(e)}}
  async function push(b){const r=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({...b,key})});const j=await r.json();if(!j.ok)throw {code:j.err==="key"?"permission_denied":"x"};st("ok");setTimeout(pull,400);return j}
- const put=(c,id,d)=>{rows=rows.filter(x=>!(x.col===c&&x.id===id));rows.push({col:c,id,data:d});emit();return push({op:"set",col:c,id,data:d})};
+ const put=(c,id,d)=>{rows=rows.filter(x=>!(x.col===c&&x.id===id));rows.push({col:c,id,data:d});emit();return push({op:"set",col:c,id,data:d}).catch(e=>{last="";pull();throw e})};
  pull();setInterval(()=>{if(!document.hidden)pull()},7000);addEventListener("focus",pull);
  /* one row asked for by name: used for a shared walk's route, which is too heavy to ride along in every refresh */
  const get=async(c,id)=>{const r=await fetch(url+"?key="+encodeURIComponent(key)+"&col="+encodeURIComponent(c)+"&id="+encodeURIComponent(id)+"&t="+Date.now());const j=await r.json();if(!j.ok)throw {code:"permission_denied"};const row=(j.rows||[]).find(x=>x.col===c&&x.id===id);return row?row.data:null};
  const quiet=(c,id,d)=>push({op:"set",col:c,id,data:d});
  return {get,quiet,collection:c=>({onSnapshot(cb,err){subs.push({c,cb});if(err)errs.push(err);cb(col(c))},add:d=>put(c,"s"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),d)}),
-  doc:p=>{const [c,id]=p.split("/");return {set:d=>put(c,id,d),delete:()=>{rows=rows.filter(x=>!(x.col===c&&x.id===id));emit();return push({op:"del",col:c,id})},onSnapshot(cb,err){subs.push({dc:c,id,cb});if(err)errs.push(err);cb(one(c,id))}}}}}
+  doc:p=>{const [c,id]=p.split("/");return {set:d=>put(c,id,d),delete:()=>{rows=rows.filter(x=>!(x.col===c&&x.id===id));emit();return push({op:"del",col:c,id}).catch(e=>{last="";pull();throw e})},onSnapshot(cb,err){subs.push({dc:c,id,cb});if(err)errs.push(err);cb(one(c,id))}}}}}
 
 /* ---------- ride transition ---------- */
 const RM=matchMedia("(prefers-reduced-motion: reduce)");
@@ -1186,7 +1186,7 @@ const TRIPV=["home","transport","stay","itin","kitty","archive"];
 let walksOn=false;
 /* what Walks may ask of the rest of the app: who I am, our own places (only known once the passcode unlocked them), and the group's shared walks */
 const WALKHOST={toast:t=>toast(t),me:()=>me,who:id=>{const p=people().find(x=>x.id===id);return p?p.n:""},
- places(){const out=[];if(!TIX||!TIX.stays)return out;for(const c of ["gla","edi"]){const P=TIX.stays[c];if(!P)continue;const m=String(P.map||"").match(/(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})/)||String(P.map||"").match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);const first=String(P.addr||"").split(",")[0].trim().toLowerCase();out.push({name:"our Airbnb",lat:m?+m[1]:null,lon:m?+m[2]:null,match:first.length>5?first:""})}return out},
+ places(){const out=[];if(!TIX||!TIX.stays)return out;for(const [c,city] of [["gla","Glasgow"],["edi","Edinburgh"]]){const P=TIX.stays[c];if(!P)continue;const s=String(P.map||""),m=s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||s.match(/@(-?\d{1,2}\.\d{3,}),(-?\d{1,3}\.\d{3,})/)||s.match(/[?&](?:q|query|ll|destination)=(-?\d{1,2}\.\d{3,})(?:,|%2C)(-?\d{1,3}\.\d{3,})/);out.push({key:c,city,name:"our Airbnb",addr:String(P.addr||""),lat:m?+m[1]:null,lon:m?+m[2]:null})}return out},
  group:{ready:()=>!!db,list:()=>S.walks||[],setIndex:(id,d)=>db.doc("walks/"+id).set(d),del:async id=>{await db.doc("walks/"+id).delete();if(db.quiet)await db.doc("walkdata/"+id).delete().catch(()=>{})},
   setBody:(id,d)=>db.quiet?db.quiet("walkdata",id,d):db.doc("walkdata/"+id).set(d),body:id=>db.get?db.get("walkdata",id):Promise.reject({code:"x"})}};
 function loadWalks(){if(walksOn)return;walksOn=true;const add=(tag,attrs)=>new Promise((ok,no)=>{const e=document.createElement(tag);Object.assign(e,attrs);e.onload=ok;e.onerror=no;document.head.append(e)});
