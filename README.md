@@ -36,15 +36,19 @@ Everything about the Scotland trip lives here, under its own row of tabs.
 ### Walks
 Search where you're going and it finds a way on foot that passes the best views and historic buildings without wandering too far. A walk has two lives:
 
+Walks opens on a list of your **saved walks**, with one big **＋ Make a new walk** button. An open walk always shows **‹ Walks** and **＋ New** at the top.
+
 **1. Making it (online, takes a little while, done once).**
 - Search a start and an end on the live OpenStreetMap, or tap the map.
 - Pick how far you may wander: straight there, a little detour (up to 25% longer), scenic (50%) or the long way round (twice as long). Pick what pulls the route: views, historic buildings, parks and water.
-- A loading bar and a short running list say what is happening. It downloads the streets and sights, chooses the route, fetches the buildings along it, and collects each sight's story and photo.
+- A loading bar and a short running list say what is happening. It downloads the streets and sights, chooses the route, fetches the buildings along it and a simpler map of the wider surroundings, and collects each sight's story and photo.
 
 **2. Using it (saved on the phone, instant, works with no signal).**
-- Every walk is kept under **Saved walks** with everything inside it: the route, the sights, their stories and photos, and a small map of its own surroundings.
-- That map is drawn on the phone from the saved streets, parks, water and buildings, in the app's own colours. Nothing is downloaded while you look at it, so panning and zooming stay light.
-- Tap any numbered sight for its story: the opening of its Wikipedia article, plus facts from the map (when it was built, who designed it, whether it is listed). **Follow me** shows where you are, **Save GPX** exports the route.
+- Every walk is saved with everything inside it: the route, the sights, their stories and photos, a detailed map of its own area and a simpler one (main roads, parks, water) around that.
+- That map is drawn on the phone in the app's own colours. Nothing is downloaded while you look at it, so panning and zooming stay light and no part of the screen waits to load.
+- The walk's card comes in three sizes. **Small**: a strip at the bottom, so the map and your position stay in view. **Half**: the list of sights. **Full**: a sight's whole story. Tap the strip or drag it to change size.
+- Tap a number on the map for a small card about that sight (photo, a line of its story, arrows to the next one); **Read the story** opens the big one: the opening of its Wikipedia article, plus facts from the map (when it was built, who designed it, whether it is listed).
+- **Start walking** (or ◎) keeps you in the middle of the map, and the strip says how far is left and which sight comes next. Drag the map and it stops following; ◎ brings it back. **GPX** exports the route.
 
 No Google and no API key. Everything comes from OpenStreetMap:
 - place search: [Photon](https://photon.komoot.io) (Nominatim as a fallback);
