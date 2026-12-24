@@ -3,11 +3,10 @@
 body.in-walks{overflow:hidden}
 .wk{position:fixed;left:0;right:0;top:0;bottom:0;z-index:5;overflow:hidden;background:#E6D6C6;--peek:150px}
 #wkMap{position:absolute;inset:0;z-index:1;background:#EADBCB}
-/* warm the map so it sits inside the app's browns: one filter on the tile layer only, the route and pins stay crisp */
-.wk .leaflet-tile-pane{filter:sepia(.3) saturate(.85) brightness(1.02)}
+/* no filters or blending on the map: saved walks are drawn in the app's own colours, so nothing needs tinting */
 .wk-fade{position:absolute;left:0;right:0;z-index:2;pointer-events:none}
 .wk-fade.t{top:0;height:150px;background:linear-gradient(180deg,rgba(78,54,40,.38),rgba(78,54,40,0))}
-.wk-fade.b{bottom:0;height:120px;background:linear-gradient(0deg,rgba(78,54,40,.3),rgba(78,54,40,0))}
+.wk[data-mode=view] .wk-fade.t{height:110px;background:linear-gradient(180deg,rgba(78,54,40,.22),rgba(78,54,40,0))}
 .wk-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
 .wk-col{position:absolute;z-index:3;left:16px;top:16px;bottom:16px;width:410px;display:flex;flex-direction:column;gap:12px;pointer-events:none}
@@ -16,6 +15,9 @@ body.in-walks{overflow:hidden}
 /* ---- search card ---- */
 .wk-top{background:var(--g-card);border:1px solid var(--line);border-radius:20px;box-shadow:0 10px 30px -12px rgba(43,31,24,.55);padding:12px;display:grid;gap:10px;flex:none}
 .wk-form{display:grid;gap:10px}
+.wk-formhead{display:flex;justify-content:space-between;align-items:center;font:700 13px Figtree,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--ink2)}
+.wk-link{border:0;background:none;color:var(--red);font:700 14px Figtree,sans-serif;text-decoration:underline;cursor:pointer;min-height:32px;text-transform:none;letter-spacing:0}
+.wk-hint{margin:0;font-size:12.5px;line-height:1.45;color:var(--ink2)}
 .wk-ends{display:flex;gap:10px;align-items:stretch}
 .wk-rail{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:14px;flex:none;padding:14px 0}
 .wk-rail i{width:12px;height:12px;border-radius:50%;flex:none}
@@ -78,6 +80,12 @@ body.in-walks{overflow:hidden}
 .wk-list li button:hover,.wk-list li button:focus-visible{background:var(--card2)}
 .wk-li{flex:1;display:grid;min-width:0}.wk-li b{font-weight:700}.wk-li span{font-size:13.5px;color:var(--ink2)}
 .wk-chev{color:#B49A84;font-size:22px}
+.wk-sum.lib .wk-big b{font-size:26px}
+.wk-sum.lib .wk-acts:empty{display:none}
+.wk-saved{display:flex;align-items:center;gap:4px;border-radius:14px}
+.wk-saved.on{background:var(--card2);box-shadow:inset 3px 0 0 var(--red)}
+.wk-saved>button:first-child{flex:1;padding-left:12px}
+.wk-list li .wk-del{flex:none;width:44px;min-height:44px;justify-content:center;color:var(--ink2);font-size:15px;border-radius:50%}
 .wk-none{margin:6px;color:var(--ink2);font-size:14.5px}
 .wk-foot{margin:14px 6px 0;font-size:12.5px;line-height:1.5;color:var(--ink2)}
 .wk-pin,.wk-num{display:grid;place-items:center;border-radius:50%;color:#fff;font:800 13px Gabarito,Figtree,sans-serif;border:2px solid #FFFCF8;box-shadow:0 2px 6px rgba(43,31,24,.45)}
@@ -141,6 +149,6 @@ body.in-walks{overflow:hidden}
  .wk[data-sheet=open] .wk-fab,.wk[data-sheet=open] .wk-top{display:none}
  .wk[data-sheet=peek] .leaflet-bottom{bottom:var(--peek)}
  .wk .leaflet-control-zoom{display:none}
- .wk-fade.b{display:none}
+ .wk-hint{display:none}
 }
 @media (prefers-reduced-motion:reduce){.wk-sheet,.wk-track i{transition:none}#wkSteps li::before{animation:none}}

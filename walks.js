@@ -11,6 +11,8 @@
    4. The best sights that fit inside the detour budget are picked and ordered with an exact
       subset search, and the route is forced through them (hard stops).
    5. Steps 2 to 4 run in a Web Worker (this same file), so the map stays smooth while it thinks.
+   6. The finished walk is saved on the phone with a small vector map of its surroundings, the buildings along it
+      and each sight's story. Opening a saved walk needs no network: the map is drawn here, in the app's colours.
    Map tiles are © OpenStreetMap contributors. */
 (function (root) {
 "use strict";
@@ -70,6 +72,10 @@ const WAY_FACTOR = {
   tertiary: 1.12, tertiary_link: 1.12, secondary: 1.22, secondary_link: 1.22,
   primary: 1.32, primary_link: 1.32, trunk: 1.6, trunk_link: 1.6
 };
+
+/* How each kind of street is drawn on the saved map: 0 main road, 1 street, 2 pedestrian street, 3 path, 4 steps. */
+const WAY_CLASS = { primary: 0, primary_link: 0, secondary: 0, secondary_link: 0, tertiary: 0, tertiary_link: 0, trunk: 0, trunk_link: 0,
+  pedestrian: 2, footway: 3, path: 3, track: 3, bridleway: 3, cycleway: 3, steps: 4 };
 
 const BIG_HISTORIC = new Set(["castle", "fort", "fortress", "palace", "citywalls", "city_gate", "monastery", "archaeological_site", "ruins", "monument", "temple", "mosque", "church", "cathedral", "tower", "bridge", "manor", "ship", "aqueduct", "fountain", "abbey", "kraton", "candi", "pagoda", "shrine", "stupa", "castle_wall", "battlefield", "lighthouse", "windmill", "watermill"]);
 const SMALL_HISTORIC = new Set(["wayside_cross", "wayside_shrine", "boundary_stone", "milestone", "cannon", "tomb", "stone", "pillory", "street_lamp", "anchor", "bomb_crater", "razed", "cattle_crush"]);
@@ -151,11 +157,12 @@ function buildWorld(json, bb) {
   /* --- graph --- */
   const idx = new Map(), lat = [], lon = [];
   const get = id => { let i = idx.get(id); if (i === undefined) { const n = nodeLL.get(id); if (!n) return -1; i = lat.length; idx.set(id, i); lat.push(n.lat); lon.push(n.lon); } return i; };
-  const eu = [], ev = [], ef = [];
+  const eu = [], ev = [], ef = [], ways = [];
   for (const w of roads) {
-    const f = WAY_FACTOR[w.tags.highway] != null ? WAY_FACTOR[w.tags.highway] : 1.05;
+    const hw = w.tags.highway, f = WAY_FACTOR[hw] != null ? WAY_FACTOR[hw] : 1.05, ix = [];
     let prev = -1;
-    for (const id of w.nodes) { const i = get(id); if (i < 0) { prev = -1; continue; } if (prev >= 0 && prev !== i) { eu.push(prev); ev.push(i); ef.push(f); } prev = i; }
+    for (const id of w.nodes) { const i = get(id); if (i < 0) { prev = -1; continue; } ix.push(i); if (prev >= 0 && prev !== i) { eu.push(prev); ev.push(i); ef.push(f); } prev = i; }
+    if (ix.length > 1) ways.push({ c: WAY_CLASS[hw] != null ? WAY_CLASS[hw] : 1, n: w.tags["name:en"] || w.tags.name || "", ix });
   }
   const N = lat.length, M = eu.length;
   const LAT = Float64Array.from(lat), LON = Float64Array.from(lon);
@@ -258,7 +265,7 @@ function buildWorld(json, bb) {
     if (prefs.green && heatGreen[k] > h) h = heatGreen[k];
     return h;
   }
-  return { N, M, LAT, LON, start, to, len, fac, nearest, pois: kept, heatAt, bb };
+  return { N, M, LAT, LON, start, to, len, fac, nearest, pois: kept, heatAt, bb, ways, areas };
 }
 
 function dijkstra(W, src, cost) {
@@ -374,7 +381,56 @@ function toGpx(name, coords, sights) {
     `<trk><name>${x(name)}</name><trkseg>\n` + coords.map(c => `<trkpt lat="${c[0].toFixed(6)}" lon="${c[1].toFixed(6)}"/>`).join("\n") + `\n</trkseg></trk>\n</gpx>\n`;
 }
 
-const engine = { hav, bboxFor, bboxContains, buildQuery, scorePoi, buildWorld, dijkstra, plan, toGpx, WALK_MPM, MAX_CROW };
+/* ---- the saved map ----
+   A walk keeps a small vector map of its own surroundings, cut from the OpenStreetMap data already downloaded.
+   Coordinates are stored as Web Mercator offsets from the top-left corner (whole world = 1), ready to draw. */
+const mercX = lon => (lon + 180) / 360;
+const mercY = lat => { const s = Math.sin(lat * RAD); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
+function packBox(W, coords) {
+  let s = 90, n = -90, w = 180, e = -180;
+  for (const c of coords) { if (c[0] < s) s = c[0]; if (c[0] > n) n = c[0]; if (c[1] < w) w = c[1]; if (c[1] > e) e = c[1]; }
+  const mLat = 320 / 111320, mLon = 320 / (111320 * Math.cos((s + n) / 2 * RAD));
+  s = Math.max(W.bb.s, s - mLat); n = Math.min(W.bb.n, n + mLat); w = Math.max(W.bb.w, w - mLon); e = Math.min(W.bb.e, e + mLon);
+  return { s, n, w, e, km2: (n - s) * 111.32 * (e - w) * 111.32 * Math.cos((s + n) / 2 * RAD) };
+}
+function makePack(W, pb, bld) {
+  const ox = mercX(pb.w), oy = mercY(pb.n), mw = mercX(pb.e) - ox, mh = mercY(pb.s) - oy;
+  const inside = (la, lo) => la >= pb.s && la <= pb.n && lo >= pb.w && lo <= pb.e;
+  const mk = () => ({ off: [0], xy: [], cls: [], name: [] });
+  const push = (L, la, lo) => { L.xy.push(mercX(lo) - ox, mercY(la) - oy); };
+  const close = (L, c, n) => { L.off.push(L.xy.length / 2); L.cls.push(c || 0); L.name.push(n || 0); };
+  const names = [""], nameIx = new Map();
+  const nameOf = t => { if (!t) return 0; let i = nameIx.get(t); if (i === undefined) { if (names.length > 65000) return 0; i = names.length; names.push(t); nameIx.set(t, i); } return i; };
+  /* streets: keep only the stretches inside the box, plus one point beyond each end so lines run off the edge cleanly */
+  const streets = mk();
+  for (const w of W.ways) {
+    const ix = w.ix, n = ix.length; let open = false, count = 0;
+    for (let k = 0; k < n; k++) {
+      const i = ix[k], la = W.LAT[i], lo = W.LON[i], here = inside(la, lo), next = k + 1 < n && inside(W.LAT[ix[k + 1]], W.LON[ix[k + 1]]);
+      if (here || next || (open && count)) { push(streets, la, lo); count++; open = here; if (!here && !next) { if (count > 1) close(streets, w.c, nameOf(w.n)); else streets.xy.length -= 2; count = 0; } }
+    }
+    if (count > 1) close(streets, w.c, nameOf(w.n)); else if (count === 1) streets.xy.length -= 2;
+  }
+  /* parks and water, and buildings when they were fetched */
+  const park = mk(), water = mk(), wline = mk(), bldL = mk();
+  const touches = g => { let s = 90, n = -90, w = 180, e = -180; for (const p of g) { if (p.lat < s) s = p.lat; if (p.lat > n) n = p.lat; if (p.lon < w) w = p.lon; if (p.lon > e) e = p.lon; } return !(n < pb.s || s > pb.n || e < pb.w || w > pb.e); };
+  const add = (L, g) => { for (const p of g) push(L, p.lat, p.lon); close(L); };
+  for (const a of W.areas) {
+    const t = a.tags || {}, isWater = !!(t.waterway || t.natural === "water" || t.natural === "coastline");
+    if (t.natural === "beach") continue;
+    const parts = a.geometry ? [a.geometry] : a.members.filter(m => m.geometry && m.role !== "inner").map(m => m.geometry);
+    for (const g of parts) {
+      if (!g || g.length < 2 || !touches(g)) continue;
+      const closed = g.length > 3 && g[0].lat === g[g.length - 1].lat && g[0].lon === g[g.length - 1].lon;
+      if (isWater) add(closed && !t.waterway ? water : wline, g); else if (closed) add(park, g);
+    }
+  }
+  if (bld) for (const b of bld.elements) if (b.geometry && b.geometry.length > 3 && touches(b.geometry)) add(bldL, b.geometry);
+  const fin = (L, full) => { const o = { off: Uint32Array.from(L.off), xy: Float32Array.from(L.xy) }; if (full) { o.cls = Uint8Array.from(L.cls); o.name = Uint16Array.from(L.name); } return o; };
+  return { v: 1, bb: { s: pb.s, n: pb.n, w: pb.w, e: pb.e }, ox, oy, mw, mh, names, streets: fin(streets, true), park: fin(park), water: fin(water), wline: fin(wline), bld: fin(bldL) };
+}
+
+const engine = { hav, bboxFor, bboxContains, buildQuery, scorePoi, buildWorld, dijkstra, plan, toGpx, packBox, makePack, WALK_MPM, MAX_CROW };
 
 /* ================= services: open data, no keys ================= */
 const OVERPASS = ["https://overpass.private.coffee/api/interpreter", "https://overpass-api.de/api/interpreter", "https://maps.vk.com/osm/tools/overpass/api/interpreter"];
@@ -402,45 +458,63 @@ async function download(url, init, ms, onBytes) {
   } finally { clearTimeout(t); }
 }
 const mb = b => (b / 1048576).toFixed(1) + " MB";
-async function getWorld(bb, step) {
-  const hit = worlds.find(w => bboxContains(w.bb, bb)); if (hit) { step("data", "Streets and sights are already on this phone", 62); return hit; }
-  const q = buildQuery(bb), key = "https://walks.local/area?" + [bb.s, bb.w, bb.n, bb.e].map(x => x.toFixed(4)).join(",");
-  let json = null, cache = null;
-  try { cache = root.caches && await caches.open("ngeng-walk-areas"); const c = cache && await cache.match(key); if (c) { json = await c.json(); step("data", "Found this area saved on the phone", 55); } } catch (e) {}
-  if (!json) {
-    let lastErr = null;
-    for (let i = 0; i < OVERPASS.length && !json; i++) {
-      step("data", i ? "That server is busy, asking another one" : "Asking OpenStreetMap for the streets and sights around you", 14);
-      try {
-        const j = await download(OVERPASS[i], { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" }, body: "data=" + encodeURIComponent(q) }, 50000,
-          got => step("data", "Downloading streets and sights · " + mb(got), 14 + 44 * (1 - Math.exp(-got / 2.2e6))));
-        if (j && Array.isArray(j.elements) && j.elements.length) json = j; else lastErr = new Error("empty");
-      } catch (e) { lastErr = e; }
-    }
-    if (!json) throw lastErr || new Error("no data");
-    try { if (cache) { await cache.put(key, new Response(JSON.stringify(json), { headers: { "Content-Type": "application/json" } })); const ks = await cache.keys(); for (let i = 0; i < ks.length - 5; i++) await cache.delete(ks[i]); } } catch (e) {}
+/* asks the Overpass servers in turn until one answers */
+async function overpass(q, ms, tries, onTry, onBytes) {
+  let lastErr = null;
+  for (let i = 0; i < Math.min(tries, OVERPASS.length); i++) {
+    onTry && onTry(i);
+    try { const j = await download(OVERPASS[i], { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" }, body: "data=" + encodeURIComponent(q) }, ms, onBytes);
+      if (j && Array.isArray(j.elements)) return j; lastErr = new Error("empty"); } catch (e) { lastErr = e; }
   }
-  step("graph", "Joining the streets into a walking network", 64);
+  throw lastErr || new Error("no data");
+}
+async function getWorld(bb, step) {
+  const hit = worlds.find(w => bboxContains(w.bb, bb)); if (hit) { step("data", "Streets and sights are already on this phone", 50); return hit; }
+  const key = "https://walks.local/area?" + [bb.s, bb.w, bb.n, bb.e].map(x => x.toFixed(4)).join(",");
+  let json = null, cache = null;
+  try { cache = root.caches && await caches.open("ngeng-walk-areas");
+    /* any saved area that covers this one will do, not only an exact match */
+    for (const k of cache ? await cache.keys() : []) { const v = (k.url.split("?")[1] || "").split(",").map(Number), kb = { s: v[0], w: v[1], n: v[2], e: v[3] };
+      if (v.length === 4 && bboxContains(kb, bb)) { const c = await cache.match(k); if (c) { json = await c.json(); bb = kb; step("data", "Found this area saved on the phone", 45); break; } } } } catch (e) {}
+  if (!json) {
+    json = await overpass(buildQuery(bb), 50000, 3, i => step("data", i ? "That server is busy, asking another one" : "Asking OpenStreetMap for the streets and sights around you", 12),
+      got => step("data", "Downloading streets and sights · " + mb(got), 12 + 36 * (1 - Math.exp(-got / 2.2e6))));
+    if (!json.elements.length) throw new Error("empty");
+    try { if (cache) { await cache.put(key, new Response(JSON.stringify(json), { headers: { "Content-Type": "application/json" } })); const ks = await cache.keys(); for (let i = 0; i < ks.length - 3; i++) await cache.delete(ks[i]); } } catch (e) {}
+  }
+  step("graph", "Joining the streets into a walking network", 54);
   const W = buildWorld(json, bb); worlds.push(W); if (worlds.length > 2) worlds.shift();
   return W;
 }
 
-/* One planning job. Runs inside a Web Worker when the phone allows it, so the screen never freezes. */
+/* One planning job. Runs inside a Web Worker when the phone allows it, so the screen never freezes.
+   It ends by packing everything a saved walk needs: the route, the sights and a small map of the area. */
 async function job(m, post) {
   const step = (key, text, pct) => post({ id: m.id, type: "step", key, text, pct });
   try {
     const t0 = now(), W = await getWorld(m.bb, step), t1 = now();
-    step("graph", `Read ${W.N.toLocaleString("en-GB")} street corners and ${W.pois.length.toLocaleString("en-GB")} sights`, 74);
-    step("plan", m.ratio <= 1.01 ? "Measuring the shortest way" : "Choosing the loveliest stops inside your detour", 86);
+    step("graph", `Read ${W.N.toLocaleString("en-GB")} street corners and ${W.pois.length.toLocaleString("en-GB")} sights`, 60);
+    step("plan", m.ratio <= 1.01 ? "Measuring the shortest way" : "Choosing the loveliest stops inside your detour", 66);
     const r = plan(W, m.from, m.to, { ratio: m.ratio, prefs: m.prefs }), t2 = now();
     if (r.error || !isFinite(r.direct.len)) { post({ id: m.id, type: "error", code: r.error || "nopath" }); return; }
     const slim = s => s.map(p => ({ id: p.id, lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6), cat: p.cat, kind: p.kind, name: p.name, wikipedia: p.wikipedia, wikidata: p.wikidata, facts: p.facts, at: Math.round(p.at), stop: p.stop, w: p.w }));
     const line = c => c.map(x => [+x[0].toFixed(6), +x[1].toFixed(6)]);
     let sights = r.scenic.sights; if (sights.length > 30) { const keep = new Set(sights.slice().sort((a, b) => (b.stop - a.stop) || (b.w - a.w)).slice(0, 30)); sights = sights.filter(s => keep.has(s)); }
-    step("draw", "Drawing your walk", 96);
+    const pb = packBox(W, r.scenic.coords.concat(r.direct.coords));
+    /* buildings only along the walk itself (within 200 m), so a long walk through a dense centre stays a small download */
+    let bld = null;
+    step("bld", "Fetching the buildings along your walk", 72);
+    try {
+      const pts = []; let last = null;
+      for (const c of r.scenic.coords) if (!last || hav(last[0], last[1], c[0], c[1]) > 70) { pts.push(c[0].toFixed(5) + "," + c[1].toFixed(5)); last = c; }
+      const end = r.scenic.coords[r.scenic.coords.length - 1]; pts.push(end[0].toFixed(5) + "," + end[1].toFixed(5));
+      bld = await overpass(`[out:json][timeout:40];way[building](around:200,${pts.join(",")});out ids geom qt;`, 45000, 2, null, got => step("bld", "Fetching the buildings along your walk · " + mb(got), 72 + 12 * (1 - Math.exp(-got / 2e6))));
+    } catch (e) { step("bld", "The buildings wouldn't download, so the map shows streets, parks and water", 84); }
+    step("map", "Drawing your own map of the area to keep", 88);
+    const pack = makePack(W, pb, bld), t3 = now();
     post({ id: m.id, type: "done", res: { ratio: m.ratio, same: r.scenic === r.direct || Math.abs(r.scenic.len - r.direct.len) < 15,
       direct: { len: r.direct.len, coords: line(r.direct.coords), sights: r.direct.sights.length }, scenic: { len: r.scenic.len, coords: line(r.scenic.coords), sights: slim(sights) },
-      stats: { corners: W.N, streets: W.M, sights: W.pois.length, dataMs: Math.round(t1 - t0), planMs: Math.round(t2 - t1) } } });
+      stats: { corners: W.N, streets: W.M, sights: W.pois.length, dataMs: Math.round(t1 - t0), planMs: Math.round(t2 - t1), packMs: Math.round(t3 - t2), buildings: pack.bld.off.length - 1 }, pack } });
   } catch (e) { post({ id: m.id, type: "error", code: "net" }); }
 }
 
@@ -459,44 +533,151 @@ async function searchPlaces(text, near) {
 }
 
 /* The short story of a place: Wikipedia by its OpenStreetMap tag, else through Wikidata, else the nearest article with a matching name. */
-const stories = new Map();
 const words = s => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter(w => w.length > 2 && !/^(the|and|for|von|der|des|van|saint)$/.test(w));
 async function summary(lang, title) {
   const j = await fetchJson(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, "_"))}`, null, 9000);
   if (!j || j.type === "disambiguation" || !j.extract) return null;
-  return { title: j.title, text: j.extract, desc: j.description || "", img: j.thumbnail ? j.thumbnail.source : "", url: j.content_urls && j.content_urls.mobile ? j.content_urls.mobile.page : `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title)}`, lang };
+  return { title: j.title, text: j.extract, img: j.thumbnail ? j.thumbnail.source : "", url: j.content_urls && j.content_urls.mobile ? j.content_urls.mobile.page : `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title)}` };
 }
-function story(p) {
-  if (stories.has(p.id)) return stories.get(p.id);
-  const run = (async () => {
-    try {
-      const m = /^([a-z-]{2,12}):(.+)$/.exec(p.wikipedia || "");
-      if (m) { const s = await summary(m[1], m[2]); if (s) return s; }
-      if (/^Q\d+$/.test(p.wikidata || "")) {
-        const j = await fetchJson(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${p.wikidata}&props=sitelinks&format=json&origin=*`, null, 9000);
-        const sl = j && j.entities && j.entities[p.wikidata] && j.entities[p.wikidata].sitelinks || {};
-        const k = sl.enwiki ? "enwiki" : Object.keys(sl).find(x => /^[a-z]{2,3}wiki$/.test(x));
-        if (k) { const s = await summary(k.replace(/wiki$/, ""), sl[k].title); if (s) return s; }
+/* returns {title,text,img,url}, or {none:true} when nothing is written about it; throws when the network fails */
+async function story(p) {
+  const m = /^([a-z-]{2,12}):(.+)$/.exec(p.wikipedia || "");
+  if (m) { const s = await summary(m[1], m[2]); if (s) return s; }
+  if (/^Q\d+$/.test(p.wikidata || "")) {
+    const j = await fetchJson(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${p.wikidata}&props=sitelinks&format=json&origin=*`, null, 9000);
+    const sl = j && j.entities && j.entities[p.wikidata] && j.entities[p.wikidata].sitelinks || {};
+    const k = sl.enwiki ? "enwiki" : Object.keys(sl).find(x => /^[a-z]{2,3}wiki$/.test(x));
+    if (k) { const s = await summary(k.replace(/wiki$/, ""), sl[k].title); if (s) return s; }
+  }
+  if (p.name) {
+    const j = await fetchJson(`https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${p.lat}%7C${p.lon}&gsradius=250&gslimit=8&format=json&origin=*`, null, 9000);
+    const want = words(p.name), hits = j && j.query && j.query.geosearch || [];
+    const best = want.length && hits.find(h => { const have = new Set(words(h.title)); return want.filter(w => have.has(w)).length / want.length >= 0.6; });
+    if (best) { const s = await summary("en", best.title); if (s) return s; }
+  }
+  return { none: true };
+}
+/* keeps a small copy of the photo inside the saved walk, so it shows with no signal */
+async function inlineImage(url) {
+  try { const r = await fetch(url); if (!r.ok) return ""; const b = await r.blob(); if (b.size > 120000 || !/^image\//.test(b.type)) return "";
+    return await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = () => res(""); fr.readAsDataURL(b); }); } catch (e) { return ""; }
+}
+/* gathers every sight's story once, when the walk is made */
+async function collectStories(sights, onOne) {
+  let next = 0, done = 0;
+  const one = async () => { for (;;) { const i = next++; if (i >= sights.length) return; const p = sights[i];
+    try { const s = await story(p); if (s.img) { s.img = await inlineImage(s.img); } p.story = s; } catch (e) { /* left empty: fetched later on tap */ }
+    onOne(++done, sights.length); } };
+  await Promise.all([one(), one(), one()]);
+}
+
+/* ================= saved walks: kept in the phone's own database ================= */
+const DB = {
+  open() { return this.p || (this.p = new Promise((res, rej) => { const r = indexedDB.open("ngeng-walks", 1); r.onupgradeneeded = () => { r.result.createObjectStore("meta", { keyPath: "id" }); r.result.createObjectStore("walk", { keyPath: "id" }); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); },
+  async tx(stores, mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction(stores, mode); let out; t.oncomplete = () => res(out); t.onerror = t.onabort = () => rej(t.error); fn(t, v => { out = v; }); }); },
+  list() { return this.tx(["meta"], "readonly", (t, set) => { const r = t.objectStore("meta").getAll(); r.onsuccess = () => set(r.result.sort((a, b) => b.created - a.created)); }).catch(() => []); },
+  get(id) { return this.tx(["walk"], "readonly", (t, set) => { const r = t.objectStore("walk").get(id); r.onsuccess = () => set(r.result || null); }).catch(() => null); },
+  put(walk, meta) { return this.tx(["meta", "walk"], "readwrite", t => { t.objectStore("walk").put(walk); if (meta) t.objectStore("meta").put(meta); }); },
+  del(id) { return this.tx(["meta", "walk"], "readwrite", t => { t.objectStore("walk").delete(id); t.objectStore("meta").delete(id); }); }
+};
+function packBytes(w) { let n = 0; const p = w.pack; for (const k of ["streets", "bld", "park", "water", "wline"]) for (const a of Object.values(p[k])) if (a && a.byteLength) n += a.byteLength; try { n += JSON.stringify(w.res).length + JSON.stringify(p.names).length; } catch (e) {} return n; }
+
+/* ================= the saved map: drawn on the phone from the packed streets, in the app's colours ================= */
+const PAPER = { land: "#F4EADF", out: "#EDE0D2", park: "#D3DAB9", water: "#B9CFD6", bld: "#E5D3C1", bldLine: "#D2BBA5", casing: "#C9B19C", road: "#FFFDF9", major: "#FFF6E6", path: "#A98C75", steps: "#8A2E3A", text: "#5E4A3E", halo: "#FFFCF8" };
+function paperLayer(L, pack) {
+  const CELL = 1 / 131072; /* a zoom-17 tile, about 150 m in Scotland */
+  const gx = Math.max(1, Math.ceil(pack.mw / CELL)), gy = Math.max(1, Math.ceil(pack.mh / CELL));
+  function index(layer) { /* which features touch which grid cell */
+    const n = layer.off.length - 1, cells = new Map(), xy = layer.xy, off = layer.off;
+    for (let i = 0; i < n; i++) { let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (let k = off[i]; k < off[i + 1]; k++) { const x = xy[2 * k], y = xy[2 * k + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const a = Math.max(0, Math.floor(x0 / CELL)), b = Math.min(gx - 1, Math.floor(x1 / CELL)), c = Math.max(0, Math.floor(y0 / CELL)), d = Math.min(gy - 1, Math.floor(y1 / CELL));
+      for (let y = c; y <= d; y++) for (let x = a; x <= b; x++) { const key = y * gx + x; let l = cells.get(key); if (!l) cells.set(key, l = []); l.push(i); } }
+    return { layer, cells, seen: new Int32Array(n), stamp: 0 };
+  }
+  const IX = { park: index(pack.park), water: index(pack.water), wline: index(pack.wline), bld: index(pack.bld), streets: index(pack.streets) };
+  function query(ix, x0, y0, x1, y1) { /* feature numbers inside a box given in map units */
+    const out = [], a = Math.max(0, Math.floor(x0 / CELL)), b = Math.min(gx - 1, Math.floor(x1 / CELL)), c = Math.max(0, Math.floor(y0 / CELL)), d = Math.min(gy - 1, Math.floor(y1 / CELL)); const st = ++ix.stamp;
+    for (let y = c; y <= d; y++) for (let x = a; x <= b; x++) { const l = ix.cells.get(y * gx + x); if (l) for (const i of l) if (ix.seen[i] !== st) { ix.seen[i] = st; out.push(i); } }
+    return out;
+  }
+  /* street names: placed once per zoom, the same for every tile, so labels never clash or jump */
+  const labelCache = new Map();
+  function labels(z) {
+    if (labelCache.has(z)) return labelCache.get(z);
+    const S = 256 * Math.pow(2, z), st = pack.streets, n = st.off.length - 1, cand = [];
+    for (let i = 0; i < n; i++) { const nm = st.name[i]; if (!nm || st.cls[i] > 2) continue; let len = 0; const a = st.off[i], b = st.off[i + 1];
+      for (let k = a + 1; k < b; k++) len += Math.hypot(st.xy[2 * k] - st.xy[2 * k - 2], st.xy[2 * k + 1] - st.xy[2 * k - 1]);
+      const text = pack.names[nm], tw = text.length * 6.4 + 8; if (len * S < tw) continue; cand.push({ i, len, tw, text, cls: st.cls[i] }); }
+    cand.sort((p, q) => p.cls - q.cls || q.len - p.len);
+    const placed = [], grid = new Map(), byName = new Map(), tiles = new Map();
+    for (const c of cand) {
+      const a = st.off[c.i], b = st.off[c.i + 1]; let run = 0, half = c.len / 2, cx = 0, cy = 0, ang = 0;
+      for (let k = a + 1; k < b; k++) { const dx = st.xy[2 * k] - st.xy[2 * k - 2], dy = st.xy[2 * k + 1] - st.xy[2 * k - 1], d = Math.hypot(dx, dy); if (run + d >= half && d > 0) { const f = (half - run) / d; cx = (st.xy[2 * k - 2] + dx * f) * S; cy = (st.xy[2 * k - 1] + dy * f) * S; ang = Math.atan2(dy, dx); break; } run += d; }
+      if (ang > Math.PI / 2) ang -= Math.PI; else if (ang < -Math.PI / 2) ang += Math.PI;
+      const r = c.tw / 2, hw = Math.abs(Math.cos(ang)) * r + 8, hh = Math.abs(Math.sin(ang)) * r + 8;
+      const same = byName.get(c.text); if (same && same.some(p => Math.hypot(p.x - cx, p.y - cy) < 380)) continue;
+      const k0 = Math.floor((cx - hw) / 96), k1 = Math.floor((cx + hw) / 96), l0 = Math.floor((cy - hh) / 96), l1 = Math.floor((cy + hh) / 96); let clash = false;
+      for (let y = l0; y <= l1 && !clash; y++) for (let x = k0; x <= k1 && !clash; x++) { const g = grid.get(x + ":" + y); if (g) for (const p of g) if (Math.abs(p.x - cx) < p.hw + hw && Math.abs(p.y - cy) < p.hh + hh) { clash = true; break; } }
+      if (clash) continue;
+      const lab = { x: cx, y: cy, hw, hh, ang, text: c.text, big: c.cls === 0 }; placed.push(lab);
+      for (let y = l0; y <= l1; y++) for (let x = k0; x <= k1; x++) { const key = x + ":" + y; let g = grid.get(key); if (!g) grid.set(key, g = []); g.push(lab); }
+      if (same) same.push(lab); else byName.set(c.text, [lab]);
+    }
+    /* file each label under every 256 px tile it touches (map-pixel space, measured from the pack's corner) */
+    for (const lab of placed) for (let y = Math.floor((lab.y - lab.hh) / 256); y <= Math.floor((lab.y + lab.hh) / 256); y++) for (let x = Math.floor((lab.x - lab.hw) / 256); x <= Math.floor((lab.x + lab.hw) / 256); x++) { const key = x + ":" + y; let t = tiles.get(key); if (!t) tiles.set(key, t = []); t.push(lab); }
+    labelCache.set(z, tiles); if (labelCache.size > 4) labelCache.delete(labelCache.keys().next().value);
+    return tiles;
+  }
+  function draw(ctx, co, size, dpr) {
+    const z = co.z, S = 256 * Math.pow(2, z), bx = pack.ox * S - co.x * size, by = pack.oy * S - co.y * size; /* where the pack's corner sits, in this tile's pixels */
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = PAPER.out; ctx.fillRect(0, 0, size, size);
+    const x0 = (-bx - 24) / S, y0 = (-by - 24) / S, x1 = (size - bx + 24) / S, y1 = (size - by + 24) / S;
+    if (x1 < 0 || y1 < 0 || x0 > pack.mw || y0 > pack.mh) return;
+    ctx.fillStyle = PAPER.land; ctx.fillRect(Math.max(0, bx), Math.max(0, by), Math.min(size, bx + pack.mw * S) - Math.max(0, bx), Math.min(size, by + pack.mh * S) - Math.max(0, by));
+    const trace = (layer, ids, close) => { const xy = layer.xy, off = layer.off; ctx.beginPath(); for (const i of ids) { const a = off[i], b = off[i + 1]; ctx.moveTo(bx + xy[2 * a] * S, by + xy[2 * a + 1] * S); for (let k = a + 1; k < b; k++) ctx.lineTo(bx + xy[2 * k] * S, by + xy[2 * k + 1] * S); if (close) ctx.closePath(); } };
+    const f = Math.pow(2, z - 16), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    ctx.lineJoin = ctx.lineCap = "round";
+    let ids = query(IX.park, x0, y0, x1, y1); if (ids.length) { trace(pack.park, ids, true); ctx.fillStyle = PAPER.park; ctx.fill(); }
+    ids = query(IX.water, x0, y0, x1, y1); if (ids.length) { trace(pack.water, ids, true); ctx.fillStyle = PAPER.water; ctx.fill(); }
+    ids = query(IX.wline, x0, y0, x1, y1); if (ids.length) { trace(pack.wline, ids, false); ctx.strokeStyle = PAPER.water; ctx.lineWidth = cl(5 * f, 1.5, 26); ctx.stroke(); }
+    if (z >= 15) { ids = query(IX.bld, x0, y0, x1, y1); if (ids.length) { trace(pack.bld, ids, true); ctx.fillStyle = PAPER.bld; ctx.fill(); if (z >= 17) { ctx.strokeStyle = PAPER.bldLine; ctx.lineWidth = 1; ctx.stroke(); } } }
+    ids = query(IX.streets, x0, y0, x1, y1);
+    if (ids.length) {
+      const by5 = [[], [], [], [], []], cls = pack.streets.cls; for (const i of ids) by5[cls[i]].push(i);
+      const W = [cl(7.5 * f, 2.2, 26), cl(4.8 * f, 1.3, 18), cl(4.2 * f, 1.2, 16)];
+      if (z >= 14) for (const c of [2, 1, 0]) if (by5[c].length) { trace(pack.streets, by5[c], false); ctx.strokeStyle = PAPER.casing; ctx.lineWidth = W[c] + (z >= 16 ? 2.4 : 1.4); ctx.stroke(); }
+      for (const c of [2, 1, 0]) if (by5[c].length) { trace(pack.streets, by5[c], false); ctx.strokeStyle = c === 0 ? PAPER.major : PAPER.road; ctx.lineWidth = W[c]; ctx.stroke(); }
+      if (z >= 15) {
+        ctx.lineCap = "butt";
+        if (by5[3].length) { trace(pack.streets, by5[3], false); ctx.strokeStyle = PAPER.path; ctx.lineWidth = cl(1.3 * f, 1, 3); ctx.setLineDash([cl(5 * f, 3, 10), cl(3.5 * f, 2, 7)]); ctx.stroke(); }
+        if (by5[4].length) { trace(pack.streets, by5[4], false); ctx.strokeStyle = PAPER.steps; ctx.lineWidth = cl(3 * f, 1.5, 7); ctx.setLineDash([1.5, 2]); ctx.stroke(); }
+        ctx.setLineDash([]); ctx.lineCap = "round";
       }
-      if (p.name) {
-        const j = await fetchJson(`https://en.wikipedia.org/w/api.php?action=query&list=geosearch&gscoord=${p.lat}%7C${p.lon}&gsradius=250&gslimit=8&format=json&origin=*`, null, 9000);
-        const want = words(p.name), hits = j && j.query && j.query.geosearch || [];
-        const best = want.length && hits.find(h => { const have = new Set(words(h.title)); return want.filter(w => have.has(w)).length / want.length >= 0.6; });
-        if (best) { const s = await summary("en", best.title); if (s) return s; }
+    }
+    if (z >= 16) {
+      /* labels live in map-pixel space measured from the pack corner; this tile covers [-bx, -bx+size) there */
+      const tiles = labels(z), seen = new Set();
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineWidth = 3; ctx.strokeStyle = PAPER.halo; ctx.fillStyle = PAPER.text;
+      for (let ty = Math.floor(-by / 256); ty <= Math.floor((-by + size) / 256); ty++) for (let tx = Math.floor(-bx / 256); tx <= Math.floor((-bx + size) / 256); tx++) {
+        const list = tiles.get(tx + ":" + ty); if (!list) continue;
+        for (const lab of list) { if (seen.has(lab)) continue; seen.add(lab); ctx.save(); ctx.translate(bx + lab.x, by + lab.y); ctx.rotate(lab.ang); ctx.font = (lab.big ? "700 12px" : "600 11px") + " Figtree,system-ui,sans-serif"; ctx.strokeText(lab.text, 0, 0); ctx.fillText(lab.text, 0, 0); ctx.restore(); }
       }
-    } catch (e) { stories.delete(p.id); return { failed: true }; }
-    return null;
-  })();
-  stories.set(p.id, run); return run;
+    }
+  }
+  const Layer = L.GridLayer.extend({ createTile(co) { const c = document.createElement("canvas"), s = this.getTileSize().x, dpr = Math.min(2, root.devicePixelRatio || 1); c.width = c.height = s * dpr; draw(c.getContext("2d"), co, s, dpr); return c; } });
+  return new Layer({ minZoom: 12, maxZoom: 19, keepBuffer: 2, attribution: 'Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' });
 }
 
 /* ================= interface ================= */
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const km = m => m < 950 ? Math.round(m / 10) * 10 + " m" : (m / 1000).toFixed(1) + " km";
 const mins = m => { const t = Math.max(1, Math.round(m / WALK_MPM)); return t < 60 ? t + " min" : Math.floor(t / 60) + " h" + (t % 60 ? " " + t % 60 + " min" : ""); };
+const short = s => String(s || "").split(", ")[0];
 const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem("ngeng2-" + k)); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("ngeng2-" + k, JSON.stringify(v)); } catch (e) {} } };
 const LEVELS = [{ r: 1, n: "Straight there", s: "Shortest" }, { r: 1.25, n: "A little detour", s: "+25%" }, { r: 1.5, n: "Scenic", s: "+50%" }, { r: 2, n: "The long way round", s: "×2" }];
-const CATS = { vista: { c: "#3F5A2E", g: "linear-gradient(135deg,#2F3D22,#4E5E33)", n: "View" }, historic: { c: "#8A2E3A", g: "linear-gradient(135deg,#5A1822,#8A2E3A)", n: "Historic" }, sight: { c: "#6B4E3D", g: "linear-gradient(135deg,#4E3628,#8E6B57)", n: "Sight" } };
+const CATS = { vista: { g: "linear-gradient(135deg,#2F3D22,#4E5E33)", n: "View" }, historic: { g: "linear-gradient(135deg,#5A1822,#8A2E3A)", n: "Historic" }, sight: { g: "linear-gradient(135deg,#4E3628,#8E6B57)", n: "Sight" } };
 const SCRIPT = typeof document !== "undefined" && document.currentScript ? document.currentScript.src : "walks.js";
 
 let worker = null, jobSeq = 0; const pending = new Map();
@@ -512,21 +693,23 @@ function runJob(m, onStep) {
   });
 }
 
-const UI = { map: null, el: null, from: null, to: null, ratio: 1.5, prefs: { vista: true, historic: true, green: true }, result: null, busy: false, watch: null, following: false, toast: t => {} };
+const UI = { map: null, el: null, mode: "", from: null, to: null, ratio: 1.5, prefs: { vista: true, historic: true, green: true }, walk: null, metas: [], busy: false, watch: null, following: false, toast: t => {} };
 
 function mount(el, host) {
   UI.el = el; if (host && host.toast) UI.toast = host.toast;
   const saved = store.get("walk", {});
   if (saved.ratio) UI.ratio = saved.ratio; if (saved.prefs) Object.assign(UI.prefs, saved.prefs);
   UI.from = saved.from || null; UI.to = saved.to || null;
+  try { localStorage.removeItem("ngeng2-walk-last"); } catch (e) {}
   el.innerHTML = `
 <div class="wk" id="wk">
  <div id="wkMap" role="application" aria-label="Map"></div>
- <div class="wk-fade t" aria-hidden="true"></div><div class="wk-fade b" aria-hidden="true"></div>
+ <div class="wk-fade t" aria-hidden="true"></div>
  <div class="wk-col">
   <div class="wk-top" id="wkTop">
    <button type="button" class="wk-trip" id="wkTrip" hidden></button>
-   <form class="wk-form" id="wkForm" autocomplete="off">
+   <form class="wk-form" id="wkForm" autocomplete="off" hidden>
+    <div class="wk-formhead"><b>Make a new walk</b><button type="button" class="wk-link" id="wkToSaved" hidden>Saved walks</button></div>
     <div class="wk-ends">
      <div class="wk-rail" aria-hidden="true"><i class="a"></i><span></span><i class="b"></i></div>
      <div class="wk-fields">
@@ -536,9 +719,10 @@ function mount(el, host) {
     </div>
     <div class="wk-chips" id="wkLevels" role="group" aria-label="How far may we wander?">${LEVELS.map(l => `<button type="button" class="wk-chip" data-r="${l.r}"><b>${l.n}</b><span>${l.s}</span></button>`).join("")}</div>
     <div class="wk-chips" id="wkPrefs" role="group" aria-label="Pull the route towards"><button type="button" class="wk-chip p" data-p="vista"><i style="background:${CATS.vista.g}"></i>Views</button><button type="button" class="wk-chip p" data-p="historic"><i style="background:${CATS.historic.g}"></i>Historic buildings</button><button type="button" class="wk-chip p" data-p="green"><i style="background:linear-gradient(135deg,#4E5E33,#6C8FA3)"></i>Parks and water</button></div>
-    <button class="wk-go" id="wkGo">Find the walk</button>
+    <button class="wk-go" id="wkGo">Make and save the walk</button>
+    <p class="wk-hint">Making a walk needs a connection and takes a little while. After that it's saved on this phone with its own map and stories, and opens instantly, even with no signal.</p>
    </form>
-   <div class="wk-prog" id="wkProg" hidden><div class="wk-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Planning your walk"><i id="wkFill"></i></div><ol id="wkSteps"></ol></div>
+   <div class="wk-prog" id="wkProg" hidden><div class="wk-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Making your walk"><i id="wkFill"></i></div><ol id="wkSteps"></ol></div>
    <p class="wk-status" id="wkStatus" role="status"></p>
   </div>
   <section class="wk-sheet" id="wkSheet" data-state="hidden" aria-label="Your walk"><button type="button" class="wk-handle" id="wkHandle" aria-label="Show more or less"><i></i></button><div class="wk-body" id="wkBody"></div></section>
@@ -548,10 +732,11 @@ function mount(el, host) {
   const $ = s => el.querySelector(s);
   const L = root.L, phone = () => root.matchMedia("(max-width:860px)").matches;
   const c0 = UI.from || UI.to || { lat: 55.9521, lon: -3.1915 };
-  UI.map = L.map($("#wkMap"), { zoomControl: false, preferCanvas: true, fadeAnimation: false, markerZoomAnimation: false }).setView([c0.lat, c0.lon], 14);
+  UI.map = L.map($("#wkMap"), { zoomControl: false, preferCanvas: true, markerZoomAnimation: false }).setView([c0.lat, c0.lon], 14);
   L.control.zoom({ position: "bottomright" }).addTo(UI.map);
   UI.map.attributionControl.setPrefix(false);
-  L.tileLayer(TILES, { maxZoom: 19, keepBuffer: 1, updateWhenIdle: true, updateWhenZooming: false, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(UI.map);
+  const liveTiles = L.tileLayer(TILES, { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' });
+  let paper = null;
   UI.layers = L.layerGroup().addTo(UI.map); UI.pins = L.layerGroup().addTo(UI.map);
   let marks = [];
 
@@ -564,7 +749,19 @@ function mount(el, host) {
     UI.map.invalidateSize();
   }
   UI.place = place; root.addEventListener("resize", () => { if (!el.closest("[hidden]")) place(); });
-  const pad = () => phone() ? { paddingTopLeft: [28, $("#wkTop").offsetHeight + 28], paddingBottomRight: [28, UI.result ? 170 : 40] } : { paddingTopLeft: [460, 40], paddingBottomRight: [60, 40] };
+  const pad = () => phone() ? { paddingTopLeft: [28, $("#wkTop").offsetHeight + 28], paddingBottomRight: [28, UI.mode === "view" ? 170 : 60] } : { paddingTopLeft: [460, 40], paddingBottomRight: [60, 40] };
+
+  /* ---- two modes: "plan" uses the live OpenStreetMap to choose places, "view" shows a saved walk on its own map ---- */
+  function setMode(mode) {
+    UI.mode = mode; $("#wk").dataset.mode = mode;
+    if (mode === "plan") {
+      if (paper) { UI.map.removeLayer(paper); paper = null; } if (!UI.map.hasLayer(liveTiles)) liveTiles.addTo(UI.map);
+      UI.map.setMinZoom(3); UI.map.setMaxBounds(null); UI.layers.clearLayers(); marks = []; UI.walk = null; store.set("walk-open", null);
+      $("#wkForm").hidden = false; $("#wkTrip").hidden = true; $("#wkToSaved").hidden = !UI.metas.length;
+      drawPins(); if (UI.metas.length) { library(); sheet("peek"); } else sheet("hidden");
+    } else { $("#wkForm").hidden = true; $("#wkTrip").hidden = false; status(""); }
+    setTimeout(() => UI.map.invalidateSize(), 0);
+  }
 
   /* ---- start, end, options ---- */
   const paint = () => {
@@ -572,19 +769,19 @@ function mount(el, host) {
     el.querySelectorAll("#wkPrefs .wk-chip").forEach(b => b.setAttribute("aria-pressed", !!UI.prefs[b.dataset.p]));
   };
   const save = () => store.set("walk", { from: UI.from, to: UI.to, ratio: UI.ratio, prefs: UI.prefs });
-  $("#wkLevels").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (!b) return; UI.ratio = +b.dataset.r; paint(); save(); if (UI.result) go(); });
-  $("#wkPrefs").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (!b) return; UI.prefs[b.dataset.p] = !UI.prefs[b.dataset.p]; paint(); save(); if (UI.result) go(); });
+  $("#wkLevels").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (!b) return; UI.ratio = +b.dataset.r; paint(); save(); });
+  $("#wkPrefs").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (!b) return; UI.prefs[b.dataset.p] = !UI.prefs[b.dataset.p]; paint(); save(); });
   paint();
-  function drawPins() {
-    UI.pins.clearLayers();
-    const pin = (p, cls, txt) => p && L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "", html: `<span class="wk-pin ${cls}">${txt}</span>`, iconSize: [30, 30], iconAnchor: [15, 15] }), zIndexOffset: 500, keyboard: false }).addTo(UI.pins);
-    pin(UI.from, "a", "A"); pin(UI.to, "b", "B");
+  function drawPins(a, b) {
+    UI.pins.clearLayers(); a = a || UI.from; b = b || UI.to;
+    const pin = (p, cls, txt) => p && L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "", html: `<span class="wk-pin ${cls}">${txt}</span>`, iconSize: [30, 30], iconAnchor: [15, 15] }), zIndexOffset: 500, keyboard: false, interactive: false }).addTo(UI.pins);
+    pin(a, "a", "A"); pin(b, "b", "B");
   }
   function setPlace(k, p, quiet) {
     UI[k] = p; $(k === "from" ? "#wkFrom" : "#wkTo").value = p ? p.label : ""; drawPins(); save();
     if (p && !quiet) { if (UI.from && UI.to) UI.map.fitBounds([[UI.from.lat, UI.from.lon], [UI.to.lat, UI.to.lon]], Object.assign({ maxZoom: 16 }, pad())); else UI.map.setView([p.lat, p.lon], Math.max(UI.map.getZoom(), 15)); }
   }
-  if (UI.from) $("#wkFrom").value = UI.from.label; if (UI.to) $("#wkTo").value = UI.to.label; drawPins();
+  if (UI.from) $("#wkFrom").value = UI.from.label; if (UI.to) $("#wkTo").value = UI.to.label;
   const status = t => { $("#wkStatus").textContent = t || ""; };
 
   function locate() {
@@ -596,10 +793,11 @@ function mount(el, host) {
   $("#wkLoc").addEventListener("click", locate);
   $("#wkSwap").addEventListener("click", () => { const a = UI.from, b = UI.to; setPlace("from", b, true); setPlace("to", a); });
   UI.map.on("click", e => {
+    if (UI.mode !== "plan") return;
     const d = document.createElement("div"); d.className = "wk-pop";
     d.innerHTML = `<button class="wk-chip" data-k="from">Start here</button><button class="wk-chip" data-k="to">Go here</button>`;
     const pop = L.popup({ closeButton: false, autoPan: false }).setLatLng(e.latlng).setContent(d).openOn(UI.map);
-    d.addEventListener("click", ev => { const b = ev.target.closest("[data-k]"); if (!b) return; setPlace(b.dataset.k, { label: "Dropped pin", lat: e.latlng.lat, lon: e.latlng.lng }, true); UI.map.closePopup(pop); edit(true); });
+    d.addEventListener("click", ev => { const b = ev.target.closest("[data-k]"); if (!b) return; setPlace(b.dataset.k, { label: "Dropped pin", lat: e.latlng.lat, lon: e.latlng.lng }, true); UI.map.closePopup(pop); });
   });
 
   function wire(k, inSel, sugSel) {
@@ -621,44 +819,46 @@ function mount(el, host) {
     set(p) { this.pct = Math.max(this.pct, p); $("#wkFill").style.transform = `scaleX(${this.pct / 100})`; $(".wk-track").setAttribute("aria-valuenow", Math.round(this.pct)); },
     step(key, text, pct) {
       const ol = $("#wkSteps"); let li = ol.querySelector(`[data-k="${key}"]`);
-      if (!li) { ol.querySelectorAll("li").forEach(x => x.classList.add("done")); li = document.createElement("li"); li.dataset.k = key; ol.append(li); }
+      if (!li) { ol.querySelectorAll("li").forEach(x => x.classList.add("done")); li = document.createElement("li"); li.dataset.k = key; ol.append(li); while (ol.children.length > 4) ol.firstChild.remove(); }
       li.textContent = text; if (pct) this.set(pct);
     },
     end() { $("#wkProg").hidden = true; }
   };
 
-  /* ---- the search card folds into one line once there is a walk ---- */
-  function edit(open) {
-    const has = !!UI.result; $("#wkForm").hidden = has && !open; $("#wkTrip").hidden = !has || open;
-    if (has) { const lv = LEVELS.find(l => l.r === UI.result.ratio) || LEVELS[2]; $("#wkTrip").innerHTML = `<span class="wk-rail" aria-hidden="true"><i class="a"></i><span></span><i class="b"></i></span><span class="wk-tt"><b>${esc(UI.result.fromLabel)}</b><b>${esc(UI.result.toLabel)}</b></span><span class="wk-tl">${esc(lv.n)}<small>Change</small></span>`; }
-  }
-  $("#wkTrip").addEventListener("click", () => { edit(true); sheet("peek"); });
-
+  /* ---- making a walk: slow, online, done once ---- */
   async function go() {
-    if (UI.busy) return; UI.busy = true; $("#wkGo").disabled = true; status(""); prog.start();
+    if (UI.busy) return; UI.busy = true; $("#wkGo").disabled = true; status(""); prog.start(); let ok = false;
     try {
-      prog.step("find", "Looking up the two places", 6);
+      prog.step("find", "Looking up the two places", 5);
       const to = await needTo(); if (!to) { UI.toast("Where are we going? Type a place in To"); $("#wkTo").focus(); return; }
-      let from = await needFrom(); if (!from && !$("#wkFrom").value.trim()) { prog.step("find", "Finding where you are", 8); from = await locate(); }
+      let from = await needFrom(); if (!from && !$("#wkFrom").value.trim()) { prog.step("find", "Finding where you are", 6); from = await locate(); }
       if (!from) { status("I need a start. Search one, tap the map, or allow your location."); return; }
       const bb = bboxFor(from, to, UI.ratio);
       if (bb.crow > MAX_CROW) { status(`That's ${km(bb.crow)} as the crow flies, a bit far for a walk. I plan walks up to ${MAX_CROW / 1000} km.`); return; }
       if (bb.crow < 30) { status("Start and end are the same spot. Pick somewhere to go."); return; }
-      prog.step("find", `Found both. ${km(bb.crow)} apart as the crow flies`, 10);
+      prog.step("find", `Found both. ${km(bb.crow)} apart as the crow flies`, 9);
       const msg = { from: { lat: from.lat, lon: from.lon }, to: { lat: to.lat, lon: to.lon }, ratio: UI.ratio, prefs: UI.prefs, bb };
       const t0 = now(); let res;
       try { res = await runJob(msg, s => prog.step(s.key, s.text, s.pct)); }
       catch (e) { if (e && e.code === "worker") res = await runJob(msg, s => prog.step(s.key, s.text, s.pct)); else throw e; }
-      res.fromLabel = from.label; res.toLabel = to.label; res.stats.totalMs = Math.round(now() - t0);
-      UI.result = res; prog.set(100); store.set("walk-last", res);
-      draw(res, true);
+      const sights = res.scenic.sights;
+      if (sights.length) { prog.step("story", `Collecting the stories · 0 of ${sights.length}`, 90); await collectStories(sights, (d, n) => prog.step("story", `Collecting the stories · ${d} of ${n}`, 90 + 8 * d / n)); }
+      prog.step("save", "Saving the walk on this phone", 99);
+      res.stats.totalMs = Math.round(now() - t0);
+      const pack = res.pack; delete res.pack;
+      const walk = { id: "w" + Date.now().toString(36), created: Date.now(), fromLabel: from.label, toLabel: to.label, from: msg.from, to: msg.to, ratio: UI.ratio, res, pack };
+      const meta = { id: walk.id, created: walk.created, fromLabel: walk.fromLabel, toLabel: walk.toLabel, len: res.scenic.len, n: sights.length, ratio: UI.ratio, bytes: packBytes(walk) };
+      let kept = true; try { await DB.put(walk, meta); } catch (e) { kept = false; }
+      if (kept) UI.metas = [meta, ...UI.metas]; else UI.toast("Couldn't save it on this phone (storage is full or blocked). It will stay open until you leave.");
+      prog.set(100); ok = true; open(walk);
     } catch (e) {
       const c = e && e.code;
       status(c === "nostart" || c === "noend" || c === "nopath" ? "I couldn't find footpaths joining those two places. Try pins a little closer to a street."
-        : navigator.onLine === false ? "You're offline. Planning a new walk needs a connection." : "The open map servers are busy just now. Wait a minute and try again.");
-    } finally { UI.busy = false; $("#wkGo").disabled = false; setTimeout(() => prog.end(), UI.result ? 350 : 0); }
+        : navigator.onLine === false ? "You're offline. Making a new walk needs a connection. Your saved walks still open." : "The open map servers are busy just now. Wait a minute and try again.");
+    } finally { UI.busy = false; $("#wkGo").disabled = false; setTimeout(() => prog.end(), ok ? 300 : 0); }
   }
   $("#wkForm").addEventListener("submit", e => { e.preventDefault(); go(); });
+  $("#wkToSaved").addEventListener("click", () => { library(); sheet("open"); });
 
   /* ---- bottom sheet ---- */
   function sheet(state) { const s = $("#wkSheet"); s.dataset.state = state; $("#wk").dataset.sheet = state; if (state !== "open") $("#wkBody").scrollTop = 0; }
@@ -667,9 +867,14 @@ function mount(el, host) {
     h.addEventListener("pointermove", e => { if (y0 != null) moved = e.clientY - y0; });
     h.addEventListener("pointerup", () => { if (y0 == null) return; const cur = $("#wkSheet").dataset.state; sheet(Math.abs(moved) < 12 ? (cur === "open" ? "peek" : "open") : moved < 0 ? "open" : "peek"); y0 = null; }); }
 
-  function draw(res, fit) {
+  /* ---- opening a saved walk: no network at all ---- */
+  function open(walk) {
+    UI.walk = walk; store.set("walk-open", walk.id); setMode("view");
+    if (UI.map.hasLayer(liveTiles)) UI.map.removeLayer(liveTiles); if (paper) UI.map.removeLayer(paper);
+    paper = paperLayer(L, walk.pack).addTo(UI.map); UI.map.setMinZoom(13);
+    { const b = walk.pack.bb; UI.map.setMaxBounds(L.latLngBounds([b.s, b.w], [b.n, b.e]).pad(0.35)); }
     UI.layers.clearLayers(); marks = [];
-    const s = res.scenic, d = res.direct;
+    const res = walk.res, s = res.scenic, d = res.direct;
     if (!res.same) L.polyline(d.coords, { color: "#6B4E3D", weight: 4, opacity: .6, dashArray: "3 9", interactive: false }).addTo(UI.layers);
     L.polyline(s.coords, { color: "#FFFCF8", weight: 10, opacity: .95, interactive: false }).addTo(UI.layers);
     const line = L.polyline(s.coords, { color: "#8A2E3A", weight: 5.5, opacity: 1, interactive: false }).addTo(UI.layers);
@@ -677,13 +882,16 @@ function mount(el, host) {
       const m = L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "", html: `<span class="wk-num" style="background:${CATS[p.cat].g}">${i + 1}</span>`, iconSize: [28, 28], iconAnchor: [14, 14] }), title: p.name || p.kind }).addTo(UI.layers);
       m.on("click", () => detail(i)); marks.push(m);
     });
-    if (UI.from && UI.to) drawPins();
-    edit(false); list(res); sheet("peek");
-    if (fit) UI.map.fitBounds(line.getBounds(), pad());
+    drawPins(walk.from, walk.to);
+    const lv = LEVELS.find(l => l.r === walk.ratio) || LEVELS[2];
+    $("#wkTrip").innerHTML = `<span class="wk-rail" aria-hidden="true"><i class="a"></i><span></span><i class="b"></i></span><span class="wk-tt"><b>${esc(short(walk.fromLabel))}</b><b>${esc(short(walk.toLabel))}</b></span><span class="wk-tl">${esc(lv.n)}<small>All walks</small></span>`;
+    list(); sheet("peek");
+    UI.map.fitBounds(line.getBounds(), Object.assign({ animate: false }, pad()));
   }
+  $("#wkTrip").addEventListener("click", () => { library(); sheet("open"); });
 
-  function list(res) {
-    const s = res.scenic, d = res.direct, extra = s.len - d.len, n = s.sights.length, st = res.stats || {};
+  function list() {
+    const walk = UI.walk, res = walk.res, s = res.scenic, d = res.direct, extra = s.len - d.len, n = s.sights.length, st = res.stats || {};
     $("#wkBody").innerHTML = `
 <div class="wk-sum">
  <div class="wk-big"><b>${km(s.len)}</b><span>${mins(s.len)} on foot</span><span class="wk-count">${n} ${n === 1 ? "sight" : "sights"}</span></div>
@@ -691,16 +899,35 @@ function mount(el, host) {
  <div class="wk-acts"><button type="button" class="wk-act" id="wkFollow">${UI.following ? "Stop following" : "Follow me"}</button><button type="button" class="wk-act ghost" id="wkGpx">Save GPX</button></div>
 </div>
 <div class="wk-list"><h3>${n ? "On the way" : "Nothing mapped on the way"}</h3>${n ? `<ol>${s.sights.map((p, i) => `<li><button type="button" data-s="${i}"><span class="wk-num" style="background:${CATS[p.cat].g}">${i + 1}</span><span class="wk-li"><b>${esc(p.name || p.kind)}</b><span>${esc(p.name ? p.kind : CATS[p.cat].n)} · after ${km(p.at)}${p.stop ? " · the walk bends for this" : ""}</span></span><span class="wk-chev" aria-hidden="true">›</span></button></li>`).join("")}</ol>` : `<p class="wk-none">OpenStreetMap has no viewpoints or historic places close to this route. Try allowing a longer wander.</p>`}
- <p class="wk-foot">${st.corners ? `Worked out on this phone in ${(st.totalMs / 1000).toFixed(1)} s from ${st.corners.toLocaleString("en-GB")} street corners and ${st.sights.toLocaleString("en-GB")} mapped sights. ` : ""}Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. Search by Photon. No Google, no API key.</p></div>`;
+ <p class="wk-foot">Saved on this phone on ${new Date(walk.created).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, with its own map${st.buildings ? ` (${st.buildings.toLocaleString("en-GB")} buildings)` : ""} and stories. Opens with no signal. Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, stories from Wikipedia.</p></div>`;
     $("#wkBody").querySelectorAll("[data-s]").forEach(b => b.addEventListener("click", () => detail(+b.dataset.s)));
-    $("#wkGpx").addEventListener("click", () => { const blob = new Blob([toGpx(`${res.fromLabel} to ${res.toLabel}`, s.coords, s.sights)], { type: "application/gpx+xml" }), a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "ngeng-walk.gpx"; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); });
+    $("#wkGpx").addEventListener("click", () => { const blob = new Blob([toGpx(`${walk.fromLabel} to ${walk.toLabel}`, s.coords, s.sights)], { type: "application/gpx+xml" }), a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "ngeng-walk.gpx"; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); });
     $("#wkFollow").addEventListener("click", () => follow(!UI.following));
   }
 
-  /* ---- a landmark's story ---- */
+  /* ---- the list of saved walks ---- */
+  function library() {
+    const ms = UI.metas, cur = UI.walk && UI.walk.id;
+    $("#wkBody").innerHTML = `
+<div class="wk-sum lib"><div class="wk-big"><b>Saved walks</b><span class="wk-count">${ms.length}</span></div>
+ <p>Each one carries its own map and stories, so it opens at once and works with no signal.</p>
+ <div class="wk-acts">${UI.mode === "view" ? `<button type="button" class="wk-act" id="wkNew">Make a new walk</button><button type="button" class="wk-act ghost" id="wkBackWalk">Back to this walk</button>` : ""}</div></div>
+<div class="wk-list">${ms.length ? `<ol>${ms.map(m => `<li class="wk-saved${m.id === cur ? " on" : ""}"><button type="button" data-open="${esc(m.id)}"><span class="wk-li"><b>${esc(short(m.fromLabel))} → ${esc(short(m.toLabel))}</b><span>${km(m.len)} · ${mins(m.len)} · ${m.n} ${m.n === 1 ? "sight" : "sights"} · ${esc((LEVELS.find(l => l.r === m.ratio) || LEVELS[2]).n)}</span><span>${new Date(m.created).toLocaleDateString("en-GB", { day: "numeric", month: "short" })} · ${mb(m.bytes)} on this phone</span></span></button><button type="button" class="wk-del" data-del="${esc(m.id)}" aria-label="Delete this walk">✕</button></li>`).join("")}</ol>` : `<p class="wk-none">No saved walks yet. Make one above.</p>`}</div>`;
+    const b = $("#wkBody");
+    b.querySelectorAll("[data-open]").forEach(x => x.addEventListener("click", async () => { if (x.dataset.open === cur) { list(); sheet("peek"); return; } const w = await DB.get(x.dataset.open); if (w) open(w); else UI.toast("That walk is no longer on this phone"); }));
+    b.querySelectorAll("[data-del]").forEach(x => x.addEventListener("click", async () => {
+      if (!root.confirm("Delete this saved walk from this phone?")) return;
+      await DB.del(x.dataset.del).catch(() => {}); UI.metas = UI.metas.filter(m => m.id !== x.dataset.del);
+      if (x.dataset.del === cur) setMode("plan"); else library();
+    }));
+    const nw = $("#wkNew"); if (nw) nw.addEventListener("click", () => { const w = UI.walk; if (w) { UI.from = { label: w.fromLabel, lat: w.from.lat, lon: w.from.lon }; UI.to = { label: w.toLabel, lat: w.to.lat, lon: w.to.lon }; $("#wkFrom").value = UI.from.label; $("#wkTo").value = UI.to.label; UI.ratio = w.ratio; paint(); } setMode("plan"); });
+    const bw = $("#wkBackWalk"); if (bw) bw.addEventListener("click", () => { list(); sheet("peek"); });
+  }
+
+  /* ---- a landmark's story: read from the saved walk ---- */
   let showing = -1;
   function detail(i) {
-    const res = UI.result, p = res.scenic.sights[i]; if (!p) return; showing = i;
+    const walk = UI.walk, res = walk.res, p = res.scenic.sights[i]; if (!p) return; showing = i;
     const f = p.facts || {}, chips = [CATS[p.cat].n === p.kind ? "" : p.kind, f.built ? "Built " + f.built : "", f.architect ? "By " + f.architect : "", f.artist ? "By " + f.artist : "", f.listed ? (/^protected/.test(f.listed) ? "Protected heritage" : "Listed, " + f.listed) : "", f.ele ? Math.round(f.ele) + " m above sea level" : "", f.faith ? f.faith : ""].filter(Boolean);
     const total = res.scenic.sights.length;
     $("#wkBody").innerHTML = `
@@ -710,25 +937,28 @@ function mount(el, host) {
  <h3>${esc(p.name || p.kind)}</h3>
  <p class="wk-when">${km(p.at)} into the walk, about ${mins(p.at)} from the start${p.stop ? ". The walk bends to pass here." : "."}</p>
  ${chips.length ? `<div class="wk-facts">${chips.map(c => `<span>${esc(c)}</span>`).join("")}</div>` : ""}
- <div class="wk-text" id="wkText"><span class="wk-skel"></span><span class="wk-skel"></span><span class="wk-skel s"></span></div>
+ <div class="wk-text" id="wkText"></div>
 </div>`;
-    $("#wkBack").addEventListener("click", () => { showing = -1; list(UI.result); });
+    $("#wkBack").addEventListener("click", () => { showing = -1; list(); });
     $("#wkPrev").addEventListener("click", () => detail(i - 1)); $("#wkNext").addEventListener("click", () => detail(i + 1));
     sheet("open"); $("#wkBody").scrollTop = 0;
     const ll = L.latLng(p.lat, p.lon), z = Math.max(UI.map.getZoom(), 16);
     if (phone()) { const pt = UI.map.project(ll, z); pt.y += $("#wk").offsetHeight * 0.26; UI.map.setView(UI.map.unproject(pt, z), z, { animate: false }); } else UI.map.setView(ll, z, { animate: false });
     marks.forEach((m, k) => { const e = m.getElement(); if (e) e.classList.toggle("wk-on", k === i); });
-    story(p).then(s => {
-      if (showing !== i) return; const box = $("#wkText"); if (!box) return;
-      const own = [f.description, f.inscription ? "Inscription: “" + f.inscription + "”" : ""].filter(Boolean).map(t => `<p>${esc(t)}</p>`).join("");
+    const own = [f.description, f.inscription ? "Inscription: “" + f.inscription + "”" : ""].filter(Boolean).map(t => `<p>${esc(t)}</p>`).join("");
+    const show = (s, failed) => {
+      const box = $("#wkText"); if (showing !== i || !box) return;
       if (s && s.text) {
         if (s.img) { const hero = $("#wkHero"), img = new Image(); img.alt = ""; img.decoding = "async"; img.onload = () => { if (showing === i) { hero.classList.add("img"); hero.prepend(img); } }; img.src = s.img; }
         box.innerHTML = `<p>${esc(s.text)}</p>${own}<a class="wk-more" href="${esc(s.url)}" target="_blank" rel="noopener">Read the whole story on Wikipedia ↗</a><p class="wk-src">Text from Wikipedia (CC BY-SA). Facts from OpenStreetMap.</p>`;
       } else {
-        const q = encodeURIComponent((p.name || p.kind) + " " + (res.toLabel || "").split(", ").slice(-2, -1));
-        box.innerHTML = `${own}<p>${s && s.failed ? "I couldn't reach Wikipedia just now, so here is only what the map knows." : p.name ? `Nobody has written ${esc(p.name)} up on Wikipedia yet. The map knows it as ${/^[aeiou]/i.test(p.kind) ? "an" : "a"} ${esc(p.kind.toLowerCase())}.` : `An unnamed ${esc(p.kind.toLowerCase())} on the map. Worth a look as you pass.`}</p>${p.name ? `<a class="wk-more" href="https://duckduckgo.com/?q=${q}" target="_blank" rel="noopener">Search the web for it ↗</a>` : ""}<p class="wk-src">Facts from OpenStreetMap.</p>`;
+        const q = encodeURIComponent((p.name || p.kind) + " " + short(walk.toLabel.split(", ").slice(-2, -1)[0] || ""));
+        box.innerHTML = `${own}<p>${failed ? "This story wasn't saved with the walk, and I can't reach Wikipedia just now. Here is what the map knows." : p.name ? `Nobody has written ${esc(p.name)} up on Wikipedia yet. The map knows it as ${/^[aeiou]/i.test(p.kind) ? "an" : "a"} ${esc(p.kind.toLowerCase())}.` : `An unnamed ${esc(p.kind.toLowerCase())} on the map. Worth a look as you pass.`}</p>${p.name ? `<a class="wk-more" href="https://duckduckgo.com/?q=${q}" target="_blank" rel="noopener">Search the web for it ↗</a>` : ""}<p class="wk-src">Facts from OpenStreetMap.</p>`;
       }
-    });
+    };
+    if (p.story) show(p.story);
+    else { $("#wkText").innerHTML = `<span class="wk-skel"></span><span class="wk-skel"></span><span class="wk-skel s"></span>`;
+      story(p).then(async s => { if (s.img) s.img = await inlineImage(s.img); p.story = s; DB.put(walk).catch(() => {}); show(s); }).catch(() => show(null, true)); }
   }
 
   /* ---- where am I ---- */
@@ -750,13 +980,17 @@ function mount(el, host) {
     navigator.geolocation.getCurrentPosition(p => { const ll = [p.coords.latitude, p.coords.longitude]; dot(ll); UI.map.setView(ll, Math.max(UI.map.getZoom(), 16)); }, () => UI.toast("Couldn't get your location"), { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
   });
 
+  /* ---- start: reopen the walk that was open last, with no network; otherwise the planner ---- */
   place();
-  const last = store.get("walk-last", null);
-  if (last && last.scenic && UI.from && UI.to && last.fromLabel === UI.from.label && last.toLabel === UI.to.label) { UI.result = last; setTimeout(() => draw(last, true), 80); }
+  (async () => {
+    UI.metas = await DB.list();
+    const id = store.get("walk-open", null), w = id && UI.metas.some(m => m.id === id) ? await DB.get(id) : null;
+    if (w) open(w); else setMode("plan");
+  })();
 }
 function shown() { if (UI.place) { setTimeout(UI.place, 30); if (UI.resume) UI.resume(); } }
 function hidden() { if (UI.pause) UI.pause(); }
 
-root.Walks = { mount, shown, hidden, engine, job };
+root.Walks = { mount, shown, hidden, engine, job, paperLayer };
 if (typeof document === "undefined" && typeof root.importScripts === "function") root.onmessage = e => job(e.data, m => root.postMessage(m));
 })(typeof window !== "undefined" ? window : typeof self !== "undefined" ? self : globalThis);
