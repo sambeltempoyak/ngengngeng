@@ -1,0 +1,1922 @@
+/* ngeng ngeng · what the games are made of
+   Every theme, word pair, question, dare and story lives here. games.js deals them.
+
+   Adding to it
+   - One card per line. Word pairs are written "One|Other"; the two should be close enough to argue about.
+   - {a} and {b} become the names of other people at the table, so a card can be about someone who is really there.
+   - A new theme needs id, e (emoji), n (name), d (a few words about what's inside), and its cards. Add it to the END of its
+     game's list: a table code remembers themes by their place in the list.
+   - Changing anything here changes the deck's version, and phones on different versions are told to reload instead of
+     quietly showing different cards.
+   - Keep it kind: nothing about drinking, bodies, touching or anyone's private business. This file is public, so
+     nothing private about a real person goes in here, and no inside jokes that give somebody away.
+   - node --test checks lengths, repeats and that every theme has enough cards. */
+(root => {
+const L = s => s.trim().split("\n").map(x => x.trim()).filter(Boolean);
+const W = s => s.split(",").map(x => x.trim()).filter(Boolean);
+
+/* ================= IMPOSTOR: pairs of words ================= */
+const imp = [
+{ id: "food", g: "Classics", e: "🍜", n: "Food", d: "Ramen, pizza, curry", c: L(`
+Ramen|Pho
+Pizza|Focaccia
+Burger|Kebab
+Sushi|Kimbap
+Fried rice|Risotto
+Pancakes|Waffles
+Fish and chips|Fried chicken
+Lasagne|Spaghetti
+Dumplings|Ravioli
+Tacos|Burrito
+Omelette|Scrambled eggs
+French fries|Crisps
+Curry|Stew
+Salad|Gado-gado
+Toast|Croissant
+Steak|Satay
+Butter|Cheese
+Ketchup|Chilli sauce
+Tofu|Tempeh
+Soup|Porridge
+Hummus|Guacamole
+Shawarma|Falafel
+Mango|Papaya
+Strawberry|Raspberry
+Garlic|Onion
+Instant noodles|Microwave meal
+Roast potatoes|Mashed potatoes
+Sandwich|Wrap
+Prawn|Squid
+Durian|Jackfruit
+Peanut butter|Nutella`) },
+{ id: "drink", g: "Classics", e: "🧋", n: "Drinks", d: "Coffee, boba, juice", c: L(`
+Espresso|Cappuccino
+Bubble tea|Thai tea
+Hot chocolate|Mocha
+Matcha latte|Chai latte
+Cola|Irn-Bru
+Orange juice|Lemonade
+Smoothie|Milkshake
+Sparkling water|Lemon soda
+English tea|Green tea
+Coconut water|Sugar cane juice
+Energy drink|Sports drink
+Fresh milk|Oat milk
+Yakult|Kombucha
+Ginger tea|Lemon and honey
+Iced coffee|Iced tea
+Avocado shake|Mango lassi
+Mocktail|Fruit punch
+Cendol|Es campur
+Kopi tubruk|Americano
+Teh tarik|Teh botol
+Tap water|Bottled water
+Slushie|Ice lolly
+Babyccino|Warm milk
+Airport coffee|Train coffee
+Pret coffee|Starbucks coffee
+Protein shake|Cough syrup`) },
+{ id: "sweet", g: "Classics", e: "🍩", n: "Sweets and snacks", d: "Biscuits, kerupuk, cake", c: L(`
+Doughnut|Bagel
+Ice cream|Frozen yoghurt
+Brownie|Chocolate cake
+Popcorn|Kerupuk
+Marshmallow|Candyfloss
+Macaron|Oreo
+Cheesecake|Tiramisu
+Churros|Cakwe
+Shortbread|Digestive biscuit
+Gummy bears|Jelly
+KitKat|Twix
+Pocky|Pretzel sticks
+Martabak manis|Crêpe
+Klepon|Mochi
+Kastengel|Nastar
+Roasted chestnuts|Peanuts
+Crème brûlée|Custard
+Scone|Muffin
+Honey|Maple syrup
+Chewing gum|Mints
+Cinnamon roll|Pain au chocolat
+Toblerone|Ferrero Rocher
+Onde-onde|Doughnut holes
+Cireng|Cilok
+Birthday cake|Wedding cake
+Granola bar|Chocolate bar
+Pisang goreng|Banana bread`) },
+{ id: "world", g: "Classics", e: "🌍", n: "Countries and cities", d: "Japan, Paris, Bandung", c: L(`
+Japan|South Korea
+Paris|Rome
+Singapore|Hong Kong
+Bali|Hawaii
+Dubai|Las Vegas
+Iceland|Greenland
+Amsterdam|Venice
+New York|London
+Egypt|Mexico
+Australia|New Zealand
+Switzerland|Austria
+Turkey|Greece
+India|Sri Lanka
+Brazil|Argentina
+Bandung|Bogor
+Jakarta|Bangkok
+Yogyakarta|Kyoto
+Oxford|Cambridge
+Antarctica|North Pole
+Morocco|Jordan
+Sahara Desert|The Moon
+Maldives|Raja Ampat
+Sweden|Norway
+Spain|Portugal
+Hollywood|Broadway
+Scotland|Ireland
+Mount Everest|Mount Fuji
+Amazon River|River Nile`) },
+{ id: "build", g: "Classics", e: "🏛️", n: "Landmarks and buildings", d: "Eiffel Tower, attics, lifts", c: L(`
+Eiffel Tower|Tokyo Tower
+Big Ben|Monas
+Borobudur|Angkor Wat
+Colosseum|Wembley Stadium
+Taj Mahal|Hagia Sophia
+Castle|Palace
+Lighthouse|Windmill
+Bridge|Tunnel
+Museum|Art gallery
+Library|Bookshop
+Airport|Train station
+Hospital|Hotel
+Shopping mall|Supermarket
+Temple|Cathedral
+Escalator|Lift
+Balcony|Rooftop
+Basement|Attic
+Swimming pool|Fountain
+Statue of Liberty|Christ the Redeemer
+London Eye|Funfair wheel
+The Shard|Burj Khalifa
+Stonehenge|Easter Island statues
+Great Wall of China|Berlin Wall
+Pyramid|Volcano
+Greenhouse|Aquarium
+Prison|Boarding school
+Tent|Igloo
+Stilt house|Treehouse
+Pendopo|Gazebo`) },
+{ id: "animal", g: "Classics", e: "🦊", n: "Animals", d: "Cats, capybaras, wings", c: L(`
+Cat|Fox
+Dog|Wolf
+Penguin|Puffin
+Horse|Donkey
+Tiger|Lion
+Rabbit|Hamster
+Crocodile|Komodo dragon
+Dolphin|Shark
+Butterfly|Moth
+Bee|Mosquito
+Owl|Bat
+Elephant|Rhino
+Orangutan|Gorilla
+Frog|Lizard
+Snake|Eel
+Sheep|Goat
+Highland cow|Buffalo
+Swan|Goose
+Pigeon|Seagull
+Octopus|Jellyfish
+Panda|Koala
+Squirrel|Rat
+Duck|Chicken
+Capybara|Otter
+Cockroach|Spider
+Peacock|Parrot
+Snail|Turtle
+Giraffe|Ostrich
+Hedgehog|Cactus
+Dinosaur|Dragon`) },
+{ id: "job", g: "Classics", e: "👩‍🚀", n: "Jobs", d: "Dentist, barista, spy", c: L(`
+Doctor|Vet
+Teacher|Babysitter
+Chef|Barista
+Pilot|Bus driver
+Dentist|Hairdresser
+Police officer|Security guard
+Firefighter|Lifeguard
+Actor|Politician
+Singer|Newsreader
+Astronaut|Deep-sea diver
+Architect|Builder
+Lawyer|Salesperson
+Journalist|Detective
+Tour guide|Taxi driver
+YouTuber|TV presenter
+Tailor|Fashion designer
+Farmer|Gardener
+Librarian|Museum guard
+Flight attendant|Waiter
+Accountant|Maths teacher
+Photographer|Painter
+Florist|Baker
+Magician|Dukun
+Football referee|Judge
+Delivery rider|Postal worker
+Personal trainer|Physiotherapist
+Nurse|Pharmacist
+Wedding planner|Film director
+Lecturer|Stand-up comedian`) },
+{ id: "house", g: "Classics", e: "🛋️", n: "Around the house", d: "Fridge, duvet, kettle", c: L(`
+Fridge|Air conditioner
+Sofa|Bed
+Kettle|Rice cooker
+Toothbrush|Hairbrush
+Pillow|Teddy bear
+Broom|Vacuum cleaner
+Mirror|Window
+Umbrella|Walking stick
+Candle|Torch
+Towel|Blanket
+Washing machine|Dishwasher
+Fork|Chopsticks
+Scissors|Knife
+Alarm clock|Doorbell
+Bathtub|Bucket and gayung
+Carpet|Curtain
+Radiator|Hairdryer
+TV remote|Game controller
+Notebook|Calendar
+Keys|Wallet
+Toilet paper|Bidet spray
+Suitcase|Wardrobe
+Houseplant|Christmas tree
+Microwave|Oven
+Soap|Shampoo
+Extension lead|Phone charger
+Stairs|Ladder
+Bin|Laundry basket
+Wok|Satellite dish
+Fan|Helicopter`) },
+{ id: "wear", g: "Classics", e: "🧣", n: "Clothes and looks", d: "Scarves, sandals, wigs", c: L(`
+Scarf|Tie
+Sandals|Slippers
+Jeans|Leggings
+Sunglasses|Swimming goggles
+Watch|Bracelet
+Raincoat|Puffer jacket
+Backpack|Handbag
+Suit|School uniform
+Socks|Gloves
+Hoodie|Jumper
+Perfume|Deodorant
+Lipstick|Lip balm
+Crown|Bike helmet
+Kebaya|Wedding dress
+Batik shirt|Hawaiian shirt
+Sarong|Beach towel
+Pyjamas|Tracksuit
+Necklace|Medal
+Belt|Seat belt
+Tote bag|Carrier bag
+Tattoo|Henna
+Beard|Wig
+High heels|Football boots
+Beanie|Baseball cap
+Earrings|Headphones
+Glasses|Contact lenses`) },
+{ id: "sport", g: "Classics", e: "🏸", n: "Sport and games", d: "Badminton, chess, Uno", c: L(`
+Badminton|Tennis
+Football|Rugby
+Basketball|Volleyball
+Swimming|Surfing
+Yoga|Ballet
+Chess|Monopoly
+Golf|Bowling
+Running|Hiking
+Boxing|Sumo
+Skiing|Ice skating
+Cycling|Motorbike racing
+Table tennis|Air hockey
+Uno|Jenga
+Skateboard|Rollerblades
+Archery|Darts
+Hide and seek|Tag
+Gobak sodor|Relay race
+Congklak|Ludo
+Rubik's cube|Jigsaw puzzle
+Mobile Legends|Candy Crush
+Skydiving|Bungee jumping
+Climbing wall|Monkey bars
+Fishing|Birdwatching
+World Cup|Olympics
+Gym|PE lesson
+Skipping rope|Hula hoop
+Kite flying|Drone flying
+Escape room|Treasure hunt
+Tug of war|Arm wrestling`) },
+{ id: "move", g: "Classics", e: "🚲", n: "Getting around", d: "Ojek, ferry, flat tyres", c: L(`
+Tube|Tram
+Ojek|Taxi
+Bicycle|Scooter
+Aeroplane|Helicopter
+Cruise ship|Ferry
+Submarine|Spaceship
+Angkot|School bus
+Becak|Horse carriage
+Motorbike|Jet ski
+Passport|Driving licence
+Boarding pass|Concert ticket
+Traffic light|Zebra crossing
+Airport security|Theme park queue
+Window seat|Front row at the cinema
+Traffic jam|Supermarket queue
+Google Maps|Paper map
+Petrol station|Phone charging point
+Cable car|Glass lift
+Hitchhiking|Carpooling
+Road trip|School trip
+Lime bike|Shopping trolley
+TransJakarta|Jubilee line
+Flat tyre|Dead phone battery
+Airport lounge|Waiting room
+Pedestrian|Cyclist
+Rowing boat|Kayak
+Speed bump|Pothole`) },
+{ id: "film", g: "Pop", e: "🎬", n: "Films and series", d: "Titanic, Squid Game, AADC", c: L(`
+Titanic|Life of Pi
+Harry Potter|The Lord of the Rings
+Spider-Man|Batman
+Frozen|Moana
+Barbie|Toy Story
+Squid Game|The Hunger Games
+Shrek|Beauty and the Beast
+Jurassic Park|King Kong
+Finding Nemo|The Little Mermaid
+The Lion King|The Jungle Book
+Friends|How I Met Your Mother
+Home Alone|The Grinch
+Stranger Things|E.T.
+Avatar|The Smurfs
+Star Wars|Interstellar
+Money Heist|Ocean's Eleven
+Bridgerton|The Crown
+Ada Apa dengan Cinta?|The Notebook
+The Raid|John Wick
+Laskar Pelangi|Dead Poets Society
+Pengabdi Setan|The Conjuring
+Parasite|Crazy Rich Asians
+La La Land|Mamma Mia!
+Twilight|Dracula
+Mission: Impossible|James Bond
+MasterChef|Bake Off
+Paddington|Winnie-the-Pooh
+Doraemon|SpongeBob
+Naruto|One Piece
+Crash Landing on You|Descendants of the Sun`) },
+{ id: "music", g: "Pop", e: "🎧", n: "Music", d: "K-pop, dangdut, karaoke", c: L(`
+K-pop|Boy band
+Dangdut|Reggaeton
+Guitar|Ukulele
+Piano|Accordion
+Drums|Kendang
+Violin|Harp
+Bagpipes|Trumpet
+Angklung|Xylophone
+Karaoke|Choir
+Concert|Festival
+BTS|BLACKPINK
+Taylor Swift|Adele
+Coldplay|Oasis
+The Beatles|Queen
+Bruno Mars|Justin Bieber
+Lullaby|National anthem
+Headphones|Speaker
+Vinyl record|Cassette
+Opera|Musical
+Rap|Poetry
+Christmas carol|Birthday song
+DJ|Radio presenter
+Raisa|Isyana
+Sheila on 7|Dewa 19
+Didi Kempot|Ed Sheeran
+Gamelan|Orchestra
+Lip-syncing|Singing in the shower
+Ringtone|Alarm sound
+Campfire song|Football chant
+Whistle|Flute`) },
+{ id: "phone", g: "Pop", e: "📱", n: "Phone and internet", d: "Selfies, memes, Wi-Fi", c: L(`
+WhatsApp|Email
+Instagram|TikTok
+Selfie|Passport photo
+Voice note|Podcast
+Wi-Fi|Electricity
+Password|House key
+Emoji|Sticker
+Screenshot|Photograph
+Google|ChatGPT
+Netflix|YouTube
+Shopee|Vinted
+Aeroplane mode|Do not disturb
+Power bank|Packed lunch
+Spam email|Door-to-door seller
+Video call|Mirror
+Online meeting|Family video call
+Meme|Proverb
+Influencer|Market trader
+Comment section|Talk show
+Google Docs|Shared fridge
+QR code|Barcode
+Smartwatch|Personal trainer
+Cracked screen|Broken window
+Loading bar|Slow walker
+Autocorrect|Nosy aunt
+Dating app|Job site
+Cookie pop-up|Street fundraiser
+AirPods|Contact lenses
+Cloud storage|Attic
+Unread messages|Dirty dishes`) },
+{ id: "hero", g: "Pop", e: "🦸", n: "Characters and legends", d: "Gatotkaca, Cinderella", c: L(`
+Superman|Gatotkaca
+Cinderella|Bawang Putih
+Sherlock Holmes|Detective Conan
+Vampire|Zombie
+Mermaid|Fairy
+Robin Hood|Si Pitung
+Dumbledore|Gandalf
+Mickey Mouse|Pikachu
+Iron Man|Robot
+Hello Kitty|Garfield
+Malin Kundang|Pinocchio
+Timun Mas|Rapunzel
+Genie|Santa Claus
+Tooth fairy|Pickpocket
+King Arthur|Gajah Mada
+Cleopatra|Queen Elizabeth
+Albert Einstein|B. J. Habibie
+Shakespeare|Pramoedya
+Kartini|Florence Nightingale
+David Beckham|Cristiano Ronaldo
+Mr Bean|Charlie Chaplin
+Doraemon|Swiss army knife
+Nobita|Ron Weasley
+Ninja|Spy
+Pirate|Viking
+Knight|Samurai
+Time traveller|Tourist
+Fairy godmother|Rich aunt
+The Joker|Party clown
+Invisible man|Shy party guest`) },
+{ id: "moment", g: "Pop", e: "🎢", n: "Life moments", d: "First dates, queues, naps", c: L(`
+First date|Flatmate interview
+Wedding|Concert
+Surprise party|Fire drill
+Monday morning|Sunday evening
+Bad haircut|Bad tattoo
+Asleep on the bus|Asleep in a lecture
+Moving house|Packing for a flight
+Getting lost|Losing your phone
+Waiting for exam results|Waiting for food
+Meeting the parents|Passport control
+Talent show|Job interview
+Sneezing|Hiccups
+Awkward silence|Minute of silence
+Crying at a film|Cutting onions
+Dancing at a wedding|Morning exercise
+Airport goodbye|Last day of school
+Stubbing your toe|Stepping on Lego
+Power cut|Candlelit dinner
+Running for the bus|Running from a dog
+Small talk|Speed dating
+First day at work|First day at school
+Babysitting|Dog-sitting
+Splitting the bill|Maths exam
+Rainy picnic|Camping
+Parking ticket|Library fine
+Sunburn|Blushing
+Group hug|Rush-hour Tube
+Waving at the wrong person|Texting the wrong chat
+Nap|Meditation`) },
+{ id: "london", g: "Our world", e: "☂️", n: "London life", d: "Tube, Pret, Winter Wonderland", c: L(`
+Winter Wonderland|Pasar malam
+Pret|Greggs
+Elizabeth line|Northern line
+Primark|Uniqlo
+Meal deal|Nasi bungkus
+Camden Market|Brick Lane
+Hyde Park|Hampstead Heath
+Tower Bridge|Millennium Bridge
+British Museum|Natural History Museum
+Night bus|Last Tube
+Oyster card|Student ID
+Flat viewing|First date
+Landlord|Strict parent
+Black cab|Uber
+Buckingham Palace|Downing Street
+Oxford Street|Westfield
+Borough Market|Chinatown
+Primrose Hill|Sky Garden
+Harrods|IKEA
+West End musical|Cinema trip
+Heathrow|Luton Airport
+Rush hour|Football crowd
+Fox in the garden|Neighbour's cat
+Thames|Ciliwung
+Grey sky|Office ceiling
+Council tax|Phone bill
+Chicken shop|Kebab shop
+Notting Hill|Covent Garden
+Platform 9¾|Abbey Road
+Boxing Day sale|Black Friday
+Thames boat|Tour bus
+King's Guard|Living statue`) },
+{ id: "nusa", g: "Our world", e: "🇮🇩", n: "Nusantara", d: "Warung, mudik, sinetron", c: L(`
+Rendang|Gulai
+Bakso|Mie ayam
+Indomie goreng|Indomie kuah
+Nasi goreng|Nasi uduk
+Mudik|Road trip
+Warteg|Rumah makan Padang
+Indomaret|Alfamart
+Gojek|Grab
+Sinetron|Korean drama
+Pocong|Kuntilanak
+Batik|Tenun
+Borobudur|Prambanan
+Sambal matah|Sambal terasi
+Tempe goreng|Bakwan
+Arisan|Book club
+Kondangan|Graduation day
+THR|Scholarship money
+Takjil hunt|Christmas market
+Ronda malam|Night shift
+RT meeting|Group chat
+Opor ayam|Soto ayam
+Kerokan|Massage
+Minyak kayu putih|Tiger Balm
+Tolak Angin|Paracetamol
+Becak|Bajaj
+Ondel-ondel|Mascot costume
+Kos-kosan|Student halls
+Es teh manis|Es jeruk
+Wayang kulit|Cinema
+Upacara Senin|Senam pagi
+Kerja bakti|Group project
+Abang bakso|Ice cream van`) },
+{ id: "scot", g: "Our world", e: "🦄", n: "Scotland", d: "Haggis, kilts, ghosts, rain", c: L(`
+Haggis|Meatball
+Kilt|Sarong
+Bagpipes|Vuvuzela
+Loch Ness Monster|Nyi Roro Kidul
+Edinburgh Castle|Hogwarts
+Arthur's Seat|Tangkuban Perahu
+Highland cow|Unicorn
+Ghost tour|Jurit malam
+Glasgow|Edinburgh
+Irn-Bru|Fanta
+Ceilidh|Poco-poco
+Royal Mile|Malioboro
+Hogmanay|Malam takbiran
+Robert Burns|Chairil Anwar
+Isle of Skye|Mount Bromo
+Deep-fried Mars bar|Pisang goreng
+Horizontal rain|Car wash
+Cobbled street|Muddy field
+Greyfriars Bobby|Hachiko
+Royal Botanic Garden|Kebun Raya Bogor
+Glasgow Subway|Jakarta MRT
+Thistle|Cactus
+Sleeper train|Hostel dorm
+Loch Lomond|Danau Toba
+Caber toss|Panjat pinang
+Porridge|Bubur ayam
+Castle dungeon|Escape room`) },
+{ id: "winter", g: "Our world", e: "❄️", n: "Christmas and winter", d: "Snow, crackers, cold toes", c: L(`
+Snowman|Scarecrow
+Santa Claus|Your grandpa
+Christmas market|Food court
+Christmas lights|Stars
+Wrapping paper|Newspaper
+Snowball fight|Water fight
+Mulled apple juice|Wedang jahe
+Reindeer|Camel
+Advent calendar|Box of chocolates
+Secret Santa|Blind date
+Christmas jumper|Football shirt
+New Year's Eve|Birthday party
+Fireworks|Lightning
+Ice rink|Wet bathroom floor
+Hot water bottle|Cat on your lap
+Christmas cracker|Fortune cookie
+Elf|Garden gnome
+Sleigh|Horse carriage
+Christmas turkey|Ayam ingkung
+Fireplace|Campfire
+Frozen pond|Mirror
+Carol singers|Street buskers
+Brussels sprouts|Petai
+Long johns|Leggings
+Snow day|Flood day
+Gingerbread house|Dolls' house
+Regifted present|Kondangan souvenir`) },
+{ id: "campus", g: "Our world", e: "🎓", n: "Campus life", d: "Deadlines, free pizza", c: L(`
+Thesis|Novel
+Supervisor|Therapist
+Lecture|Podcast
+Library at midnight|Airport at midnight
+Group project|Football team
+Exam|Driving test
+Deadline|Last train
+Viva|Court trial
+Scholarship|Lottery win
+Student card|Library card
+PowerPoint|TikTok video
+Highlighter|Lipstick
+Freshers' week|Summer camp
+Graduation gown|Wizard robe
+Reading list|Netflix watchlist
+Footnotes|Terms and conditions
+Email to a professor|Text to a crush
+Seminar|Family dinner
+Plagiarism|Cover song
+All-nighter|Jet lag
+Office hours|Doctor's appointment
+Dissertation|Marathon
+Zotero library|Spotify playlist
+Conference|Wedding
+Peer review|TripAdvisor review
+Microwave queue|Passport queue
+Whiteboard|Fridge door
+Free pizza|Free Wi-Fi
+Word count|Step count`) }
+];
+
+/* ================= WHO'S MOST LIKELY TO … ================= */
+const likely = [
+{ id: "london", e: "☂️", n: "London life", d: "Buses, Bank, Winter Wonderland", c: L(`
+pick the bus over the Tube, even when it takes twice as long
+go to Winter Wonderland more than three times in one December
+run down the escalator for a train that comes every two minutes
+tut at someone standing on the left
+get off at Bank and never find the right exit
+fall asleep on the night bus and wake up at the last stop
+know about a Tube delay before the app does
+pay £7 for a coffee and complain about it for a week
+live on meal deals until payday
+take visitors to Big Ben and enjoy it more than they do
+have a strong opinion about Zone 2
+walk forty minutes to save one bus fare
+cry on the Northern line and hope nobody looks up
+befriend a fox in the garden and give it a name
+queue an hour for a viral sandwich
+say "it's only a ten-minute walk" when it's really thirty
+have a picnic in Hyde Park the second it hits 15 degrees
+ride a Lime bike into a hedge
+forget the umbrella and buy a new one every single time
+take the Elizabeth line just to admire the stations
+turn a five-minute errand on Oxford Street into three shopping bags
+know exactly which carriage lines up with the exit
+go into a museum just for the free toilet
+stare at the board at King's Cross and still miss the train
+get on the Tube going the wrong way and pretend it was on purpose
+know the person at the corner shop by name
+move to Zone 6 for a garden and never be seen again
+meet a celebrity in Soho and ask them for directions
+complain about London all day and defend it when someone else does
+cross the whole city for one plate of food
+have a favourite bench with a view and refuse to say where it is
+apologise to a ticket barrier
+take a boat to work and post about it
+eat a full, smelly dinner on the Central line`) },
+{ id: "trip", e: "🧳", n: "On this trip", d: "Trains, hills, one bathroom", c: L(`
+miss the coach because of one last photo
+pack five jackets and still be cold
+climb Arthur's Seat in the wrong shoes
+buy a kilt and actually wear it
+get adopted by a Scottish grandmother
+understand a Glaswegian taxi driver on the first try
+spend the whole budget on souvenirs on day one
+be the last one out of the flat every morning
+claim the best bed before anyone has taken their shoes off
+take forty minutes in the only bathroom
+lose a glove before lunch
+bring a ghost home from the ghost tour
+try the vegetarian haggis and ask for seconds
+walk the wrong way with total confidence
+take 200 photos on one hill and post none of them
+ask "are we there yet?" before the coach has left
+make friends with a Highland cow
+wake everyone at six to catch the sunrise
+need a toilet the minute we leave the flat
+pick up a Scottish accent by accident
+put a traffic cone on a statue
+be asleep before the coach leaves the station
+leave a charger behind in the flat
+plan the whole day on a spreadsheet
+vote for a nap instead of a castle
+get blown over by the wind and blame their shoes
+cry when the trip is over
+suggest moving to Edinburgh by day two
+carry snacks for everyone without being asked
+find the best food on the street by smell alone
+haggle at the Christmas market
+say "one last stop" four times in a row`) },
+{ id: "food", e: "🍜", n: "Food and kitchen", d: "Sambal, buffets, burnt toast", c: L(`
+order for themselves and then eat everyone else's
+carry sambal in their bag, just in case
+burn something while making toast
+say "I'm not hungry" and finish half your fries
+cook for twenty when there are five of us
+eat Indomie at 2 am and call it a meal plan
+photograph the food until it goes cold
+put the empty milk carton back in the fridge
+fight for the last piece of rendang
+rate every meal out of ten, out loud
+judge a restaurant by its toilets
+try a family recipe and call home for help seven times
+put chilli on something that should never have chilli on it
+order the strangest thing on the menu and love it
+open a café and close it whenever they feel like a nap
+hide snacks and forget where
+eat breakfast for dinner
+know the best bakery within a mile
+ask the waiter ten questions and then order the usual
+cut a biscuit into five perfectly equal pieces
+start a food fight and deny it
+sneak a rice cooker into a hotel
+beat {a} in a chilli-eating contest
+survive a week on biscuits and tea
+do the washing-up without being asked
+leave one last bite so they don't have to wash the plate
+correct how someone says "croissant"
+make an all-you-can-eat place regret it
+remember every meal from a trip but not one museum
+fall asleep right after dinner, at the table`) },
+{ id: "money", e: "💸", n: "Money and shopping", d: "Sales, tote bags, the Kitty", c: L(`
+spend a month's budget in one weekend
+split the bill down to the last penny
+forget who owes whom within five minutes
+buy something only because it was on sale
+own seventeen tote bags and buy another
+haggle in a shop with fixed prices
+become a millionaire and still take the bus
+lend money and be too shy to ask for it back
+put "treat yourself" in a spreadsheet
+win the lottery and lose the ticket
+pay for subscriptions they've forgotten about
+buy the expensive one because the box is pretty
+know every discount code in London
+pay for everyone and say "you get the next one"
+leave their bank card in a shop
+go in for milk and come out with a lamp
+own the same jacket in four colours
+start a business at 2 am and quit by breakfast
+run a jastip empire out of one suitcase
+check their bank balance with one eye closed
+find the most thoughtful present for under £5
+queue overnight for a pair of shoes
+say "I'm saving money" with three bags in each hand
+read every word of a contract before signing
+get tricked by a very cute website
+pick their friends by staff discount
+retire first
+still owe the Kitty when we're all fifty
+return something after five years, with the receipt
+talk {a} into buying something they don't need`) },
+{ id: "campus", e: "🎓", n: "Study and work", d: "Deadlines, emails, forty tabs", c: L(`
+start the essay the night before and get the best mark
+become a professor with a very messy office
+quote themselves in their own work
+cry in the library, wipe their face, and carry on typing
+send an email without the attachment, twice
+reply to everyone by accident
+say "quick question" and stay for an hour
+have forty tabs open and need every single one
+fall asleep in the front row
+join a video meeting in pyjama bottoms
+write a book that all our children have to read
+correct the lecturer, politely
+end up as everyone's boss
+change their topic one more time
+have the neatest notes and never read them again
+print something at the last possible minute
+get a standing ovation at a conference
+eat the free pizza at an event they didn't attend
+say "as per my last email" out loud
+turn a hobby into a thesis
+befriend the security guard and get in after hours
+quit everything and open a guesthouse by the sea
+win a grant and celebrate with a nap
+be on the news as "an expert"
+survive a whole day without checking email
+make a colour-coded plan and ignore it by Tuesday
+give a brilliant talk with no slides at all
+get stuck on the first sentence for three days
+read the whole group chat before the meeting
+have a library fine older than their degree`) },
+{ id: "love", e: "💘", n: "Love and feelings", d: "Crushes, overthinking, playlists", c: L(`
+fall in love on a train and never ask for a name
+plan the wedding after the first date
+cry at a wedding before it even starts
+write a love letter by hand and never send it
+give the best advice and follow none of it
+say "I'm fine" when they are clearly not fine
+be the one everyone calls after a break-up
+fall for someone because of their playlist
+forgive too quickly
+hold a grudge over a board game
+get butterflies from a well-written email
+get married first
+give the best speech at one of our weddings
+remember what you wore the day you met
+send a voice note longer than a podcast
+overthink a single full stop in a text
+go quiet instead of admitting they're jealous
+turn a crush into a poem
+text "home safe?" every single time
+fall asleep in the middle of a deep talk
+have a type and deny it
+make {a} cry with a birthday card
+know something is wrong before you say a word
+stay friends with absolutely everybody
+run through an airport for someone
+pick the window seat over their partner
+love their plants more than most people
+be the calm one when everything goes wrong
+fall in love with a city instead of a person
+still think about something they said in 2016`) },
+{ id: "phone", e: "📱", n: "Phone and internet", d: "3% battery, seven stickers", c: L(`
+have 3,000 unread emails and sleep perfectly well
+send a message about someone to that same person
+have the loudest ringtone in the quietest place
+film the whole concert and never watch it
+go viral by accident
+drop their phone in a toilet
+be on 3% battery with no charger, again
+answer with seven stickers and no words
+scroll a stranger's holiday photos back to 2014
+leave the group chat by mistake
+read your message, smile, and forget to reply for a week
+take a selfie with a statue
+win an argument with a screenshot
+fall asleep in the middle of a video call
+use the same password for everything
+google their own name
+run a secret account for their pet or their plants
+watch one episode and finish the season
+ask an AI to settle a fight with {a}
+know every dance on TikTok
+type "hahaha" with a completely straight face
+post a story with a typo and leave it up all day
+have a screen time report that should stay secret
+look for their phone while holding it
+watch a film over a stranger's shoulder
+mute everyone and then ask why nobody talks
+keep a photo of every receipt
+record a voice note while walking in the wind
+crack a new screen on day one
+send good-morning flower pictures to the group`) },
+{ id: "chaos", e: "🌪️", n: "Pure chaos", d: "Geese, glass doors, IKEA", c: L(`
+get banned from an IKEA
+join a marathon by accident
+survive a zombie apocalypse with only a rice cooker
+get stuck in a revolving door
+start a rumour about themselves
+be crowned ruler of a small island by mistake
+lose an argument with a seagull
+laugh at the worst possible moment
+wake up in another city and just get on with it
+get locked in a museum overnight and love it
+talk their way out of a parking ticket
+adopt seven cats in one afternoon
+set off an airport alarm with a spoon
+be raised by wolves for a week and come back with better manners
+start dancing before the music does
+walk into a glass door in front of a crowd
+be a spy and tell everyone about it
+join a club only for the free lunch
+forget their own birthday
+lose a staring contest to a cat
+wear two different shoes all day and call it fashion
+start a fashion trend without noticing
+be chased by geese
+trip over nothing and blame the pavement
+narrate their own life out loud
+steal the show at a stranger's wedding
+win a game nobody else was playing
+make friends with a burglar
+bring a suitcase to a one-night sleepover
+be the reason there's a new rule
+press the button that says "do not press"`) },
+{ id: "future", e: "🔮", n: "Future us", d: "Fame, farms, the reunion", c: L(`
+be famous for something none of us expect
+move to another country with a week's notice
+write a memoir and put us all in it
+have five children and remember all their birthdays
+be the favourite aunt or uncle at every party
+retire to a small island and never wear shoes again
+look exactly the same in thirty years
+run a whole ministry
+buy a house first
+have a street named after them
+become a village head and be very good at it
+open a bookshop with a cat in it
+live to 100 out of pure stubbornness
+go to space and complain about the food
+still be studying in 2040
+end up living next door to {a}
+teach art with paint on every shirt they own
+invent something useful by accident
+be printed on a banknote
+start a farm and name every chicken
+turn into their parents first
+have a secret second career
+be the grandparent who cheats at every game
+organise our reunion in ten years
+arrive late to that reunion
+start again in Lisbon under a new name
+have a library at home with a ladder
+teach their kids three languages and mix them all up
+become somebody's favourite teacher
+make a documentary about this trip`) },
+{ id: "nusa", e: "🇮🇩", n: "Back home", d: "Otw, mudik, terserah", c: L(`
+come back with a suitcase that is 80% sambal and Indomie
+get emotional at the smell of fried shallots
+say "otw" while still in the shower
+start an arisan in London
+bring Tolak Angin to a black-tie party
+haggle in Tanah Abang and win
+sing dangdut louder than the speakers
+get asked "kapan nikah?" first at Lebaran
+be the main character of a sinetron
+be asleep at a wayang show before midnight
+turn any meeting into makan-makan
+eat nasi Padang with their hands in a fancy restaurant
+give up after one day without rice
+win panjat pinang on 17 August
+mix three languages in one sentence
+believe in ghosts only after 9 pm
+use a warung as the landmark when giving directions
+hold the karaoke microphone hostage
+run for Ketua RT and win
+blame everything on masuk angin
+own a Khong Guan tin with no biscuits in it
+get a whole plane to clap when it lands
+go mudik with more boxes than clothes
+teach their British neighbours to say "mantap"
+answer "terserah" and then dislike every option
+start a story with "dulu waktu aku kecil"
+have a cousin in every city
+take their shoes off at a house where nobody does
+nod along in a language they don't speak
+cry when the plane flies over Jakarta at night`) },
+{ id: "winter", e: "❄️", n: "Christmas and winter", d: "Ice, gifts, New Year", c: L(`
+open a present early and wrap it up again
+fall on the ice and take three people down with them
+wear the same Christmas jumper until February
+cry at a supermarket Christmas advert
+win a snowball fight by cheating
+have tinsel in their hair all day without noticing
+eat the whole advent calendar on the first of December
+complain about the cold and then order ice cream
+wear shorts in the snow
+give a present back to the person who gave it
+build the ugliest snowman and be the proudest
+know every word of "All I Want for Christmas Is You"
+refuse to leave the radiator
+lose one glove every single week
+be asleep before midnight on New Year's Eve
+make ten resolutions and break nine by the third of January
+get stuck at the top of a Christmas market ride
+take gift wrapping far too seriously
+wrap a present so badly it looks like a crime scene
+wear three pairs of socks and still ask for more
+be mistaken for one of Santa's helpers
+stay under a blanket for an entire day
+start a snowball fight with strangers
+leave the Christmas tree up until Easter
+turn hot chocolate into a full meal
+run outside for the snow and be back in thirty seconds
+buy their own present and say it's from Santa
+burn the Christmas dinner and order pizza
+give everyone matching pyjamas
+make a wish at midnight and tell nobody`) },
+{ id: "kind", e: "🌷", n: "The nice ones", d: "Soup, jackets, 3 am calls", c: L(`
+bring you soup when you're ill
+remember the small thing you said two months ago
+stay on the phone until you get home
+laugh at your worst joke
+give you their jacket and say they're not cold
+make a stranger's whole day better
+be the first to notice you've changed your hair
+defend you when you're not in the room
+write a card that makes you cry
+share their last piece of chocolate
+help you move house without complaining
+take the best photo of you
+turn a bad day around with one message
+be trusted with everyone's secrets
+make everyone feel welcome at a party
+drop everything if you called at 3 am
+say sorry first
+say the thing you needed to hear
+be proud of you out loud
+learn to cook your favourite dish
+keep every birthday card they were ever given
+wait for the slowest walker
+be a brilliant parent, aunt or uncle
+make {a} laugh at exactly the wrong moment
+be the reason we all stay friends
+carry a plaster, a tissue and a snack for everyone
+forgive you before you've even said sorry
+tell you the truth, gently
+notice who hasn't spoken yet and ask them
+still be sitting next to you in forty years`) },
+{ id: "house", e: "🧦", n: "Living together", d: "Mugs, alarms, the heating", c: L(`
+leave a mug in every room
+snooze the alarm eight times
+sing in the shower as if they've sold tickets
+say "I'll wash it later" and never be seen again
+reorganise the whole kitchen without telling anyone
+sleep through a fire drill
+talk in their sleep, in two languages
+steal the duvet
+turn the heating up in secret
+turn the heating down in secret
+have a chair that's only for clothes
+label their food in the fridge
+eat the food you labelled
+be awake at 3 am for no reason
+clean the whole house because they're angry
+move a spider outside with their bare hands
+leave the house because of a spider
+lose the keys and find them in the fridge
+walk around wrapped in a duvet like royalty
+nap "for ten minutes" and wake up tomorrow
+have the messiest desk and know where everything is
+use every towel in the house
+start a film and be asleep before the title
+leave the lights on in every room
+hum the same song until everyone hums it
+be ready an hour early and complain about it
+be "five minutes away" while still in bed
+own a plant that is definitely dead
+leave a cross note with a smiley face on it
+know every neighbour's business`) },
+{ id: "wild", e: "🏕️", n: "Who survives", d: "Storms, bears, haunted castles", c: L(`
+read a real map and get us home
+eat the emergency chocolate in the first ten minutes
+panic first in a power cut
+start a fire with two sticks
+start a fire by accident
+make friends with the bear
+keep everyone calm in a storm
+leave a trail of crumbs and then eat it
+be voted leader on a desert island
+be voted off the desert island first
+build a shelter and insist on a nice view
+go to get help and stop for coffee
+survive a horror film
+be the first one gone in a horror film
+go and check what that noise was
+hear a ghost and ask it to keep it down
+talk us out of trouble with a park ranger
+outrun a very angry goose
+bring a hairdryer to a campsite
+win a survival show by being nice to everyone
+sleep soundly in a haunted castle
+know which berries are safe
+guess which berries are safe
+lose the tent
+sing to keep the wolves away
+get us out of an escape room in ten minutes
+get trapped in an escape room and start redecorating
+remember the first-aid course
+faint at a paper cut
+jump into a loch for a dare`) }
+];
+
+/* ================= TRUTH OR DARE ================= */
+const tod = [
+{ id: "warm", e: "🙂", n: "Warm-up", d: "Easy ones to get going", truth: L(`
+What's the last thing that made you laugh out loud?
+What's your most used emoji, and what does it say about you?
+What's a food you pretend to like?
+What's the pettiest thing that annoys you?
+What's the worst gift you've ever been given?
+What song do you skip when other people are listening?
+What's something everyone else can do that you still can't?
+What's the laziest thing you've ever done?
+Which of your habits would annoy you in someone else?
+What did you lie about most recently, even a tiny bit?
+What smell do you secretly love?
+What were you most wrong about as a child?
+Which day of your life would you happily repeat?
+What's the oldest thing you own that you still wear?
+What's a hill you will always die on, however silly?`), dare: L(`
+Talk like a newsreader until your next turn
+Give {a} a thirty-second speech about why they're wonderful
+Say the alphabet backwards, as far as you can get
+Cross the room as if it's a catwalk
+Do your best evil laugh
+Balance a cushion on your head until your next turn
+Speak only in questions until your next turn
+Tell a joke. If nobody laughs, tell another
+Act out your morning in twenty seconds, without words
+Draw {a} in thirty seconds with your wrong hand
+Make up a rap about the room you're in
+Do ten squats while naming ten countries
+Swap seats with {a} and act like them until your next turn
+Introduce yourself as if you were a very expensive perfume
+Count to twenty in as many languages as you can mix`) },
+{ id: "blush", e: "🙈", n: "Embarrassing", d: "Cringe, on purpose", truth: L(`
+What's the most embarrassing thing on your phone right now?
+What's the worst message you've sent to the wrong person?
+When did you last trip in public, and who saw?
+What did you do at school that still makes you cringe at night?
+What's the most embarrassing thing your family has done in front of your friends?
+Which word did you say wrong for years?
+What's the worst haircut you've ever had?
+When did you last wave back at someone who wasn't waving at you?
+What's the most embarrassing song you play on repeat?
+Which fashion choice would you like removed from history?
+What did you last google that you wouldn't want read out?
+How long have you pretended to know someone because you forgot their name?
+When did you last laugh at a moment you really shouldn't have?
+What's your most embarrassing moment on public transport?
+What was your first email address or username?`), dare: L(`
+Read out the last thing you searched for
+Show the oldest selfie on your phone
+Do an impression of yourself at fifteen
+Read one harmless note from your phone in a dramatic voice
+Sing the chorus of a song you're ashamed to love
+Show us your screen time this week
+Re-enact your most embarrassing fall in slow motion
+Answer to a nickname {a} chooses until the game ends
+Read your last five emojis as if they were a poem
+Dance with no music for twenty seconds
+Give a weather report about your own mood
+Say something in the voice you use for babies and cats
+Speak about yourself in the third person until your next turn
+Do your passport photo face and hold it while we all look
+Tell us your cringiest memory as a film trailer`) },
+{ id: "us", e: "🤝", n: "Us", d: "About the people in the room", truth: L(`
+What was your very first impression of {a}?
+Who here would you call first in an emergency?
+Which of us would you swap lives with for a week?
+Which habit of {a}'s have you quietly copied?
+Who here would you trust with your unlocked phone for an hour?
+What is {a} much better at than they think?
+Which of us would last longest on a desert island?
+What small thing did someone here do that you never thanked them for?
+What do you think {a} is like when nobody's watching?
+When has someone here really surprised you?
+Who here gives the best advice, and who gives the worst?
+Which of us would make the best flatmate, honestly?
+What's your favourite memory with someone in this room?
+If we were a band, what would each of us play?
+What would {a}'s autobiography be called?`), dare: L(`
+Do an impression of someone here until we guess who it is
+Swap a scarf, hat or jacket with {a} until the game ends
+Send a kind message to someone who isn't here
+Give everyone here a one-word compliment
+Take a group photo as a very strict film director
+Make {a} a drink and serve it like a five-star waiter
+Tell the story of how you met {a} as a fairy tale
+Let {a} ask you any question. You have to answer
+Plan {a}'s perfect day out loud, from waking up to bedtime
+Write a three-line poem about {a} and read it out
+Say something kind to {a} with a completely straight face
+Guess what {a} is thinking. If you're right, they take your next dare
+Look at {a} for thirty seconds without laughing
+Teach us one thing in one minute
+Give each of us a job on a pirate ship`) },
+{ id: "love", e: "💘", n: "Love life", d: "Crushes and cheesy lines", truth: L(`
+Who was your first celebrity crush?
+What's the most romantic thing you've done that nobody noticed?
+What's your biggest green flag in a person?
+What small thing makes you lose interest straight away?
+Have you ever liked someone and never told them?
+What's the worst date you've been on or heard about?
+What cheesy line would honestly work on you?
+Love at first sight, or only on second thoughts?
+What was your first crush like?
+Which song reminds you of someone?
+What's the longest you've waited for a reply, and what did you do meanwhile?
+What would an honest dating profile of you say?
+What's the sweetest thing anyone has said to you?
+How do you act around someone you like?
+What would you tell your younger self about love?`), dare: L(`
+Propose to a piece of furniture, seriously
+Say "I love you" in five languages
+Make up a pantun for your crush, or for rice
+Act out how you'd react if your crush walked in now
+Describe {a}'s ideal partner in thirty seconds
+Sing one line from the most dramatic love song you know
+Flirt with a houseplant for twenty seconds
+Give a wedding speech for {a} and a celebrity of your choice
+Do your best film-star "don't go!" at the door
+Write a dating profile for {a} in three sentences
+Act out a first date where everything goes wrong, playing both people
+Give us love advice as a wise old grandmother
+Deliver a break-up speech to your alarm clock
+Walk in like the slow-motion scene of a Korean drama
+Say the most romantic thing you can about {a}'s shoes`) },
+{ id: "phone", e: "📱", n: "Phone roulette", d: "What's in your pocket", truth: L(`
+Who did you last text, and what about?
+What's your screen time this week, honestly?
+What's the oldest unread message on your phone?
+Which app would you be lost without?
+Who do you send the most screenshots to?
+What's the strangest photo in your gallery?
+Which kind of group chat do you always mute?
+What did you last buy online, and why?
+Which video last made you cry, or nearly?
+What's the most useless app on your phone?
+How many alarms do you set, and for what times?
+Whose stories do you always watch first?
+What have you saved that you'll never look at again?
+What's your wallpaper, and why that one?`), dare: L(`
+Show the last photo you took and explain yourself
+Send a voice note to someone in your family, singing one line
+Leave your phone face up on the table until your next turn
+Scroll your gallery with your eyes closed, stop, and tell that photo's story
+Take a selfie with everyone pulling the same face
+Read your last message out loud like Shakespeare
+Call someone who isn't here and tell them you miss them
+Let {a} take three photos of you. Keep the worst one
+Type "hello I am fine" with your nose
+Turn your phone off until your next turn
+Film a ten-second trailer of tonight, with a voice-over
+Make a photo of {a} your wallpaper until tomorrow
+Ask your phone's assistant for life advice and read out the answer
+Let {a} choose your next profile picture for one hour`) },
+{ id: "stage", e: "🎭", n: "Acting and voices", d: "Accents, sinetron, drama", truth: L(`
+Which accent can you actually do well?
+Which film character are you most like, honestly?
+When did you last pretend to be busy?
+What's your best excuse for leaving early?
+What's the best acting you've ever done in real life?
+Who should play you in the film of your life?
+Which film scene do you know by heart?
+When did you last fake a laugh?
+Which role do you play in your family?
+What's the most dramatic you've been about something tiny?
+How would you spend a day as the opposite of yourself?
+Which emotion is hardest for you to hide?
+What's the biggest lie you've ever got away with, now that it's harmless?`), dare: L(`
+Speak in a Scottish accent until your next turn
+Order a coffee as if it's the last scene of a tragedy
+Act out a famous film scene until we guess it
+Be a museum guide and present the nearest object as priceless
+Do football commentary on whatever {a} is doing right now
+Tell us what you had for lunch as a horror story
+Give the flight safety briefing for this room
+Argue with {a} about the last biscuit, as two sinetron characters
+Whisper everything until your next turn
+Be a cat that has just been told "no"
+Be a famous person until we guess who
+Give a one-minute TED talk about socks
+Be a very bad fortune teller and read {a}'s future
+Cry on command, or give it your best try
+Be a robot that is slowly running out of battery`) },
+{ id: "kitchen", e: "🍳", n: "Food and kitchen", d: "Recipes, critics, tap water", truth: L(`
+What's the worst thing you've ever cooked for someone?
+Which food would you fight {a} for?
+What's your strangest food combination that you truly love?
+What's the most you've ever eaten in one sitting?
+Which food do you hide from other people?
+What's the longest something was on the floor before you ate it?
+Which dish do you miss most when you're away from home?
+Which popular food can't you stand?
+What do you order when nobody's watching?
+What would your last meal on earth be?
+When did you last blame someone else for food you ate?
+What do you eat after a bad day?
+What's the most expensive thing you've ever eaten, and was it worth it?
+Whose cooking in this group do you trust the most?`), dare: L(`
+Describe your favourite dish until somebody gets hungry
+Taste something {a} picks from the kitchen. Kind choices only
+Tell us a recipe as a love story
+Take everyone's imaginary dinner order and repeat it by heart
+Make a snack plate for everyone from whatever's in the kitchen
+Build the tallest tower you can from kitchen things in one minute
+Taste something with your eyes closed and name it
+Present a cooking show with an empty pan
+Review the last thing you ate as a brutal food critic
+Sell us a glass of tap water for £90
+Name fifteen fruits in thirty seconds
+Act out a kitchen disaster, in silence
+Thank the cook of your last meal in an award speech
+Invent a sandwich, name it after {a}, and defend it`) },
+{ id: "city", e: "☂️", n: "London", d: "Mind the gap, estate agents", truth: L(`
+What's the most London thing you've ever done?
+Bus or Tube, and what does that say about you?
+What's the most you've paid for something tiny in London?
+When did you last cry on public transport?
+Which part of London would you never move to, and why?
+What's the rudest thing you've thought about a slow walker?
+Which tourist spot do you secretly love?
+What's the strangest thing you've seen on a night bus?
+What do you miss most about London when you leave?
+What was your first week in London really like?
+Which London place do you recommend but have never been to?
+What's your worst flat or flatmate story?
+Winter Wonderland: magic or robbery?
+What do you love about London but never admit?`), dare: L(`
+Announce the next three Tube stops in your best driver voice
+Act out squeezing onto the Central line at 8:30 am
+Direct us from Big Ben to Camden, from memory, with full confidence
+Say "mind the gap" until it sounds real
+Be an estate agent showing us a tiny, terrible flat
+Name ten Tube stations in fifteen seconds
+Act out a whole conversation using only the word "sorry"
+Complain about the weather for thirty seconds in your poshest accent
+Be a King's Guard. We get twenty seconds to make you laugh
+Haggle with {a} for a second-hand jacket at Camden Market
+Act out two people who want the same seat, without words
+Read the news: the Tube is running perfectly and nobody knows why
+Queue behind {a} for one minute in the most British way possible
+Say "it's not too bad" in five different moods`) },
+{ id: "nusa", e: "🇮🇩", n: "Back home", d: "Dangdut, pantun, Ketua RT", truth: L(`
+What's the most Indonesian thing you still do abroad?
+What did you hide from your parents that they still don't know?
+What's the naughtiest thing you did at school?
+Which Indonesian song do you know every word of?
+What do you say when an auntie asks "kapan nikah?"
+What did you get told off for the most?
+Which ghost scared you most as a kid?
+What's the first thing you eat when you land back home?
+Which Indonesian habit should everyone in the UK have?
+What's your most dramatic mudik story?
+Which word from home does nobody else here know?
+What did you spend your uang jajan on?
+Which sinetron or TV show did you secretly love?
+What do you miss that you never expected to miss?`), dare: L(`
+Sing the chorus of a dangdut song, with the moves
+Do your best abang bakso call
+Say "kuku kaki kakekku kaku-kaku" three times, fast
+Speak only in your home dialect, or your best attempt, until your next turn
+Act out a sinetron scene: the gasp, the stare, the zoom
+Sell us kerupuk on a moving train
+Lead an upacara and make us all stand properly
+Show us the senam moves you still remember
+Tell a ghost story in thirty seconds, with a torch under your chin
+Recite a pantun, or make one up on the spot
+Explain "masuk angin" to an English doctor
+Be the wedding MC and welcome {a} as guest of honour
+Haggle with {a} over the price of one mango
+Give your campaign speech for Ketua RT`) },
+{ id: "out", e: "🧭", n: "Out and about", d: "For walks, queues and trains", truth: L(`
+What's your favourite moment of this trip so far?
+What did you nearly forget to pack?
+What do you wish we'd done today instead?
+What's the most lost you've ever been?
+What's the best view you've ever seen?
+What did you overpack, honestly?
+Where would you go tomorrow if money didn't matter?
+What's your worst airport or station story?
+Who here is the best travel buddy, and who needs the most looking after?
+What do you always do on the first day in a new city?
+What do you secretly think of our itinerary?
+Which city could you really live in?
+What do you buy on every trip and never use?
+Which photo from this trip do you hope nobody posts?`), dare: L(`
+Photograph {a} as if for a magazine cover
+Say hello to the next stranger in your friendliest voice
+Pose like the nearest statue until someone takes a photo
+Walk your next fifty steps like royalty
+Find something red, something round and something older than us, in one minute
+Give a live weather report from exactly where you are
+Be our tour guide for one minute. Every fact must be made up
+Take a group selfie with something very Scottish in it
+Lead us in a walking song for one minute
+Bow to the next dog you see
+Point at a building and tell us its tragic love story
+Find three doors you'd like to live behind
+Send a postcard as a voice note to someone at home
+Describe the view to {a} while their eyes are closed`) },
+{ id: "music", e: "🎤", n: "Music and dance", d: "Hum it, rap it, conduct it", truth: L(`
+Which song should play when you walk into a room?
+What was the first song you loved?
+Which song makes you cry, or nearly?
+Which artist are you embarrassed to love?
+What's the best concert you've ever been to?
+Which song do you always sing with the wrong words?
+What do you sing in the shower?
+What have you played on repeat lately?
+Which song should never be played again?
+Which song takes you straight back to school?
+If {a} were a song, which one would they be?
+Which instrument did you give up, and do you regret it?`), dare: L(`
+Dance for thirty seconds to a song the group picks
+Hum a song until someone guesses it
+Drum on the table until {a} sings over it
+Sing "Happy Birthday" as an opera
+Teach us one step of a ceilidh or poco-poco
+Rap the last message you sent
+Lip-sync the most dramatic song you know, with full feelings
+Sing everything you say until your next turn
+Do the robot, then teach it to {a}
+Beatbox for fifteen seconds
+Sing {a} a lullaby
+Conduct the rest of us as an orchestra for thirty seconds
+Make up a national anthem for this flat
+Invent a dance move and name it after {a}`) },
+{ id: "year", e: "🎆", n: "This year", d: "Looking back, looking ahead", truth: L(`
+What are you most proud of this year?
+What was the hardest week of your year?
+What did you buy this year that you regret?
+What did you learn about yourself this year?
+Who got you through this year?
+What did you say you'd do this year and didn't?
+What was your best day this year?
+Which habit are you not taking into next year?
+What surprised you most this year?
+What would you tell yourself on the first of January?
+Which photo sums up your year?
+What are you looking forward to most next year?`), dare: L(`
+Sum up your year in exactly five words
+Raise a toast, with any drink, to this year in one sentence
+Act out your year in twenty seconds, without words
+Promise one small thing for next year, in front of witnesses
+Give {a} an award for something they did this year, with a speech
+Find the first photo you took this year and show us
+Count down from ten as if it's midnight
+Predict one good thing that will happen to {a} next year
+Write down a wish for next year and hide it where you'll find it
+Thank someone who helped you this year. Message them now
+Review this year like a hotel, out of five stars
+Sing the first line of the song of your year`) }
+];
+
+/* ================= NOT STRANGERS: three levels in every theme ================= */
+const deep = [
+{ id: "us", e: "🤝", n: "Us, the friends", d: "First impressions to thank-yous", l: [L(`
+What was your first impression of {a}, and what changed?
+What's the most {a} thing that {a} has ever done?
+Which of us would you want next to you on a long flight?
+What do you think people notice first about our group?
+What do you think {a} was like at school?
+Which small habit of {a}'s have you grown fond of?
+What would we be doing if we'd all met when we were ten?
+Which job would you give each of us in a film crew?`), L(`
+When did you realise someone here had become a real friend?
+What do you rely on {a} for, maybe without telling them?
+What do you think {a} needs more of right now?
+What have you learnt from someone in this room?
+When have you felt most like yourself with us?
+What do you wish we did more often?
+What have we never talked about but probably should?
+Which moment with {a} would you like to live again?`), L(`
+What does this group give you that you can't find anywhere else?
+What are you afraid might change between us?
+What have you wanted to thank {a} for?
+When did you feel alone, even though we were there?
+What do you hope {a} knows about themselves?
+How would you like us to show up for you when things are hard?
+What will we remember about each other in thirty years?
+What have you forgiven a friend for without ever telling them?`)] },
+{ id: "roots", e: "🧒", n: "Growing up", d: "Breakfasts, families, being ten", l: [L(`
+What did you have for breakfast as a kid?
+What were you like at twelve?
+Which game did you play until it got dark?
+What did your bedroom look like when you were ten?
+What were you always told off for?
+Which teacher do you still think about?
+What did you want to be when you grew up?
+What did your childhood home smell like?`), L(`
+What did your family never say out loud, but everyone knew?
+What do you do now that you learnt from watching your parents?
+When did you first feel grown up?
+What did you need as a child that you give yourself now?
+Which family story gets told at every gathering?
+Who in your family are you most like, and how do you feel about that?
+What were you afraid of as a kid that makes sense to you now?
+What did money feel like in your house growing up?`), L(`
+What would the younger you think of your life now?
+What do you wish you could ask someone in your family?
+What did you have to grow up too early for?
+What have you forgiven your family for, or are still trying to?
+Which part of your childhood do you still carry every day?
+What do you want to pass on, and what should end with you?
+Who made you feel safe?
+If you could sit next to yourself at ten, what would you say?`)] },
+{ id: "far", e: "🧳", n: "Far from home", d: "Merantau, missing, belonging", l: [L(`
+What did you pack that nobody else would think to bring?
+What's the first thing you do when you land back home?
+Which word from home has no good translation?
+Which food takes you home in one bite?
+What surprised you most when you first moved away?
+What's your little ritual when you miss home?
+Which place here first started to feel like yours?
+What do people always ask about where you're from?`), L(`
+When did you last feel truly at home?
+What have you become since you left?
+Which part of you only comes out in your first language?
+What do you miss that you can't say on a phone call?
+What do you leave out when your family asks how you are?
+Who do you become when you go back?
+What has living far away cost you?
+What has living far away given you?`), L(`
+Where do you think you belong?
+What are you afraid of missing while you're away?
+If you went back for good, what would you grieve?
+If you never went back, what would you grieve?
+When have you felt most foreign?
+What would make a place finally feel like home?
+What are you carrying from home that nobody here can see?
+What do you want your life to look like when you stop moving?`)] },
+{ id: "work", e: "🎓", n: "Work and dreams", d: "Pride, pretending, enough", l: [L(`
+What did you want to be at six, and at sixteen?
+What do you do all day, in one honest sentence?
+Which part of your work makes you lose track of time?
+What's the worst job you can imagine for yourself?
+Which small thing at work makes your day better?
+What would you study just for fun?
+What are you surprisingly good at?
+Who do you want to impress, if you're honest?`), L(`
+What are you proud of that nobody notices?
+When did you last feel you were only pretending to know what you're doing?
+What does a good life look like on an ordinary Tuesday?
+What would you do if you weren't afraid of being bad at it?
+What are you working so hard for?
+What do you say yes to when you mean no?
+When do you feel most useful?
+Which compliment about your work do you still remember?`), L(`
+Who are you when you're not achieving anything?
+Which dream did you quietly let go of?
+What would "enough" look like for you?
+Which failure turned you into who you are?
+What are you afraid people would say if you stopped?
+If you had five years to make one thing, what would you make?
+What do you want to be remembered for, and by whom?
+What are you putting off because it matters too much?`)] },
+{ id: "love", e: "❤️", n: "Love", d: "How you love, and are loved", l: [L(`
+What does a perfect slow day with someone look like?
+Which small thing makes you feel cared for?
+Which fictional couple did you believe in?
+What did you think love was when you were fifteen?
+How do you show love without saying it?
+What's the kindest thing you've seen one person do for another?
+What makes you trust someone quickly?
+Do you fall slowly or all at once?`), L(`
+What did someone teach you about love by leaving?
+What do you find hard to ask for?
+When do you pull away from people?
+What have you learnt about love from your parents?
+What does being understood feel like to you?
+Which love in your life isn't romantic at all?
+What do you do when you're hurt and don't want to show it?
+What would you never give up for someone?`), L(`
+What are you still healing from?
+When did you last let someone really see you?
+What do you believe makes you hard to love, and is it true?
+What do you want to be told more often?
+What did you never get to say to someone?
+What would it take for you to feel safe with someone?
+What kind of love are you hoping for now?
+Who have you loved without them ever knowing?`)] },
+{ id: "big", e: "🌌", n: "Big questions", d: "Belief, meaning, freedom", l: [L(`
+Are you a planner or a "we'll see"?
+What do you believe that most people around you don't?
+Which ordinary thing feels sacred to you?
+Which sign or superstition do you always take seriously?
+Which rule do you live by?
+Which question could you talk about all night?
+What makes a place beautiful to you?
+Would you rather know the future or change the past?`), L(`
+What have you changed your mind about in the last few years?
+When do you feel close to something bigger than you?
+What do you think happens to us after we die?
+What do you pray for, or hope for, when it's quiet?
+Which unfair thing have you learnt to live with?
+What does freedom mean to you?
+When did you last feel small, in a good way?
+What does the world get wrong about happiness?`), L(`
+What are you most afraid of losing?
+When was your faith, in anything, tested?
+What would you do differently if nobody would ever know?
+What do you hope is true?
+What has grief taught you?
+What gives your life meaning when things fall apart?
+What do you need to forgive yourself for?
+If tonight were the last night, what would you want to say?`)] },
+{ id: "me", e: "🪞", n: "Me, honestly", d: "Habits, masks, being seen", l: [L(`
+What would your friends say is your most annoying habit?
+What do you do when nobody's watching?
+Which compliment do you never believe?
+What are you weirdly competitive about?
+What kind of tired are you lately?
+Which part of your day belongs only to you?
+What do people often get wrong about you?
+What made you smile this week?`), L(`
+What do you pretend not to care about?
+What are you like when you're afraid?
+Which part of yourself have you only recently started to like?
+What do you wish people asked you more often?
+When did you last cry, and what was it really about?
+What do you do to feel better that doesn't actually help?
+Which boundary are you proud of?
+What do you need when you go quiet?`), L(`
+What do you think we don't know about you?
+Which fear have you never said out loud?
+Which version of yourself are you trying to become?
+What are you tired of carrying?
+What would you admit if you were completely honest tonight?
+When did you last feel truly proud of yourself?
+What have you got through that you rarely talk about?
+What would you like to hear from us right now?`)] },
+{ id: "year", e: "🎆", n: "This year, next year", d: "Endings and beginnings", l: [L(`
+What's your favourite photo from this year, and why?
+What was the best meal of your year?
+What did you start this year that you want to keep?
+Which song will always be this year for you?
+Who did you meet this year that you're glad about?
+What made you laugh the hardest this year?
+What was the best thing you did for yourself this year?
+What do you never want to do again after this year?`), L(`
+What did this year ask of you?
+What did you let go of this year?
+When were you braver than you expected?
+What did you learn the hard way?
+What did you lose this year that you still think about?
+Who helped you more than they know?
+Which ordinary day would you go back to?
+What are you leaving behind on the thirty-first of December?`), L(`
+What do you hope next year brings you?
+What do you hope next year brings {a}?
+What are you afraid next year might ask of you?
+What would make next year good, even if nothing goes to plan?
+What do you want to say to this year before it ends?
+Which promise to yourself do you want to keep this time?
+Who do you want to be kinder to next year?
+Where do you want to be, inside, a year from tonight?`)] }
+];
+/* the last card of a round, for everyone together */
+const closers = L(`
+Say one thing you appreciate about the person on your left.
+Finish this to someone in the room: "I'm glad you're here because…"
+Name one thing from tonight that you want to remember.
+Thank one person here for something small.
+Close your eyes for ten breaths together. Then one word each.
+Say one hope you have for someone else in this room.
+Tell the group one thing you heard tonight that stayed with you.
+Each write one line to the group. Then read them all out.`);
+
+/* ================= KEPO: answer in secret, then guess who ================= */
+const kepo = [
+{ id: "fav", e: "⭐", n: "Favourites", d: "Food, films, cancelled plans", c: L(`
+A food I could eat every day forever
+My comfort film when I'm sad
+A smell I love that other people find strange
+My favourite word in any language
+The best thing I own that cost less than £10
+My favourite time of day, and why
+A song I'd play at my own party
+A place I'd go back to tomorrow
+The drink that sums me up
+My favourite kind of weather
+A book, film or series I force on everyone
+What I do when plans get cancelled
+The snack I'd never share`) },
+{ id: "secret", e: "🙈", n: "Small confessions", d: "Fibs, fears, guilty pleasures", c: L(`
+A silly thing I'm secretly scared of
+My guilty-pleasure song
+A weird habit nobody knows about
+The last small lie I told
+Something I pretend to understand
+Something I broke and never admitted
+A popular thing I secretly can't stand
+The longest I've worn the same clothes
+My most irrational argument
+What I actually do when I say I'm working
+A compliment I'm secretly fishing for
+The pettiest reason I've ever disliked someone
+Something I say I've read or watched, but haven't`) },
+{ id: "kid", e: "🧒", n: "When I was little", d: "Nicknames, crushes, cartoons", c: L(`
+What I wanted to be as a kid
+My first celebrity crush
+The naughtiest thing I did at school
+My childhood nickname
+The toy I loved the most
+Something I believed for far too long
+The cartoon I never missed
+My worst school subject
+What I spent my pocket money on
+A lie I told my parents
+The first song I knew by heart
+What I was famous for in my class
+The food I refused to eat`) },
+{ id: "london", e: "☂️", n: "My London", d: "Lines, lunches, January", c: L(`
+My favourite spot in London that isn't famous
+The Tube line that matches my personality
+The most ridiculous thing I've paid for in London
+My usual lunch on the run
+The moment I first felt like a Londoner
+Where I take every visitor
+My most embarrassing public transport moment
+The thing I'd miss most if I left
+What I thought London would be like before I came
+Where I'd live if rent didn't exist
+My opinion of Winter Wonderland, in one line
+The worst thing about my commute
+How I survive January`) },
+{ id: "nusa", e: "🇮🇩", n: "Back home", d: "Mum's phrases, street food", c: L(`
+A place that feels like home but isn't my home
+The dish I ask for the moment I land
+A phrase my mum always says
+What I pack when I fly back to the UK
+The ghost I was most afraid of
+My family's most famous story
+The local word I can't live without
+What I do on the first day of a big holiday
+The street food I'd fly home for
+Something from home I can't explain to British friends
+The Indonesian song I know by heart
+What my neighbours back home would say about me
+The best advice I got from an older relative`) },
+{ id: "dream", e: "🔮", n: "Dreams and plans", d: "£1,000, ten years, a café", c: L(`
+The first thing I'd buy with a surprise £1,000
+What I'd do with a whole year off
+A skill I'd download straight into my brain
+Where I want to be in ten years
+The shop, café or place I'd open
+Someone, alive or not, I'd invite to dinner
+What I'd do if I were invisible for a day
+The life I'd live if I weren't living this one
+Something I want to try in the next five years
+My dream house in five words
+What I'd like to be famous for
+A language I wish I spoke
+What I'd tell the world if it listened for ten seconds`) },
+{ id: "me", e: "🪞", n: "So very me", d: "Excuses, talents, breakfast", c: L(`
+A useless talent I have
+Three words my best friend would use for me
+What I'm like before breakfast
+My most used excuse
+What I'm always late for
+What I do when I'm nervous
+The strangest thing in my bag right now
+My worst trait, as a joke
+How I sleep, described like a painting
+The emoji that is basically me
+What makes me laugh at the wrong time
+What I'm stubborn about
+The animal I'd be, honestly`) },
+{ id: "if", e: "🤔", n: "What if", d: "Ghosts, menus, warning labels", c: L(`
+If I could only keep three apps
+If I were a dish on a menu, I'd be
+If I could only eat one colour of food for a year
+If I had a warning label, it would say
+If I could swap lives with someone for a day
+If I were a room in a house, I'd be
+If I had to sing one song to save my life
+If my life were a film, its title would be
+If I ran the country for one day, the first new rule
+If I could un-invent one thing
+If I were a ghost, I'd haunt
+If I woke up as the opposite of me, I'd
+If animals could talk, the rudest would be`) },
+{ id: "trip", e: "🧭", n: "This trip", d: "Packing, souvenirs, opinions", c: L(`
+My favourite moment of the trip so far
+What I overpacked
+What I forgot to pack
+The first thing I check in a new flat
+My secret opinion of our itinerary
+The souvenir I really want
+What I'd do here with a day alone
+The best thing I've eaten on this trip
+My role in this group when we travel
+What I was thinking on the train up
+The photo of me I hope nobody posts
+A fact about Scotland I just made up
+What I'd call this trip if it were a film`) }
+];
+
+/* ================= HEADS UP / CHARADES: words ================= */
+const heads = [
+{ id: "act", g: "Anyone can play", e: "🎭", n: "Act it out", d: "Parking, onions, IKEA", c: W(`Ice skating, Taking a selfie, Hailing a taxi, Getting lost, Missing the train, Climbing a hill, Wrapping a present, Eating something spicy, Falling asleep in a lecture, Assembling IKEA furniture, Walking a huge dog, Threading a needle, Getting stuck in a lift, Brushing your teeth, Catching a mosquito, Being a statue, Parking a car, Losing your phone, Cutting onions, Walking on a tightrope, Giving a speech, Doing a magic trick, Waking up late, Trying on shoes, Waiting for a bus, Opening a jar, Stepping on Lego, Playing the violin, Feeding a baby, Fighting with an umbrella, Being a mime, Walking in high heels, Eating noodles, Playing badminton, Riding a horse, Washing a window, Ironing a shirt, Escaping a bee, Squeezing into a full train, Dancing at a wedding, Carrying hot soup, Sneaking in late`) },
+{ id: "animal", g: "Anyone can play", e: "🦁", n: "Animals", d: "Penguins, sloths, geese", c: W(`Penguin, Flamingo, Crocodile, Kangaroo, Octopus, Sloth, Peacock, Hamster, Giraffe, Bat, Snail, Elephant, Owl, Crab, Squirrel, Gorilla, Jellyfish, Swan, Chameleon, Goat, Shark, Butterfly, Camel, Hedgehog, Rooster, Wolf, Frog, Ostrich, Highland cow, Komodo dragon, Orangutan, Mosquito, Dolphin, Skunk, Capybara, Tiger, Turtle, Woodpecker, Kitten, Lobster, Goose, Unicorn`) },
+{ id: "food", g: "Anyone can play", e: "🍜", n: "Food and drink", d: "Durian, popcorn, boba", c: W(`Ramen, Spaghetti, Croissant, Popcorn, Watermelon, Sushi, Hot dog, Bubble tea, Durian, Ice cream, Fried egg, Burger, Chopsticks, Birthday cake, Chilli, Coconut, Pizza, Boiling soup, Sandwich, Avocado toast, Cheese, Fish and chips, Candyfloss, Rice cooker, Barbecue, Banana, Garlic, Toast, Lollipop, Pancake, Espresso, Lemon, Fondue, Kebab, Honey, Dumpling, Buffet, Sambal, Chewing gum, Meatball`) },
+{ id: "job", g: "Anyone can play", e: "👩‍🚒", n: "Jobs", d: "Judge, DJ, zookeeper", c: W(`Astronaut, Firefighter, Dentist, Magician, Chef, Ballet dancer, Pilot, Security guard, Hairdresser, Plumber, Judge, Detective, Florist, Barista, Football referee, Lifeguard, Painter, Photographer, Nurse, Architect, Taxi driver, Farmer, Tailor, Flight attendant, DJ, Tour guide, Librarian, Weather presenter, Baker, Postal worker, Zookeeper, Stand-up comedian, Sculptor, Cleaner, Spy, Wedding singer, Street vendor, Lecturer, Vet, Traffic warden`) },
+{ id: "house", g: "Anyone can play", e: "🛋️", n: "Things at home", d: "Plunger, kettle, duvet", c: W(`Toothbrush, Kettle, Umbrella, Pillow, Vacuum cleaner, Mirror, Alarm clock, Hairdryer, Scissors, Candle, Toilet paper, Sofa, Fridge, Light bulb, Ladder, Blanket, Remote control, Frying pan, Doorbell, Washing machine, Bathtub, Curtains, Iron, Rubbish bin, Coat hanger, Shower, Tin opener, Headphones, Rug, Drawer, Broom, Teapot, Plug, Jigsaw puzzle, Plunger, Nail clippers, Extension lead, Duvet, Keys, Sticky tape`) },
+{ id: "sport", g: "Anyone can play", e: "⚽", n: "Sport and hobbies", d: "Sumo, knitting, darts", c: W(`Badminton, Football, Sumo wrestling, Yoga, Fishing, Boxing, Ballet, Skateboarding, Surfing, Weightlifting, Basketball, Karate, Bowling, Archery, Golf, Fencing, Synchronised swimming, Tug of war, Knitting, Gardening, Birdwatching, Chess, Karaoke, Photography, Camping, Rock climbing, Table tennis, Rowing, Gymnastics, Horse riding, Painting, Baking, Cycling, Darts, Volleyball, Hula hoop, Skipping rope, Video games, Reading, Origami`) },
+{ id: "mood", g: "Anyone can play", e: "😱", n: "Feelings", d: "Smug, homesick, mager", c: W(`Jealous, Embarrassed, Homesick, Terrified, In love, Bored, Suspicious, Proud, Sleepy, Furious, Shy, Confused, Hungry, Guilty, Excited, Grumpy, Relieved, Disgusted, Nostalgic, Nervous, Lonely, Surprised, Smug, Heartbroken, Awkward, Dizzy, Impatient, Brave, Freezing, Ticklish, Dramatic, Baper, Mager, Gemas, Kepo, Galau, Starstruck, Seasick, Relaxed, Hopeful`) },
+{ id: "film", g: "Pop", e: "🎬", n: "Films and series", d: "Shrek, AADC, Bridgerton", c: W(`Titanic, Frozen, Spider-Man, Mamma Mia!, Shrek, Harry Potter, Twilight, Home Alone, The Lion King, Barbie, Avengers, Toy Story, Parasite, Jaws, Jurassic Park, Finding Nemo, The Matrix, Star Wars, Paddington, Squid Game, Stranger Things, Friends, Mr Bean, Ada Apa dengan Cinta?, Laskar Pelangi, The Raid, Pengabdi Setan, Inception, Mission: Impossible, Dune, Ratatouille, The Grinch, Elf, Pirates of the Caribbean, Kung Fu Panda, Inside Out, Wicked, Love Actually, Bridgerton, Crash Landing on You, James Bond, E.T.`) },
+{ id: "song", g: "Pop", e: "🎤", n: "Songs to hum", d: "ABBA, Adele, Kopi Dangdut", c: W(`Bohemian Rhapsody, Despacito, Dancing Queen, Happy Birthday, Jingle Bells, Let It Go, Shape of You, Rolling in the Deep, Yellow, Gangnam Style, Dynamite, All I Want for Christmas Is You, Last Christmas, Hey Jude, Billie Jean, Shake It Off, Someone Like You, Bad Guy, Baby Shark, My Heart Will Go On, We Will Rock You, Uptown Funk, As It Was, APT., Indonesia Raya, Kopi Dangdut, Bengawan Solo, Balonku, Naik Delman, Pelangi-Pelangi, Sewu Kuto, I Will Always Love You, Wonderwall, YMCA, Macarena, Auld Lang Syne, Waka Waka, Fix You, Viva la Vida, Potong Bebek Angsa`) },
+{ id: "star", g: "Pop", e: "🌟", n: "Famous people", d: "Beyoncé, Habibie, Ramsay", c: W(`Albert Einstein, Beyoncé, Cristiano Ronaldo, Taylor Swift, Charlie Chaplin, Leonardo da Vinci, Cleopatra, David Beckham, Michael Jackson, Lady Gaga, Elvis Presley, William Shakespeare, The Rock, Jackie Chan, Lionel Messi, Adele, King Charles, Queen Elizabeth, B. J. Habibie, Kartini, Soekarno, Raisa, Agnez Mo, Iko Uwais, Raditya Dika, Najwa Shihab, Rhoma Irama, Gordon Ramsay, Oprah Winfrey, Frida Kahlo, Pablo Picasso, Harry Styles, Rihanna, Usain Bolt, Serena Williams, Marilyn Monroe, Emma Watson, Keanu Reeves, Zaha Hadid, Bruce Lee, Vincent van Gogh, Nelson Mandela`) },
+{ id: "hero", g: "Pop", e: "🦸", n: "Characters", d: "Yoda, Doraemon, Dracula", c: W(`Superman, Cinderella, Batman, Pikachu, Mickey Mouse, Snow White, Dracula, Frankenstein's monster, Sherlock Holmes, Peter Pan, Doraemon, SpongeBob, Winnie-the-Pooh, Hello Kitty, Super Mario, Darth Vader, Elsa, The Hulk, Wonder Woman, Naruto, Robin Hood, Pinocchio, Gollum, Yoda, The Joker, Gatotkaca, Malin Kundang, Si Kancil, Sonic, Aladdin, Rapunzel, Captain America, Bugs Bunny, The Little Mermaid, Zombie, Wednesday Addams, Homer Simpson, Tooth fairy, Totoro, Willy Wonka`) },
+{ id: "world", g: "Pop", e: "🌍", n: "Places", d: "Egypt, Venice, the Moon", c: W(`Paris, Egypt, Japan, New York, Antarctica, Venice, Bali, Australia, The Great Wall of China, Mount Everest, The Moon, Brazil, Dubai, Eiffel Tower, Statue of Liberty, Taj Mahal, Niagara Falls, Amsterdam, Hawaii, Sahara Desert, Mexico, Iceland, India, Leaning Tower of Pisa, Hollywood, Istanbul, Hong Kong, Switzerland, Borobudur, Jakarta, Yogyakarta, Singapore, Stonehenge, Machu Picchu, Las Vegas, Bermuda Triangle, North Pole, Amazon rainforest, Spain, Scotland`) },
+{ id: "london", g: "Our world", e: "☂️", n: "London", d: "Night bus, Pret, pigeons", c: W(`Big Ben, Oyster card, Double-decker bus, Mind the gap, London Eye, Buckingham Palace, Tower Bridge, Platform 9¾, The Shard, Black cab, Winter Wonderland, Camden Market, Night bus, Pret, Meal deal, Fox in the garden, Lime bike, Rush hour, Afternoon tea, King's Guard, Abbey Road, Paddington Bear, Hyde Park, Harrods, Sherlock Holmes, Wembley, Busker, Pigeon, Escalator, River Thames, Estate agent, Primark, West End musical, Phone box, Heathrow, Notting Hill, Queueing, Greggs, Sky Garden, Mouse on the Tube`) },
+{ id: "nusa", g: "Our world", e: "🇮🇩", n: "Nusantara", d: "Pocong, angkot, tahu bulat", c: W(`Ojek, Rendang, Bakso, Dangdut, Batik, Angklung, Mudik, Becak, Sambal, Warung, Kerupuk, Pocong, Sinetron, Gamelan, Kopi tubruk, Komodo, Borobudur, Nasi Padang, Wayang, Kuntilanak, Indomie, Tukang parkir, Panjat pinang, Kondangan, Arisan, Ondel-ondel, Monas, Angkot, Kerokan, Ketupat, Silat, Congklak, Martabak, Siskamling, Tahu bulat, Sate, Raja Ampat, Gobak sodor, Cicak, Tolak Angin, Upacara bendera, Layangan`) },
+{ id: "scot", g: "Our world", e: "🦄", n: "Scotland", d: "Kilts, Nessie, horizontal rain", c: W(`Bagpipes, Haggis, Kilt, Loch Ness Monster, Edinburgh Castle, Ghost tour, Highland cow, Ceilidh, Shortbread, Arthur's Seat, Tartan, Seagull, Unicorn, Irn-Bru, Traffic cone, Golf, Sheep, Hogmanay, Thistle, Caber toss, Cobblestones, Greyfriars Bobby, Porridge, Strong wind, Isle of Skye, Royal Mile, Sword, Knitting, Harry Potter, Braveheart, Deep-fried Mars bar, Puffin, Midges, Robert Burns, Glasgow Subway, Raincoat, Christmas market, Castle ghost, Auld Lang Syne, Sleeper train`) },
+{ id: "winter", g: "Our world", e: "❄️", n: "Christmas and winter", d: "Tinsel, icicles, countdowns", c: W(`Snowman, Santa Claus, Reindeer, Christmas tree, Snowball fight, Gingerbread man, Christmas cracker, Sledge, Ice skating, Hot chocolate, Fireplace, Advent calendar, Elf, Candy cane, Stocking, Turkey, Fairy lights, Secret Santa, Christmas jumper, Frosty windscreen, Scarf, Gloves, Avalanche, Penguin, Igloo, Skiing, Frozen pond, Carol singers, Wrapping paper, Angel, Boxing Day sale, New Year's resolution, Fireworks, Countdown, Hot water bottle, Shivering, Slipping on ice, Brussels sprouts, Tinsel, Icicle`) },
+{ id: "campus", g: "Our world", e: "🎓", n: "Campus and office", d: "Deadlines, printers, free pizza", c: W(`Deadline, PowerPoint, Group project, Professor, Library, Free pizza, Stapler, Whiteboard, Exam, Graduation, Coffee machine, Printer jam, Video call, Lecture, Plagiarism, Highlighter, Backpack, Sticky note, Office chair, Photocopier, Scholarship, Group photo, Lanyard, Presentation, Microscope, Keyboard, All-nighter, Bibliography, Dissertation, Boss, Intern, Fire drill, Locker, Detention, Calculator, Glue stick, School bus, Lost property, Essay, Canteen`) }
+];
+
+/* ================= WEREWOLF: the same game in different places =================
+   who: what each role is called here, with one line for the secret card (the wolves also get a plural). {x} is a player's name. */
+const wolf = [
+{ id: "glen", e: "🏔️", n: "A Highland village", d: "Snow, one inn, footprints",
+  who: { wolf: ["Werewolf", "One of the villagers is dinner. Agree on who, without a sound.", "Werewolves"], seer: ["Seer", "You have the second sight. Each night, learn the truth about one person."], doc: ["Healer", "Each night, keep one person safe. Not the same one twice in a row."], hunt: ["Gamekeeper", "If you go, you take somebody with you."], vill: ["Villager", "No powers, only instincts. Find the wolf before it finds you."] },
+  intro: "Snow has closed the only road into the glen. There is one inn, a handful of crofts, and more footprints outside than there should be. Somebody here is not what they say they are.",
+  gone: L(`
+{x} went out to check on the sheep. The sheep are fine.
+They found {x}'s lantern by the loch, still warm.
+{x} left the inn last night and never reached the next door.
+One boot, one scarf and a very quiet morning. It was {x}.
+The bagpipes stopped halfway through the tune. {x} was playing.
+{x} said the howling was only the wind. It was not.`), safe: L(`
+Scratches on one door, and the healer asleep in a chair beside it. Nobody is missing.
+Something circled the village all night and went away hungry.
+The snow is full of tracks. They stop at the healer's lamp.`),
+  win: "The howling has stopped. The road is open again, and the kettle is on.", lose: "By spring the snow melts. There is nobody left to notice, except one very well-fed neighbour." },
+{ id: "kampung", e: "🌙", n: "Kampung at night", d: "Ronda, banana trees, lights out",
+  who: { wolf: ["Siluman", "You look like warga by day. Tonight, agree on who disappears.", "The siluman"], seer: ["Orang pintar", "People come to you for answers. Each night, learn the truth about one person."], doc: ["Mantri", "Each night, look after one person. Not the same one twice in a row."], hunt: ["Hansip", "If you go, you take somebody with you."], vill: ["Warga", "No powers, only gossip. Find the siluman."] },
+  intro: "The electricity is out, the ronda post is empty, and nobody is hitting the kentongan. One of the warga isn't warga at all.",
+  gone: L(`
+{x} went to buy mosquito coils. The warung never saw them.
+{x}'s sandals are still outside the door. {x} is not behind it.
+The Indomie was still hot. {x} was gone.
+{x} answered when something called from the banana trees.
+{x} said they weren't afraid of the dark. Nobody had asked.
+The cats know what happened to {x}. The cats aren't telling.`), safe: L(`
+The mantri sat up all night with a thermos of coffee. Everyone woke up.
+Something knocked three times. Nobody answered. Well done, everyone.
+There are strange prints around one house, and a very tired mantri.`),
+  win: "The lights come back on. Somebody fries bakwan for the whole RT.", lose: "The kampung is quiet now. Too quiet. The warung has closed for good." },
+{ id: "tube", e: "🚇", n: "The last Tube home", d: "00:31, flickering lights",
+  who: { wolf: ["Night rider", "You never tapped in. Agree on who doesn't get off this train.", "Night riders"], seer: ["Station controller", "You can see the cameras. Each night, learn the truth about one person."], doc: ["Off-duty nurse", "Each night, look after one person. Not the same one twice in a row."], hunt: ["Ticket inspector", "If you go, you take somebody with you."], vill: ["Passenger", "You only wanted to go home. Work out who doesn't belong."] },
+  intro: "It is 00:31. The last train has stopped between two stations and the lights keep flickering. The driver says it's a signal failure. The driver doesn't sound sure.",
+  gone: L(`
+The lights came back. {x}'s seat was empty, and still warm.
+{x} moved right down inside the carriage. Too far down.
+{x} forgot to mind the gap. The gap did not forget {x}.
+They found {x}'s Oyster card. Tapped in, never tapped out.
+{x} went to ask the driver. There was no driver.
+{x} saw it and said it. It was not sorted.`), safe: L(`
+The nurse had a blanket, a biscuit and very good timing. Everybody's still here.
+The lights flickered, somebody screamed, and it was only a mouse.
+The doors opened on an empty platform and closed again. Nobody got off.`),
+  win: "The train moves. \"We apologise for the inconvenience,\" says the driver, and means it.", lose: "The train pulls into the depot, empty. Tomorrow it runs again from 05:30." },
+{ id: "library", e: "📚", n: "The library at 3 am", d: "Six floors, one deadline",
+  who: { wolf: ["Page-eater", "The footnotes weren't enough. Agree on who you eat next.", "Page-eaters"], seer: ["Librarian", "You know who borrowed what. Each night, learn the truth about one person."], doc: ["Barista", "Coffee saves lives. Each night, save one. Not the same one twice in a row."], hunt: ["Security guard", "If you go, you take somebody with you."], vill: ["Student", "Your deadline is at nine. Survive until then."] },
+  intro: "Six floors of books, one vending machine, and a deadline at nine. The lights go off row by row. Something has been eating the footnotes, and it is still hungry.",
+  gone: L(`
+{x}'s laptop is still open. The last word is "aaaaaa".
+{x} went down to the rolling stacks. The stacks rolled.
+{x}'s coffee is cold and the chair is still spinning.
+{x} asked for an extension. It was not granted.
+They found {x}'s references. Only the references.
+{x} said "shh" to the wrong thing.`), safe: L(`
+A double espresso arrived at exactly the right moment. Everyone made it.
+Teeth marks on a dictionary, but no students harmed.
+Something breathed behind the shelves. The barista breathed back.`),
+  win: "The sun comes up, the essays go in, and nobody ever speaks of it again.", lose: "The library opens at nine, as usual. All the chairs are empty, and one book is very, very full." },
+{ id: "market", e: "🎡", n: "The Christmas market", d: "Churros, one bad elf",
+  who: { wolf: ["Bad elf", "You don't work for Santa. Agree on who gets wrapped tonight.", "Bad elves"], seer: ["Fortune teller", "Your tent has a queue. Each night, learn the truth about one person."], doc: ["Hot chocolate seller", "Each night, keep one person warm. Not the same one twice in a row."], hunt: ["Reindeer keeper", "If you go, you take somebody with you."], vill: ["Shopper", "You came for the lights. Find the bad elf."] },
+  intro: "Forty wooden huts, one big wheel, and a brass band that only knows one song. When the lights go out, somebody in a pointy hat is not working for Santa.",
+  gone: L(`
+{x} queued for churros. The queue moved. {x} didn't.
+{x} got on the big wheel. The seat came back empty.
+They found {x} gift-wrapped. Terrible news, lovely bow.
+The brass band played on. {x} did not.
+There is a new figure in the snow globe. It looks a lot like {x}.
+{x} asked for a photo with the wrong elf.`), safe: L(`
+Someone was handed a very hot chocolate at just the right time. Everyone is here.
+A lot of ribbon was found on the ice. Nobody was in it.
+The big wheel stopped, creaked, and brought everybody back down.`),
+  win: "The lights come on, the band learns a second song, and it starts to snow.", lose: "The market closes. The elf counts the presents. There are exactly as many as there were shoppers." },
+{ id: "kos", e: "🧊", n: "The kos-kosan", d: "One fridge, too many labels",
+  who: { wolf: ["Fridge thief", "The leftovers ran out. Agree on which tenant is next.", "Fridge thieves"], seer: ["Ibu kos", "You see everything from your window. Each night, learn the truth about one person."], doc: ["Medical student", "Each night, look after one person. Not the same one twice in a row."], hunt: ["Satpam", "If you go, you take somebody with you."], vill: ["Anak kos", "Someone ate your food. Now it's personal."] },
+  intro: "Twelve rooms, one fridge, and a name label on everything. Somebody has been eating what isn't theirs. Tonight the food ran out, so they started on the tenants.",
+  gone: L(`
+{x}'s room is empty. So is the rice cooker.
+{x} left a note on the fridge: "I know who it is." Somebody ate the note.
+{x} went to boil water for Indomie. The water is still boiling.
+{x} paid the rent and vanished. Ibu kos is upset about one of those things.
+The laundry came back. {x} did not.
+{x} heard a knock and said "siapa?" Wrong question.`), safe: L(`
+The fridge door was open, the light was on, and everyone was still in bed.
+Somebody shared their last egg, and it saved a life.
+There was a noise in the kitchen. It was only the kettle, this time.`),
+  win: "The thief is out and the fridge is full. Somebody finally cleans the bathroom.", lose: "All twelve rooms are free. Ibu kos puts up a sign: \"Vacancies. No questions.\"" },
+{ id: "ship", e: "⛵", n: "The phinisi", d: "No wind, no signal, singing",
+  who: { wolf: ["Siren", "You were never crew. Agree on who hears the song tonight.", "Sirens"], seer: ["Navigator", "You read the stars. Each night, learn the truth about one person."], doc: ["Ship's cook", "Your jamu cures most things. Save one person a night, not the same one twice in a row."], hunt: ["Harpooner", "If you go, you take somebody with you."], vill: ["Sailor", "Trust the rope, not the crew. Find the siren."] },
+  intro: "Three days out from Labuan Bajo, with no wind and no signal. Somebody on board has never breathed air before tonight, and is doing a very good job of hiding it.",
+  gone: L(`
+{x} heard singing. {x} answered.
+{x}'s hammock is still swinging.
+Wet footprints lead from {x}'s bunk to the rail. None come back.
+{x} went up to look at the stars. The stars saw everything.
+The cook laid one plate too many. It was {x}'s.
+Something pulled {x}'s fishing line. From the other end.`), safe: L(`
+The cook sang louder than whatever was out there. Everyone is on board.
+Salt water all over the deck, and one very lucky sailor.
+Somebody was found at the rail at dawn, holding a cup of jamu, confused but alive.`),
+  win: "The wind comes back. Komodo is on the horizon, and everyone who should be here is here.", lose: "The boat is found drifting, neat and empty, with dinner still warm." }
+];
+
+const games = { wolf, imp, kepo, deep, likely, tod, heads };
+/* the version is a fingerprint of the cards themselves, so nobody has to remember to change it */
+let h = 5381; for (const ch of JSON.stringify([games, closers])) h = Math.imul(h, 33) ^ ch.codePointAt(0);
+root.NGENG_DECKS = { v: (h >>> 0).toString(36), games, closers };
+})(typeof window === "undefined" ? globalThis : window);
