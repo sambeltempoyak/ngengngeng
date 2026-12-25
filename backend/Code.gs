@@ -3,6 +3,9 @@
  * A tiny key-value store in this Google Sheet, so votes, seats, chat and the kitty
  * are the same for everyone using the GitHub Pages app.
  *
+ * This script is general on purpose: the app may store any collection, so it should never need editing again.
+ * Everything is still locked behind the group passcode, and one entry may hold at most 40,000 characters.
+ *
  * Setup (once):
  * 1. Create a Google Sheet, then Extensions → Apps Script. Paste this file.
  * 2. Project Settings → Script properties → add TRIP_KEY = the group passcode.
@@ -24,10 +27,10 @@ function doGet(e) {
   if (!ok_(e.parameter.key)) return out_({ ok: false, err: 'key' });
   const v = sheet_().getDataRange().getValues().slice(1);
   const rows = [];
-  // Shared walks: the light list (col 'walks') rides along with everything else. A walk's route (col 'walkdata')
-  // is heavier, so it is only sent when asked for by name: ?col=walkdata&id=...
-  const one = e.parameter.col && e.parameter.id;
-  v.forEach(r => { if (!r[0]) return; if (one ? (r[0] !== e.parameter.col || String(r[1]) !== e.parameter.id) : r[0] === 'walkdata') return; try { rows.push({ col: r[0], id: String(r[1]), data: JSON.parse(r[2]), at: r[3] }); } catch (x) {} });
+  // Heavy collections (any name ending in "data", such as walkdata) are left out of the regular refresh.
+  // Ask for them by name: ?col=walkdata&id=... for one row, or ?col=walkdata for the whole collection.
+  const wantCol = e.parameter.col, wantId = e.parameter.id;
+  v.forEach(r => { if (!r[0]) return; if (wantCol ? (r[0] !== wantCol || (wantId && String(r[1]) !== wantId)) : /data$/.test(r[0])) return; try { rows.push({ col: r[0], id: String(r[1]), data: JSON.parse(r[2]), at: r[3] }); } catch (x) {} });
   return out_({ ok: true, rows: rows });
 }
 
@@ -35,8 +38,8 @@ function doPost(e) {
   let b;
   try { b = JSON.parse(e.postData.contents); } catch (x) { return out_({ ok: false, err: 'json' }); }
   if (!ok_(b.key)) return out_({ ok: false, err: 'key' });
-  const cols = ['crew', 'comments', 'poll', 'expenses', 'itin', 'games', 'walks', 'walkdata'];
-  if (cols.indexOf(b.col) < 0 || !b.id || String(b.id).length > 40) return out_({ ok: false, err: 'bad' });
+  // Any collection name is accepted (lowercase letters, digits, - and _), so new app features need no change here.
+  if (!/^[a-z][a-z0-9_-]{0,23}$/.test(String(b.col || '')) || !b.id || String(b.id).length > 40) return out_({ ok: false, err: 'bad' });
   const json = JSON.stringify(b.data || null);
   if (json.length > 40000) return out_({ ok: false, err: 'big' });
   const lock = LockService.getScriptLock();

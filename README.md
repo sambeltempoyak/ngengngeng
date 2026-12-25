@@ -41,7 +41,7 @@ Walks opens on a list of your **saved walks**, with one big **＋ Make a new wal
 **1. Making it (online, takes a little while, done once).**
 - Search a start and an end on the live OpenStreetMap, or tap the map.
 - Pick how far you may wander: straight there, a little detour (up to 25% longer), scenic (50%) or the long way round (twice as long). Pick what pulls the route: views, historic buildings, parks and water.
-- A loading bar and a short running list say what is happening. It downloads the streets and sights, chooses the route, fetches the buildings along it and a simpler map of the wider surroundings, and collects each sight's story and photo.
+- A loading bar and a short running list say what is happening. It downloads the streets and sights, chooses the route, fetches the buildings along it, then (as a separate, optional request) the main roads, parks and water further out, and collects each sight's story and photo.
 
 **2. Using it (saved on the phone, instant, works with no signal).**
 - Every walk is saved with everything inside it: the route, the sights, their stories and photos, a detailed map of its own area and a simpler one (main roads, parks, water) around that.
@@ -53,6 +53,8 @@ Walks opens on a list of your **saved walks**, with one big **＋ Make a new wal
 **3. Sharing it with the group.**
 - Everyone makes their own walks. A walk names itself from the places at each end ("Start Square to Castle Square"; our own stay shows as "our Airbnb" once the passcode has unlocked it) and files itself into a folder: from the note you typed ("after the pub"), from a pub start in the evening, or from the day and time ("Thursday night walk"). These are plain rules in `walks.js`, not an AI service. The ⋯ menu renames, moves, adds a note, shares or deletes.
 - **Share with the group** puts the route and its sights (a few thousand characters, no map, photos or stories) in the shared sheet. Friends see it in the same folder with the maker's name; tapping it makes their phone fetch its own map and stories for exactly that route, after which it works offline for them too.
+- In the planner, **⌂ Our Airbnb** fills a start or end in one tap once the passcode has unlocked the stays. Its place on the map is looked up from the unlocked address the first time and remembered on that phone only; it is never in this repository.
+- A walk that arrives from the group is checked and trimmed before it is used, and only its maker can stop sharing it.
 - This needs the `walks` and `walkdata` collections in `backend/Code.gs`. If the deployed script is older, sharing says so and everything else keeps working.
 
 No Google and no API key. Everything comes from OpenStreetMap:
