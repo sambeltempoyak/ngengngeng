@@ -69,9 +69,32 @@ The route is worked out on the phone (`walks.js`). The method follows [orofarne/
 Built to be light on a phone: the planning runs in a background worker, saved walks live in the phone's own database (IndexedDB, typically 0.2 to 1 MB each), and a map tile takes a few milliseconds to draw. Location tracking pauses when the app is not on screen. Walks are planned up to 6 km as the crow flies. The public map servers are shared and free, so please don't hammer them.
 
 ### Games
-Werewolf, Impostor, Kepo, Not strangers, Who's most likely, Truth or dare, Heads up.
-- **Table code**: tap who's playing and deal. The app makes an 8-digit code that holds the players, the game options and a random seed. Every phone works out the same roles, turn order and question order from that number alone, so it works with no signal. Phones that are online pick the code up by themselves; anyone else types it in. A wrong digit is caught by a check built into the code.
-- Werewolf and Impostor give each person their own secret card. Not strangers, Who's most likely and Truth or dare show the same numbered card on every phone and say whose turn it is.
+Seven games for a group in one room: Impostor, Who's most likely, Heads up, Truth or dare, Kepo, Not strangers and Werewolf. About 2,370 cards in 90 themes, from Food and Films to London life, Nusantara and Scotland.
+
+**How a round starts**
+- One person picks a game, taps who's playing, chooses themes (or "Mix of everything", or "Surprise me") and starts it. That phone is the starter.
+- Everyone else taps **Join a game**. Signed-in phones get the table by themselves within a few seconds. A phone on another tab gets a small invitation at the top.
+- No signal, or a friend who isn't signed in? Tap **Table** on the starter's screen: it shows the table code and a QR code. Typing the code or scanning it gives the same round, with no connection needed.
+- Two ways to play, chosen on the start screen: everyone on their own phone, or one phone passed round (for secret cards it says who gets it next). A friend without the app can be added by name and plays on the passed phone.
+- If two people start at the same moment, the second one is asked whether to join the first table. If neither saw the other, every phone settles on the same one.
+
+**The table code**
+- The app makes it; nobody has to invent a number. It holds the game, the players, the themes, the options and a random seed, plus a check so a mistyped digit is refused. Eight digits for "Mix of everything", nine to eleven when you pick one or two themes.
+- Every phone works out the same roles, turn order and cards from that code alone. Tapping Next, a vote or a score travels through the shared sheet, so the phones stay on the same card.
+- Every theme has its cards in one fixed order, and a round is a stretch of that order. The starter's phone remembers which cards it has shown and picks a stretch you haven't seen, so nothing repeats until a theme runs out.
+
+**The games**
+- **Impostor**: hold to see your word, clues in a set order with a timer, point and vote, one last guess for the impostor, scores for the night. The impostor can get a close word, only the theme, or nothing.
+- **Who's most likely**: the card says who reads it. Tap who got the most fingers and the end shows who collected the most.
+- **Heads up**: phone on your forehead. Nod for "got it", look up for "pass" (buttons work too). Or act the word out.
+- **Truth or dare**: choose before you see the card. One swap each, and chickening out is counted.
+- **Kepo**: everyone answers the same questions in secret, then the answers come up without names and you guess who wrote what.
+- **Not strangers**: three levels of questions and a last card for everyone.
+- **Werewolf**: one phone in the middle runs the night out loud, so nobody has to sit out as narrator. Seven settings, with optional seer, healer and hunter.
+
+**Scores** are for tonight: the Games screen adds up the last 18 hours, and results older than a day and a half are cleared from the shared sheet as new ones come in.
+
+**Adding or changing cards**: everything is in `decks.js`, with the rules at the top of the file. Add new themes at the end of a game's list, keep it kind, and never put anything private about a real person in there: the repo is public. Then run `node --test`, which checks every theme, the table code and how phones agree. `games.js` holds the screens; `games.css` the styles; the QR code is drawn by [lean-qr](https://github.com/davidje13/lean-qr) (MIT) in `vendor/qr/`.
 
 ## Tickets are encrypted
 `tickets.enc.json` holds the ticket numbers, booking references, ticket PDFs and the stay addresses and booking codes. They are encrypted with AES-GCM, using a key derived (PBKDF2, 250k rounds) from a group passcode. The repo is public, but without the passcode the file is just noise. The passcode is never stored in the repo. Each phone keeps it locally after you type it once.
@@ -80,7 +103,7 @@ Werewolf, Impostor, Kepo, Not strangers, Who's most likely, Truth or dare, Heads
 - **Claude artifact**: uses the artifact's own shared database.
 - **GitHub Pages** (https://sambeltempoyak.github.io/ngengngeng/): uses a small Google Apps Script web app backed by a Google Sheet (`backend/Code.gs`). It's connected.
   - Writes and reads need the same group passcode, stored on the script as `TRIP_KEY`.
-  - The web-app URL is in `SHEET_URL` in `index.html`. The app checks for changes every 7 seconds.
+  - The web-app URL is in `SHEET_URL` in `index.html`. The app checks for changes every 7 seconds, and every 3 while a game is on screen.
 
 ## Images
 - Place photos in `places/` are the main Google Maps photo of each place.

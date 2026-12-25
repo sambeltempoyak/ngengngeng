@@ -358,30 +358,13 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 <div class="band" style="padding-bottom:0"><div class="wrap"><div class="card" style="background:var(--g-soft)"><h2>Archive</h2><p class="muted" style="margin:6px 0 0;max-width:72ch">Our earlier research and the votes that got us here: Glasgow for a night, then Edinburgh for two. Kept for the record; nothing here changes the plan.</p></div></div></div>
 </section>
 
-<!-- GAMES -->
+<!-- GAMES: the screens are drawn by games.js from the cards in decks.js -->
 <section data-view id="v-games" hidden>
 <style>
-.gl{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr))}
-.gc{cursor:pointer;text-align:left;display:grid;gap:6px;border:0;border-radius:16px;padding:20px;min-height:150px;color:#fff;box-shadow:var(--sh)}
-.gc b{font:700 26px Gabarito,serif}.gc span{color:#F4EEE7;font-size:14.5px}
+/* each game's colours; the home screen uses them too */
 .g1{background:linear-gradient(150deg,#2B1F18,#4E5E33)}.g2{background:linear-gradient(150deg,#4A141C,#8A2E3A)}.g3{background:linear-gradient(150deg,#4E5E33,#7A5C4B)}.g4{background:linear-gradient(150deg,#6B5446,#8E6B57)}.g5{background:linear-gradient(150deg,#4A5A3A,#72774E)}.g6{background:linear-gradient(150deg,#4E3A33,#7A5C4B)}.g7{background:linear-gradient(150deg,#2E2823,#8E6B57)}
-.stage{display:grid;gap:14px}
-.secret{background:var(--g-sky);color:#fff;border-radius:18px;padding:28px;text-align:center;min-height:220px;display:grid;place-items:center;user-select:none;-webkit-user-select:none;touch-action:manipulation}
-.secret .w{font:700 clamp(34px,7vw,60px)/1.05 Gabarito,serif;color:#fff}
-.secret .hint{color:#EDE3D9}
-.bigcard{background:var(--g-card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:clamp(22px,5vw,44px);text-align:center;font:700 clamp(26px,4.5vw,40px)/1.15 Gabarito,serif;min-height:200px;display:grid;place-items:center;box-shadow:var(--sh)}
-.heads{background:linear-gradient(150deg,#4A141C,#8A2E3A);color:#fff;border-radius:18px;min-height:56vh;display:grid;place-items:center;text-align:center;padding:20px}
-.heads .w{font:700 clamp(40px,9vw,90px)/1 Gabarito,serif;color:#fff}
-.timer{font:700 22px Figtree;color:#fff}
-.back{justify-self:start}
-.gc .gart{padding:0;margin:-6px 0 4px;height:84px}.gc .gart svg{height:84px;width:auto}
 </style>
-<div class="band"><div class="wrap" style="display:grid;gap:18px">
- <div id="gHead"><h2>Game night</h2><p class="muted" style="max-width:70ch">Low-tech games for the flat. One person taps who's playing and deals. That makes a table code: phones that are online pick it up by themselves, and anyone else types the same number. Then everyone reads their own role or question on their own phone. No peeking at other phones: honour system.</p></div>
- <div id="gLog"></div>
- <div class="gl" id="gList"></div>
- <div class="stage" id="gStage" hidden></div>
-</div></div>
+<div class="band"><div class="wrap" id="gamesRoot"><p class="muted" id="gamesLoading">Loading the games…</p></div></div>
 </section>
 
 <!-- KITTY -->
@@ -550,7 +533,7 @@ function gate(){$("#gateCrew").innerHTML=people().map(p=>`<button class="chip" d
 function gatePass(){const pw=$("#gatePass").value.trim()||ls.get("pass","");if(!pw){toast("Type the group passcode first — ask Ejak if you don't have it");$("#gatePass").focus();return null}ls.set("pass",pw);unlock(pw,true);setTimeout(trySheet,50);return pw}
 $("#gateCrew").addEventListener("click",e=>{const b=e.target.closest("[data-me]");if(!b)return;if(!gatePass())return;setMe(b.dataset.me)});
 $("#gateForm").addEventListener("submit",e=>{e.preventDefault();const n=$("#gateName").value.trim();if(!n){if(me)$("#gate").hidden=true;return}if(!gatePass())return;const hit=people().find(p=>p.n.toLowerCase()===n.toLowerCase());const id=hit?hit.id:slug(n);if(!hit){S.crew[id]={name:n.slice(0,24),at:Date.now()};if(db)db.doc("crew/"+id).set(S.crew[id]).catch(fail)}setMe(id)});
-function setMe(id){me=id;ls.set("me",id);$("#gate").hidden=true;render();toast("Hi "+P(id).n+"!")}
+function setMe(id){me=id;ls.set("me",id);$("#gate").hidden=true;render();if(window.Games)window.Games.changed();toast("Hi "+P(id).n+"!")}
 $("#switchMe").addEventListener("click",gate);
 
 /* ---------- votes ---------- */
@@ -658,133 +641,28 @@ $("#payF").addEventListener("submit",e=>{e.preventDefault();const a=r2(parseFloa
 $("#settle").addEventListener("click",e=>{const b=e.target.closest("[data-st]");if(!b)return;const t=S._st[+b.dataset.st];if(t)addDoc("expenses",{kind:"pay",amt:t.amt,by:t.from,to:t.to});toast("Marked as paid")});
 $("#exList").addEventListener("click",e=>{const b=e.target.closest("[data-delx]");if(b)delDoc("expenses",b.dataset.delx)});
 
-/* ---------- games ---------- */
+/* ---------- games ----------
+   The games live in games.js (the screens and the table code) and decks.js (every theme and card).
+   This page keeps their names for the home screen and hands games.js what it needs from the rest of the app. */
 const GAMES=[
-{id:"wolf",n:"Werewolf",c:"g1",d:"Secret roles. The village hunts the wolves before the wolves eat the village. 5+ players."},
-{id:"imp",n:"Impostor",c:"g2",d:"Everyone gets the same word but one person gets a slightly different one. Describe yours, then find the odd one out."},
-{id:"kepo",n:"Kepo",c:"g6",d:"Everyone answers questions about themselves in secret. Read an answer out and guess whose it is."},
-{id:"deep",n:"Not strangers",c:"g7",d:"Question cards in three levels, from easy to deep. Answer honestly, no skipping (OK, one skip)."},
-{id:"likely",n:"Who's most likely",c:"g5",d:"Read the card, count to three, everyone points at someone."},
-{id:"tod",n:"Truth or dare",c:"g4",d:"Gentle, flat-friendly dares. Nothing that breaks the Airbnb."},
-{id:"heads",n:"Charades / Heads up",c:"g3",d:"Phone on your forehead. The others act or describe; you guess before the timer runs out."}];
-const WORDS=[["Rendang","Gulai"],["Castle","Palace"],["Bakso","Siomay"],["Haggis","Sausage"],["Christmas market","Night market"],["Kopi tubruk","Espresso"],["Ojek","Taxi"],["Tartan","Batik"],["Snow","Rain"],["Bagpipes","Angklung"],["Indomie","Ramen"],["Mosque","Church"],["Arthur's Seat","Merapi"],["Sambal","Ketchup"],["Train","Bus"],["Scarf","Gloves"],["Teh tarik","Milk tea"],["Mudik","Holiday trip"],["Martabak","Pancake"],["Lighthouse","Tower"],["Whisky","Wine"],["Thesis","Essay"],["Dangdut","K-pop"],["Edinburgh","Glasgow"]];
-const KQ=[["food","A food I could eat every day forever"],["fear","A silly thing I'm secretly scared of"],["dream","What I wanted to be as a kid"],["talent","A useless talent I have"],["song","My guilty-pleasure song"],["habit","A weird habit nobody knows about"],["place","A place that feels like home that isn't my home"],["first","The first thing I'd buy with a surprise £1,000"],["crush","My first celebrity crush"],["lie","The last small lie I told"]];
-const DEEP=[["Level 1 · Getting warm",["What's your first impression of the person on your left?","What were you like at 12?","What do you think I'm most likely to be famous for?","Which song always sends you back to a certain year?","What did you have for breakfast as a kid?","What's a small thing that made you happy this week?"]],["Level 2 · Going deeper",["What's something you've changed your mind about recently?","Who in your life do you wish you'd thanked properly?","What are you proud of that nobody notices?","When did you last feel truly at home?","What do you miss most about where you grew up?","What would you do if you knew nobody would judge you?"]],["Level 3 · Real talk",["What do you think we don't know about you?","What's a fear you've never said out loud?","What does this group mean to you?","What do you hope the next year brings you?","Which version of yourself are you trying to become?","Say one thing you appreciate about each person here."]]];
-const LIKELY=["…fall asleep first tonight","…get lost on the Royal Mile","…spend all their money at the Christmas market","…cry at a sad film","…become a professor","…order the most food","…talk to a stranger in a pub","…bring three jackets and still be cold","…miss the train home","…start dancing first","…secretly love haggis","…forget their passport","…text their mum every hour","…win this game","…take 200 photos on Calton Hill","…become famous on TikTok"];
-const TRUTH=["What's the most embarrassing thing on your phone right now?","Who here would you call in an emergency?","What's the worst gift you've ever received?","Which of us would you swap lives with for a week?","What's your most-used emoji and why?","What's something you pretend to like?","What's the pettiest thing that annoys you about travel?","Who was your last text to?"];
-const DARE=["Speak in a Scottish accent until your next turn","Do your best impression of someone here","Sing the chorus of a dangdut song","Let the group post one photo from your gallery to the group chat","Do 10 squats while saying the alphabet","Talk like a news reader for one minute","Show the last photo you took","Wear your scarf as a turban until the next round","Give a 30-second speech praising the person on your right","Pose like the Castle for a group photo"];
-const HEADS={"Edinburgh & Scotland":["Bagpipes","Haggis","Kilt","Loch Ness","Castle","Ghost tour","Whisky","Highland cow","Harry Potter","Ceilidh","Shortbread","Calton Hill","Tartan","Rain","Seagull"],"Indonesia":["Ojek","Rendang","Bakso","Dangdut","Batik","Angklung","Mudik","Becak","Sambal","Warung","Kerupuk","Pocong","Sinetron","Gamelan","Kopi"],"Movies & songs":["Titanic","Frozen","Spider-Man","Mamma Mia","Shrek","Harry Potter","Bohemian Rhapsody","Despacito","Twilight","Home Alone","The Lion King","Barbie","Avengers","Toy Story","Parasite"],"Actions":["Ice skating","Taking a selfie","Hailing a taxi","Cooking rendang","Getting lost","Missing the train","Dancing at a ceilidh","Climbing a hill","Wrapping a present","Eating spicy food","Falling asleep in a lecture","Opening a fridge","Snowball fight","Playing bagpipes","Praying for sun"]};
-let G=null,heldTimer=null;
-function logLine(l){const g=GAMES.find(x=>x.id===l.game),name=g?g.n:l.game,who=esc(P(l.who).n),when=timeAgo(l.at),m=l.meta||{};
- if(l.game==="heads")return `<li>🧠 <b>${name}</b>${m.cat?" ("+esc(m.cat)+")":""} — ${who} scored <b>${m.score??"?"}</b> · ${when}</li>`;
- if(l.game==="wolf")return `<li>🐺 <b>${name}</b> dealt by ${who}${m.players?", "+m.players+" players":""} · ${when}</li>`;
- if(l.game==="imp")return `<li>🎭 <b>${name}</b> dealt by ${who} · ${when}</li>`;
- return `<li><b>${name}</b> — ${who} · ${when}</li>`}
-function renderGames(){$("#gList").innerHTML=GAMES.map(g=>`<button class="gc ${g.c}" data-g="${g.id}"><span class="gart">${GART[g.id]}</span><b>${g.n}</b><span>${esc(g.d)}</span></button>`).join("");
- const log=(S.games||[]).slice(0,8);
- $("#gLog").innerHTML=log.length?`<div class="card"><h3 style="margin:0 0 8px">Past games</h3><ul class="small" style="margin:0;padding-left:18px">${log.map(logLine).join("")}</ul></div>`:""}
-$("#gList").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(!b)return;G={id:b.dataset.g,i:0,deck:null};$("#gList").hidden=true;$("#gHead").hidden=true;$("#gStage").hidden=false;stage();scrollTo(0,0)});
-function back(){G=null;$("#gList").hidden=false;$("#gHead").hidden=false;$("#gStage").hidden=true}
-/* ---------- shared table code ----------
-   One number carries the whole table: who plays, the game options and a random seed.
-   Every phone works out the same roles, turn order and card order from it, with no network needed.
-   value = ((mask*2048 + seed)*32 + opts)*32 + check
-     mask  one bit per person in roster() order (the five of us first, then guests by id)
-     seed  0..2047, the random part
-     opts  wolves-1 (2 bits) | seer (1) | doctor (1) | impostor gets no word (1)
-     check 5 bits hashed from seed, opts and the player ids, so a typo or a different guest list is caught */
-function xmur(s){let h=1779033703^s.length;for(let i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),3432918353);h=h<<13|h>>>19}return ()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return (h^=h>>>16)>>>0}}
-function rngOf(key){let a=xmur(key)();return ()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}}
-const sShuffle=(a,r)=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-function roster(){const base=CREW.map(p=>p.id);return base.concat(people().map(p=>p.id).filter(id=>!base.includes(id)).sort()).slice(0,30)}
-const optBits=o=>(Math.min(3,Math.max(1,o.w||1))-1)|(o.seer?4:0)|(o.doc?8:0)|(o.blank?16:0);
-const codeCheck=(seed,ob,ids)=>xmur(seed+"|"+ob+"|"+ids.join(","))()&31;
-function makeCode(ids,o,seed){const r=roster(),on=r.filter(id=>ids.includes(id));let mask=0;r.forEach((id,i)=>{if(on.includes(id))mask+=2**i});const ob=optBits(o);return String(((mask*2048+seed)*32+ob)*32+codeCheck(seed,ob,on)).padStart(8,"0")}
-function readCode(str){const s=String(str||"").replace(/\D/g,"");if(s.length<8||s.length>15)return null;let v=Number(s);const chk=v%32;v=Math.floor(v/32);const ob=v%32;v=Math.floor(v/32);const seed=v%2048,mask=Math.floor(v/2048),r=roster();if(!mask||mask>=2**r.length)return null;const ids=r.filter((id,i)=>Math.floor(mask/2**i)%2===1);if(codeCheck(seed,ob,ids)!==chk)return null;return {code:s.padStart(8,"0"),seed,ids,opts:{w:(ob&3)+1,seer:!!(ob&4),doc:!!(ob&8),blank:!!(ob&16)}}}
-const fmtCode=c=>String(c).replace(/(\d{4})(?=\d)/g,"$1 ");
-/* the table in use: the newer of the synced one (games/deal) and one typed on this phone */
-function table(){const a=S.deal&&S.deal.meta&&S.deal.meta.code?{code:S.deal.meta.code,at:S.deal.at,by:S.deal.by}:null,b=ls.get("table",null),t=a&&b?(b.at>a.at?b:a):(a||b);if(!t)return null;const r=readCode(t.code);return r?{...r,by:t.by,at:t.at}:null}
-const tkey=(t,x)=>t.seed+"|"+t.ids.join(",")+"|"+x;
-function wolfRoles(t){const ids=sShuffle(t.ids,rngOf(tkey(t,"wolf"))),r=[];for(let i=0;i<t.opts.w;i++)r.push("Werewolf");if(t.opts.seer)r.push("Seer");if(t.opts.doc)r.push("Doctor");while(r.length<ids.length)r.push("Villager");const roles={};ids.forEach((id,i)=>roles[id]=r[i]);return roles}
-function impRoles(t){const r=rngOf(tkey(t,"imp")),pr=sShuffle(WORDS[Math.floor(r()*WORDS.length)],r),imp=t.ids[Math.floor(r()*t.ids.length)],roles={};t.ids.forEach(id=>roles[id]=id===imp?(t.opts.blank?"You're the impostor":pr[1]):pr[0]);return {roles,meta:{imp,a:pr[0],b:t.opts.blank?"(no word)":pr[1]}}}
-const turnOf=(t,i)=>sShuffle(t.ids,rngOf(tkey(t,"turn")))[i%t.ids.length];
-/* card i of a deck: the deck is reshuffled each time it runs out, the same way on every phone */
-function cardOf(t,name,list,i){return sShuffle(list,rngOf(tkey(t,name+":"+Math.floor(i/list.length))))[i%list.length]}
-/* where this phone is in each deck, kept per code so a reload doesn't lose the place */
-function posGet(t,k){const p=ls.get("pos",null);return p&&p.code===t.code?(p.m[k]||0):0}
-function posSet(t,k,v){let p=ls.get("pos",null);if(!p||p.code!==t.code)p={code:t.code,m:{}};p.m[k]=Math.max(0,v);ls.set("pos",p)}
-const MINP={wolf:4,imp:3,deep:2,likely:2,tod:2};
-/* set a new table: saved on this phone and shared as games/deal {game,round,roles,by,at,meta:{code}} */
-function setTable(game,ids,o){if(!me)return gate();if(ids.length<MINP[game])return toast("Need at least "+MINP[game]+" players");const code=makeCode(ids,o,crypto.getRandomValues(new Uint16Array(1))[0]%2048),t=readCode(code),now=Date.now();
- let roles={},meta={};if(game==="wolf")roles=wolfRoles(t);else if(game==="imp"){const x=impRoles(t);roles=x.roles;meta=x.meta}else t.ids.forEach(id=>roles[id]="playing");
- const d={game,round:now,roles,by:me,at:now,meta:{...meta,code}};S.deal=d;ls.set("table",{code,at:now,by:me});if(db)db.doc("games/deal").set(d).catch(fail);else ls.set("deal",d);
- logGame(game,{players:ids.length});stage();toast("Done! Code "+fmtCode(code))}
-function joinTable(str){const t=readCode(str);if(!t)return toast("That code doesn't fit. Check the digits, or let this phone sync first if a guest is playing");ls.set("table",{code:t.code,at:Date.now(),by:null});G.typed="";stage();toast("You're at the table")}
-function tableBar(T,verb,extra){const n=sel.size;
- return `<div class="card" style="display:grid;gap:10px"><h3 style="margin:0">${T?"New round or different players?":"Play on your own phones"}</h3>${T?"":`<ol class="small" style="margin:0;padding-left:20px"><li><b>One person</b> taps who's playing, then the red button.</li><li>A <b>table code</b> appears. Say it out loud.</li><li><b>Everyone else</b> opens this game and types that code below.</li></ol>`}${playerPicker(sel)}${extra||""}<div class="row"><button class="btn red" id="tDeal">${verb} ${n}</button></div>
- ${T?`<p style="margin:0">Table code (read it out) <b style="font:700 26px Gabarito,serif;letter-spacing:.04em">${fmtCode(T.code)}</b><br><span class="small muted">${T.ids.map(id=>esc(P(id).n)).join(", ")}${T.by?" · set by "+esc(P(T.by).n):""}</span></p>`:""}
- <form class="row" id="tJoin"><input type="text" inputmode="numeric" autocomplete="off" id="tIn" maxlength="20" placeholder="${T?"Got a different code?":"Got a code? Type it here"}" value="${esc(G.typed||"")}" style="flex:1;min-width:150px"><button class="btn ghost">Use code</button></form>
- <p class="small muted" style="margin:0">${T?"Everyone on this code sees the same game. Phones that are online get a new code by themselves; anyone else types it.":"Phones that are online get the code by themselves."}</p></div>`}
-/* shared game log: col "games", any id other than "deal" — a growing history of rounds played */
-function logGame(game,meta){if(!me)return;addDoc("games",{game,meta:meta||{}})}
-function secretBox(txt,sub){return `<div class="secret" id="hold" tabindex="0" role="button" aria-label="Press and hold to see your card"><div><div class="hint">Press and hold to see your card</div><div class="w" id="holdW" hidden>${txt}</div><div class="hint" id="holdS" hidden>${sub||""}</div></div></div>`}
-function bindHold(){const h=$("#hold");if(!h)return;const on=e=>{e.preventDefault();$("#holdW").hidden=false;$("#holdS").hidden=false;h.querySelector(".hint").hidden=true},off=()=>{$("#holdW").hidden=true;$("#holdS").hidden=true;h.querySelector(".hint").hidden=false};
- h.addEventListener("pointerdown",on);h.addEventListener("pointerup",off);h.addEventListener("pointerleave",off);h.addEventListener("pointercancel",off);h.addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter")on(e)});h.addEventListener("keyup",off);h.addEventListener("contextmenu",e=>e.preventDefault())}
-function playerPicker(sel){return `<div class="row" id="pp">${people().map(p=>`<button class="chip" data-pp="${esc(p.id)}" aria-pressed="${sel.has(p.id)}">${esc(p.n)}</button>`).join("")}</div>`}
-let sel=null;
-function stage(){const g=GAMES.find(x=>x.id===G.id),el=$("#gStage");if(!sel)sel=new Set(CREW.map(p=>p.id));let h=`<button class="btn ghost back" id="gBack">← All games</button><h2>${g.n}</h2>`;
- const T=table();let pk="";if(T&&T.code!==G.seen){G.seen=T.code;sel=new Set(T.ids);G.w=T.opts.w;G.seer=T.opts.seer;G.doc=T.opts.doc;G.blank=T.opts.blank;G.tk=null}
- const turnTag=(i,verb,mineTxt)=>{const who=turnOf(T,i),m=who===me;return `<div class="small" style="font-family:Figtree;font-weight:700;margin-bottom:10px;color:${m?"#8A2E3A":"#6B5A50"}">#${i+1} · ${m?esc(mineTxt):esc(P(who).n)+" "+verb}</div>`};
- const stepper=(i,word)=>`<div class="row"><button class="btn ghost" id="tPrev"${i?"":" disabled"}>← Back</button><button class="btn red" id="tNext">Next ${word||"card"} →</button><span class="muted small">Everyone taps along. The number shows you're on the same one.</span></div>`;
- if(G.id==="wolf"){const n=sel.size,w=G.w??(n>=8?2:1);G.w=w;const ok=T&&T.ids.length>=MINP.wolf,roles=ok?wolfRoles(T):null,myCard=roles&&me?roles[me]:null;
-  h+=`<p class="muted">Pick who's playing (not the narrator), set the wolves, and deal. Roles: Werewolf, Seer (checks one person each night), Doctor (saves one person each night), Villagers.</p>`;
-  if(ok){h+=myCard?secretBox(esc(myCard),{"Werewolf":"Eat a villager each night. Stay hidden.","Seer":"Each night, ask the narrator if one person is a wolf.","Doctor":"Each night, save one person (you can save yourself once).","Villager":"Find the wolves. Vote wisely."}[myCard]||""):`<p class="card">You're not in this round, so you're the narrator.</p>`;
-   h+=`<details class="card"><summary><b>Narrator script</b> (narrator only)</summary><ol><li>"Everyone close your eyes."</li><li>"Werewolves, open your eyes and agree on a victim." Wait, then "Close your eyes."</li><li>"Doctor, open your eyes and point at someone to save." "Close."</li><li>"Seer, open your eyes and point at someone." Nod if they're a wolf, shake your head if not. "Close."</li><li>"Everyone wake up." Say who was eaten, unless the doctor saved them.</li><li>Discuss, then vote someone out. Repeat until the wolves are gone (village wins) or the wolves equal the villagers (wolves win).</li></ol><p class="small muted">Roles: ${Object.entries(roles).map(([k,v])=>esc(P(k).n)+" <span hidden class='nr'>= "+esc(v)+"</span>").join(", ")}</p><button class="chip" id="showNr">Show all roles (narrator only)</button></details>`}
-  h+=tableBar(T,ok?"Deal again to":"Deal roles to",`<div class="row"><span>Werewolves</span><button class="chip" id="wm">−</button><b>${w}</b><button class="chip" id="wp">+</button><label class="row small" style="gap:6px"><input type="checkbox" id="wSeer" ${G.seer!==false?"checked":""}> Seer</label><label class="row small" style="gap:6px"><input type="checkbox" id="wDoc" ${G.doc!==false?"checked":""}> Doctor</label></div>`)}
- else if(G.id==="imp"){const ok=T&&T.ids.length>=MINP.imp,x=ok?impRoles(T):null,myCard=x&&me?x.roles[me]:null;
-  h+=`<p class="muted">Pick the players and deal. Everyone gets a word; one person gets a slightly different one and doesn't know it. Take turns describing your word in one sentence, then vote for the impostor.</p>`;
-  if(ok){h+=myCard?secretBox(esc(myCard),"Describe it without saying it."):`<p class="card">You're not in this round.</p>`;h+=`<details class="card"><summary><b>Reveal the answer</b> (after the vote)</summary><p>The impostor was <b>${esc(P(x.meta.imp).n)}</b>. Words: ${esc(x.meta.a)} vs ${esc(x.meta.b)}.</p></details>`}
-  h+=tableBar(T,ok?"Deal again to":"Deal words to",`<label class="row small" style="gap:6px"><input type="checkbox" id="blank" ${G.blank?"checked":""}> Hard mode: impostor gets no word at all</label>`)}
- else if(G.id==="kepo"){const mk=(mine().kepo)||{};
-  h+=`<p class="muted">Step 1: everyone answers on their own phone (answers stay hidden). Step 2: tap "Draw an answer", read it out, and everyone guesses who wrote it.</p><form class="card" id="kepoF" style="display:grid;gap:10px"><h3>My answers</h3>${KQ.map(([k,t])=>`<label style="display:grid;gap:4px"><span class="small"><b>${esc(t)}</b></span><input type="text" data-k="${k}" maxlength="80" value="${esc(mk[k]||"")}"></label>`).join("")}<button class="btn">Save my answers</button></form>`;
-  const pool=[];for(const [w,c] of Object.entries(S.crew)){for(const [k,t] of KQ){const a=(c.kepo||{})[k];if(typeof a==="string"&&a.trim())pool.push({w,q:t,a})}}
-  h+=`<div class="row"><button class="btn red" id="kDraw">Draw an answer (${pool.length} in the pot)</button></div>`;
-  if(G.cur)h+=`<div class="bigcard"><div><div class="small muted" style="font-family:Figtree">${esc(G.cur.q)}</div>"${esc(G.cur.a)}"</div></div><details class="card"><summary><b>Who wrote it?</b></summary><p class="row">${dot(G.cur.w)} <b>${esc(P(G.cur.w).n)}</b></p></details>`;
-  G.pool=pool}
- else if(G.id==="deep"){const lv=G.lv||0;pk="deep"+lv;h+=`<div class="row">${DEEP.map((l,i)=>`<button class="chip" data-lv="${i}" aria-pressed="${i===lv}">${esc(l[0])}</button>`).join("")}</div>`;
-  if(T){const i=posGet(T,pk);h+=`<div class="bigcard"><div>${turnTag(i,"answers","Your question")}${esc(cardOf(T,pk,DEEP[lv][1],i))}</div></div>${stepper(i)}`}
-  else h+=tableBar(T,"Shuffle for")+`<p class="muted small" style="margin:0">Or just pass this one phone around:</p><div class="bigcard">${esc(G.card||"Tap Next card to start")}</div><div class="row"><button class="btn red" id="next">Next card</button></div>`;
-  if(T)h+=tableBar(T,"Shuffle again for")}
- else if(G.id==="likely"){pk="likely";
-  if(T){const i=posGet(T,pk);h+=`<div class="bigcard"><div>${turnTag(i,"reads it out","You read this one out")}Who's most likely to ${esc(cardOf(T,pk,LIKELY,i))}</div></div>${stepper(i)}<p class="muted small">Count 1, 2, 3, then everyone points.</p>`}
-  else h+=tableBar(T,"Shuffle for")+`<p class="muted small" style="margin:0">Or just pass this one phone around:</p><div class="bigcard">${G.card?"Who's most likely to "+esc(G.card):"Tap Next card"}</div><div class="row"><button class="btn red" id="next">Next card</button><span class="muted small">Count 1, 2, 3, then everyone points.</span></div>`;
-  if(T)h+=tableBar(T,"Shuffle again for")}
- else if(G.id==="tod"){pk="tod";
-  if(T){const i=posGet(T,pk),txt=G.tk==="t"?"Truth: "+cardOf(T,"truth",TRUTH,i):G.tk==="d"?"Dare: "+cardOf(T,"dare",DARE,i):"Truth or dare?";h+=`<div class="bigcard"><div>${turnTag(i,"picks","Your turn")}${esc(txt)}</div></div><div class="row"><button class="btn" id="truth">Truth</button><button class="btn red" id="dare">Dare</button></div>${stepper(i,"turn")}`}
-  else h+=tableBar(T,"Shuffle for")+`<p class="muted small" style="margin:0">Or just pass this one phone around:</p><div class="bigcard">${esc(G.card||"Truth or dare?")}</div><div class="row"><button class="btn" id="truth">Truth</button><button class="btn red" id="dare">Dare</button></div>`;
-  if(T)h+=tableBar(T,"Shuffle again for")}
- else if(G.id==="heads"){const cats=Object.keys(HEADS);G.cat=G.cat||cats[0];
-  if(G.run){h+=`<div class="heads"><div><div class="timer" id="hT">${G.left}s</div><div class="w">${esc(G.word)}</div><div class="timer">Score ${G.score}</div></div></div><div class="row"><button class="btn" id="hOk">✓ Got it</button><button class="btn ghost" id="hPass">Pass</button><button class="btn red" id="hStop">Stop</button></div>`}
-  else h+=`<div class="row">${cats.map(c=>`<button class="chip" data-cat="${esc(c)}" aria-pressed="${c===G.cat}">${esc(c)}</button>`).join("")}</div><div class="row"><label class="row small" style="gap:6px">Seconds <select id="hSec" style="width:auto"><option>45</option><option selected>60</option><option>90</option></select></label><button class="btn red" id="hGo">Start</button></div>${G.score!=null?`<p class="card">Last round: <b>${G.score}</b> correct${G.got&&G.got.length?": "+esc(G.got.join(", ")):""}</p>`:""}<p class="muted small">Hold the phone on your forehead, screen facing out. The others describe or act; tap ✓ when you get it.</p>`}
- el.innerHTML=h;bindHold();
- $("#gBack").onclick=back;
- $$("#pp [data-pp]").forEach(b=>b.onclick=()=>{const w=$("#wSeer"),bl=$("#blank");if(w){G.seer=w.checked;G.doc=$("#wDoc").checked}if(bl)G.blank=bl.checked;sel.has(b.dataset.pp)?sel.delete(b.dataset.pp):sel.add(b.dataset.pp);stage()});
- const on=(id,f)=>{const x=$("#"+id);if(x)x.onclick=f};
- on("wm",()=>{G.w=Math.max(1,G.w-1);stage()});on("wp",()=>{G.w=Math.min(3,G.w+1);stage()});
- on("showNr",()=>$$(".nr").forEach(s=>s.hidden=!s.hidden));
- const ti=$("#tIn");if(ti)ti.oninput=()=>G.typed=ti.value;const tj=$("#tJoin");if(tj)tj.onsubmit=e=>{e.preventDefault();joinTable($("#tIn").value)};
- on("tDeal",()=>{const o={w:G.w||1,seer:G.seer!==false,doc:G.doc!==false,blank:!!G.blank};if(G.id==="wolf"){o.seer=$("#wSeer").checked;o.doc=$("#wDoc").checked}if(G.id==="imp")o.blank=$("#blank").checked;setTable(G.id,[...sel],o)});
- const kf=$("#kepoF");if(kf)kf.onsubmit=e=>{e.preventDefault();const k={};$$("#kepoF [data-k]").forEach(i=>{if(i.value.trim())k[i.dataset.k]=i.value.trim().slice(0,80)});saveMine({kepo:k});toast("Saved. No peeking at others!")};
- on("kDraw",()=>{if(!G.pool.length)return toast("No answers yet: everyone fill in theirs first");G.cur=pick(G.pool);stage()});
- $$("[data-lv]").forEach(b=>b.onclick=()=>{G.lv=+b.dataset.lv;G.card=null;stage()});
- on("next",()=>{if(G.id==="deep"){G.deck=G.deck&&G.deck.lv===G.lv&&G.deck.c.length?G.deck:{lv:G.lv,c:shuffle(DEEP[G.lv||0][1])};G.card=G.deck.c.pop()}else{G.deck=G.deck&&G.deck.length?G.deck:shuffle(LIKELY);G.card=G.deck.pop()}stage()});
- on("truth",()=>{if(T)G.tk="t";else G.card="Truth: "+pick(TRUTH);stage()});on("dare",()=>{if(T)G.tk="d";else G.card="Dare: "+pick(DARE);stage()});
- on("tNext",()=>{posSet(T,pk,posGet(T,pk)+1);G.tk=null;stage()});on("tPrev",()=>{posSet(T,pk,posGet(T,pk)-1);G.tk=null;stage()});
- $$("[data-cat]").forEach(b=>b.onclick=()=>{G.cat=b.dataset.cat;stage()});
- on("hGo",()=>{G.left=+$("#hSec").value;G.score=0;G.got=[];G.deck=shuffle(HEADS[G.cat]);G.word=G.deck.pop();G.run=true;clearInterval(G.tm);G.tm=setInterval(()=>{G.left--;const t=$("#hT");if(t)t.textContent=G.left+"s";if(G.left<=0){clearInterval(G.tm);G.run=false;logGame("heads",{cat:G.cat,score:G.score});stage();toast("Time's up!")}},1000);stage()});
- const nextW=()=>{if(!G.deck.length)G.deck=shuffle(HEADS[G.cat]);G.word=G.deck.pop();stage()};
- on("hOk",()=>{G.score++;G.got.push(G.word);nextW()});on("hPass",nextW);on("hStop",()=>{clearInterval(G.tm);G.run=false;logGame("heads",{cat:G.cat,score:G.score});stage()})}
-
+{id:"wolf",n:"Werewolf",c:"g1",d:"Secret roles and a hungry night. The phone can narrate, so all of you play."},
+{id:"imp",n:"Impostor",c:"g2",d:"Everyone gets the same word, except one. Give clues, then point at the odd one out."},
+{id:"kepo",n:"Kepo",c:"g6",d:"Answer a few questions in secret. Then guess who wrote what."},
+{id:"deep",n:"Not strangers",c:"g7",d:"Question cards in three levels, from warm-up to real talk."},
+{id:"likely",n:"Who's most likely",c:"g5",d:"Read the card, count to three, and everybody points."},
+{id:"tod",n:"Truth or dare",c:"g4",d:"Kind truths and harmless dares. Nothing that breaks the flat."},
+{id:"heads",n:"Heads up",c:"g3",d:"Phone on your forehead. Your friends describe the word, you guess."}];
+let gamesOn=false;
+/* "games/deal" is the table that is on now; any other id in "games" is a finished round, kept for tonight's scores */
+const GAMEHOST={toast:t=>toast(t),esc,ls,crew:CREW,people,games:GAMES,get art(){return GART},me:()=>me,gate:()=>gate(),
+ synced:()=>!!db,deal:()=>S.deal,log:()=>S.games,crewDocs:()=>S.crew,saveMine:p=>saveMine(p),
+ setDeal(d){S.deal=d;if(db)return db.doc("games/deal").set(d);ls.set("deal",d);return Promise.resolve()},
+ setLog(id,d){S.games=[{...d,id}].concat((S.games||[]).filter(x=>x.id!==id));if(db)return db.doc("games/"+id).set(d).catch(()=>{});ls.set("state",S)},
+ dropLog(id){S.games=(S.games||[]).filter(x=>x.id!==id);if(db)return db.doc("games/"+id).delete().catch(()=>{});ls.set("state",S)},
+ refresh:()=>db&&db.refresh?db.refresh():Promise.resolve(),pace:ms=>{if(db&&db.pace)db.pace(ms)}};
+function loadGames(){if(gamesOn)return;gamesOn=true;const add=(tag,attrs)=>new Promise((ok,no)=>{const e=document.createElement(tag);Object.assign(e,attrs);e.onload=ok;e.onerror=no;document.head.append(e)});
+ Promise.all([add("link",{rel:"stylesheet",href:"games.css"}),add("script",{src:"decks.js"})]).then(()=>add("script",{src:"games.js"})).then(()=>{window.Games.mount($("#gamesRoot"),GAMEHOST);route()})
+  .catch(()=>{gamesOn=false;const l=$("#gamesLoading");if(l)l.textContent="Couldn't load the games. Check your connection and open Games again."})}
 
 const STAYS={"gla":[{"id":"1775377015304415046","n":"Glasgow Riverview Apartment","t":175,"r":4.3,"rv":10,"br":2,"b":3,"ba":2,"lat":55.8557,"lng":-4.2539,"d1":0.45,"d2":0.64,"sc":93},{"id":"1327589327610125166","n":"Modern 3 bedroom flat City centre 3 beds","t":139,"r":4.84,"rv":299,"br":3,"b":3,"ba":2,"lat":55.8567,"lng":-4.2381,"d1":1.27,"d2":0.89,"sc":91},{"id":"1744242243364424669","n":"Skyline Suite | Stylish Flat with City Views","t":154,"r":4.38,"rv":21,"br":3,"b":3,"ba":2,"lat":55.8651,"lng":-4.2679,"d1":0.92,"d2":1.2,"sc":89},{"id":"1378815608072220340","n":"Spacious 2-Bed Flat on Argyle St near SEC & Hydro","t":203,"r":4.32,"rv":22,"br":2,"b":2,"ba":1,"lat":55.85984,"lng":-4.26813,"d1":0.64,"d2":1.13,"sc":85},{"id":"53007486","n":"Entire rental unit - Glasgow City Center","t":240,"r":4.81,"rv":223,"br":2,"b":3,"ba":1.5,"lat":55.85639,"lng":-4.26123,"d1":0.35,"d2":0.86,"sc":84},{"id":"53898059","n":"Modern City Centre/West End 2 Bedroon Flat","t":162,"r":4.53,"rv":183,"br":2,"b":3,"ba":1,"lat":55.86948,"lng":-4.27284,"d1":1.49,"d2":1.7,"sc":82},{"id":"52592665","n":"2 Bedroom flat & Private Parking City Centre","t":288,"r":4.82,"rv":335,"br":2,"b":3,"ba":1,"lat":55.8564,"lng":-4.2554,"d1":0.33,"d2":0.61,"sc":79},{"id":"1270516059389592148","n":"York Street Apartment","t":295,"r":4.78,"rv":130,"br":2,"b":3,"ba":2,"lat":55.8583,"lng":-4.2625,"d1":0.29,"d2":0.83,"sc":77},{"id":"1795497972532136661","n":"4BR, Sleeps 8, City Centre, Free Parking","t":279,"r":4.5,"rv":4,"br":4,"b":5,"ba":1,"lat":55.866,"lng":-4.2693,"d1":1.05,"d2":1.32,"sc":72},{"id":"1759748872055871295","n":"Glasgow Parkside Retreat | 2 Bedrooms Near Hampden","t":150,"r":4.94,"rv":17,"br":2,"b":4,"ba":1,"lat":55.835,"lng":-4.2526,"d1":2.69,"d2":2.9,"sc":69},{"id":"39969358","n":"The OVO Hydro Penthouse With Free Parking","t":237,"r":4.61,"rv":499,"br":3,"b":3,"ba":2,"lat":55.86219,"lng":-4.28785,"d1":1.9,"d2":2.36,"sc":66},{"id":"1143444781955143151","n":"Main door House near City with car parking & patio","t":156,"r":4.62,"rv":218,"br":3,"b":3,"ba":1,"lat":55.85333,"lng":-4.30169,"d1":2.8,"d2":3.33,"sc":65},{"id":"1760269588150701204","n":"2BR Flat · Parking · Central Glasgow · Festival Ct","t":209,"r":4.93,"rv":27,"br":2,"b":4,"ba":2,"lat":55.85588,"lng":-4.29333,"d1":2.23,"d2":2.76,"sc":65},{"id":"24029085","n":"Glasgow Center/West End Apartment","t":266,"r":4.86,"rv":200,"br":3,"b":4,"ba":1,"lat":55.874,"lng":-4.2738,"d1":1.94,"d2":2.07,"sc":64},{"id":"1595618418942007021","n":"Luxury City Centre Apartment | Near Hydro & Major","t":422,"r":4.8,"rv":30,"br":4,"b":4,"ba":3,"lat":55.86333,"lng":-4.25879,"d1":0.48,"d2":0.6,"sc":62},{"id":"1436356651486032118","n":"Spacious and Stunning Apartment","t":153,"r":4.58,"rv":124,"br":4,"b":4,"ba":1,"lat":55.8513,"lng":-4.3065,"d1":3.15,"d2":3.68,"sc":61},{"id":"36596121","n":"⭐️ The Abercromby Townhouse ⭐️ FREE PARKING","t":320,"r":4.83,"rv":575,"br":4,"b":5,"ba":1.5,"lat":55.85154,"lng":-4.22946,"d1":1.96,"d2":1.66,"sc":60},{"id":"726792240785460241","n":"ComfySleep ApartHouse","t":168,"r":4.86,"rv":135,"br":3,"b":4,"ba":2.5,"lat":55.84962,"lng":-4.20194,"d1":3.65,"d2":3.26,"sc":59},{"id":"1298815034987627434","n":"Bright 3BR + PATIO /FREE parking","t":328,"r":4.95,"rv":174,"br":3,"b":5,"ba":1,"lat":55.85564,"lng":-4.22577,"d1":2.05,"d2":1.63,"sc":58},{"id":"1653103520280468732","n":"3 Bedroom City Centre Retreat","t":621,"r":4.87,"rv":46,"br":3,"b":3,"ba":3,"lat":55.86321,"lng":-4.25309,"d1":0.56,"d2":0.31,"sc":38}],"edi":[{"id":"6936386","n":"The Rose Residence","t":390,"r":4.42,"rv":511,"br":2,"b":3,"ba":1,"lat":55.9477,"lng":-3.1846,"d1":0.94,"d2":0.45,"sc":90},{"id":"36953551","n":"Heart of Historic Old Town - Blair St - Sleeps 6","t":693,"r":4.92,"rv":249,"br":2,"b":4,"ba":1,"lat":55.9491,"lng":-3.1876,"d1":0.7,"d2":0.22,"sc":84},{"id":"1744286170260621908","n":"Courtyard 2 Bedroom Apt - Edinburgh, Grassmarket","t":703,"r":4.78,"rv":9,"br":2,"b":3,"ba":2,"lat":55.9485,"lng":-3.1941,"d1":0.67,"d2":0.22,"sc":84},{"id":"1092521026680104650","n":"Sunny City Centre, 6 Guests, Entire Flat Newington","t":449,"r":4.83,"rv":71,"br":2,"b":3,"ba":1,"lat":55.9441,"lng":-3.1851,"d1":1.27,"d2":0.7,"sc":81},{"id":"33763985","n":"Holyrood Skyline Apartment - Arthur's Seat views","t":696,"r":4.59,"rv":91,"br":2,"b":4,"ba":2,"lat":55.94924,"lng":-3.18042,"d1":1,"d2":0.66,"sc":75},{"id":"485856","n":"Royal Mile Apt1- Historic Old Town Centre","t":641,"r":4.77,"rv":668,"br":2,"b":4,"ba":1,"lat":55.9522,"lng":-3.1771,"d1":1.05,"d2":0.92,"sc":74},{"id":"7880735","n":"Lovely Old Town Flat, Close to Castle & Princes St","t":634,"r":4.69,"rv":328,"br":2,"b":3,"ba":2,"lat":55.9468,"lng":-3.2047,"d1":1.1,"d2":0.9,"sc":73},{"id":"1385533790909419167","n":"Old Town - Royal Mile Neighbour 2-Bed, 2 Bath Apt","t":945,"r":4.69,"rv":39,"br":2,"b":3,"ba":2,"lat":55.95058,"lng":-3.18589,"d1":0.64,"d2":0.34,"sc":73},{"id":"705046616205549044","n":"Lovely 2 bedroom Apartment with glimpse of castle","t":725,"r":4.88,"rv":211,"br":2,"b":3,"ba":1,"lat":55.94569,"lng":-3.2014,"d1":1.1,"d2":0.77,"sc":71},{"id":"1813168735470202213","n":"Elegant Georgian 3-Bed Retreat | Royal Circus","t":815,"r":0,"rv":0,"br":3,"b":4,"ba":2,"lat":55.9564,"lng":-3.2048,"d1":0.73,"d2":1.15,"sc":69},{"id":"10009543","n":"Modern Grassmarket Apartment","t":895,"r":4.84,"rv":105,"br":2,"b":3,"ba":1,"lat":55.94594,"lng":-3.19811,"d1":0.99,"d2":0.59,"sc":67},{"id":"45090358","n":"Central quiet traditional apartment","t":741,"r":4.9,"rv":226,"br":2,"b":3,"ba":1,"lat":55.9625,"lng":-3.1963,"d1":0.91,"d2":1.48,"sc":66},{"id":"49742878","n":"Head Brewer: Stylish 3-bed Apt-4th floor","t":915,"r":4.61,"rv":61,"br":3,"b":3,"ba":3.5,"lat":55.9515,"lng":-3.1789,"d1":0.97,"d2":0.79,"sc":65},{"id":"1257161738832846027","n":"JOIVY 3BR Flat in Haymarket with Free Parking","t":669,"r":4.41,"rv":58,"br":3,"b":3,"ba":2,"lat":55.9468,"lng":-3.2137,"d1":1.52,"d2":1.44,"sc":61},{"id":"49186443","n":"Home by The Meadows, close to City Centre","t":683,"r":4.44,"rv":141,"br":3,"b":3,"ba":2,"lat":55.9391,"lng":-3.19571,"d1":1.72,"d2":1.19,"sc":60},{"id":"1415810190896492346","n":"Central Flat Free Parking & Great Transport links","t":437,"r":4.74,"rv":96,"br":2,"b":3,"ba":1,"lat":55.96331,"lng":-3.16755,"d1":1.89,"d2":2.12,"sc":58},{"id":"50385181","n":"Lothian Road - perfect city centre location.","t":1033,"r":4.7,"rv":196,"br":3,"b":3,"ba":1,"lat":55.94724,"lng":-3.20436,"d1":1.05,"d2":0.87,"sc":58},{"id":"520802","n":"Gorgeous Apartment with Stunning Views, Old Town","t":789,"r":4.99,"rv":462,"br":3,"b":4,"ba":2,"lat":55.954,"lng":-3.1681,"d1":1.58,"d2":1.51,"sc":54},{"id":"893085","n":"The David Hume Residence (Edinburgh)","t":1812,"r":4.89,"rv":54,"br":2,"b":2,"ba":2,"lat":55.95007,"lng":-3.1927,"d1":0.5,"d2":0.12,"sc":41},{"id":"932692525484364562","n":"Drumsheugh Garden House","t":1170,"r":4.97,"rv":190,"br":3,"b":4,"ba":2,"lat":55.951,"lng":-3.2161,"d1":1.46,"d2":1.57,"sc":39},{"id":"9801119","n":"The Holyrood Park Residence","t":1835,"r":4.74,"rv":73,"br":3,"b":3,"ba":2,"lat":55.95174,"lng":-3.1777,"d1":1.03,"d2":0.86,"sc":25}]};
 const trusted=s=>(s.r||0)>=4.5&&(s.rv||0)>=20;["gla","edi"].forEach(c=>STAYS[c].sort((a,b)=>trusted(b)-trusted(a)||b.sc-a.sc));
@@ -1129,7 +1007,7 @@ function renderHome(){const t=new Date("2026-12-24T06:11:00Z")-Date.now(),d=Math
  $("#hStay").innerHTML=`<h3>Where we sleep</h3>${S1("gla")}${S1("edi")}<a class="btn ghost" href="#stay" data-ride>Stay details</a>`;
  if(!SCHED.length)SCHED=schedule();
  $("#hItin").innerHTML=`<h3>The plan so far</h3>${SCHED.map(D=>`<div class="hd"><b>${D.lab}</b><span>${D.rows.filter(r=>r.kind==="place"||r.kind==="food").slice(0,4).map(r=>esc(r.n.replace(/^(Lunch|Dinner): /,"🍽 "))).join(" · ")||"<i>travel</i>"}</span></div>`).join("")}<p class="small muted" style="margin:0">Changes as you vote ♥ in Itinerary.</p><a class="btn ghost" href="#itin" data-ride>Vote on places</a>`;
- const g=gameOfDay();$("#hGame").innerHTML=`<div class="gart ${g.c}">${GART[g.id]}</div><div><span class="small muted">Tonight's game</span><h3>${esc(g.n)}</h3><p class="small" style="margin:0">${esc(g.d)}</p><a class="btn ghost" href="#games" data-ride style="margin-top:8px;display:inline-block">Play</a></div>`;
+ const g=gameOfDay();$("#hGame").innerHTML=`<div class="gart ${g.c}">${GART[g.id]}</div><div><span class="small muted">Tonight's game</span><h3>${esc(g.n)}</h3><p class="small" style="margin:0">${esc(g.d)}</p><a class="btn ghost" href="#games/new/${g.id}" data-ride style="margin-top:8px;display:inline-block">Play</a></div>`;
  $("#crewRow").innerHTML=people().map(p=>`<span class="row" style="gap:6px">${dot(p.id)}<span>${esc(p.n)} <span class="small muted">${S.crew[p.id]?"in":"not in yet"}</span></span></span>`).join("");
  $("#meDot").innerHTML=me?dot(me):"";$("#switchMe").textContent=me?P(me).n+" · switch":"Sign in";
  $("#msgs").innerHTML=S.comments.filter(c=>typeof c.text==="string").map(c=>`<div class="msg">${dot(c.who)}<p><b>${esc(P(c.who).n)}</b> ${esc(c.text)}</p></div>`).join("")||`<p class="muted">No messages yet.</p>`;const m=$("#msgs");m.scrollTop=m.scrollHeight}
@@ -1137,21 +1015,27 @@ $("#chat").addEventListener("submit",e=>{e.preventDefault();const t=$("#chatIn")
 
 /* ---------- shared backend: Google Apps Script + Sheet (for the GitHub Pages copy) ---------- */
 const SHEET_URL="https://script.google.com/macros/s/AKfycbxi9gxDF7yWrpA3DyBTsZINOkwT4dMe5qQ1O7HUinA9uW8ylI2uV9UL-OwaBddaf0aV/exec"; /* paste the Apps Script web-app URL here (ends in /exec) */
-function sheetDB(url,key,onStatus){let rows=[],last="",warned=false;const subs=[],errs=[];const st=s=>{try{onStatus&&onStatus(s)}catch(e){}};
+function sheetDB(url,key,onStatus){let rows=[],last="",warned=false,busy=false,again=false,timer=0,every=7000;const subs=[],errs=[],pend=new Map();const st=s=>{try{onStatus&&onStatus(s)}catch(e){}};
  const col=c=>({docs:rows.filter(r=>r.col===c).map(r=>({id:r.id,exists:true,data:()=>r.data}))});
  const one=(c,id)=>{const r=rows.find(x=>x.col===c&&x.id===id);return {id,exists:!!r,data:()=>r&&r.data}};
  const emit=()=>subs.forEach(s=>s.c?s.cb(col(s.c)):s.cb(one(s.dc,s.id)));
  const bad=e=>{if(!warned){warned=true;errs.forEach(f=>f(e))}st(e&&e.code==="permission_denied"?"badkey":"err")};
  st("connecting");
- async function pull(){try{const r=await fetch(url+"?key="+encodeURIComponent(key)+"&t="+Date.now());const j=await r.json();if(!j.ok)throw {code:"permission_denied"};warned=false;st("ok");const sig=JSON.stringify(j.rows);if(sig!==last){last=sig;rows=j.rows;emit()}}catch(e){bad(e)}}
+ /* what this phone has just written stays as written until the sheet answers a request that began after the write landed, so a slow answer can't undo a tap */
+ const mine=(list,t0)=>{for(const [k,p] of pend){if(p.done&&p.done<t0){pend.delete(k);continue}const i=k.indexOf("/"),c=k.slice(0,i),id=k.slice(i+1);list=list.filter(x=>!(x.col===c&&x.id===id));if(p.data!==undefined)list.push({col:c,id,data:p.data})}return list};
+ async function pull(){if(busy){again=true;return}busy=true;const t0=Date.now();try{const r=await fetch(url+"?key="+encodeURIComponent(key)+"&t="+Date.now());const j=await r.json();if(!j.ok)throw {code:"permission_denied"};warned=false;st("ok");const got=mine(j.rows,t0),sig=JSON.stringify(got);if(sig!==last){last=sig;rows=got;emit()}}catch(e){bad(e)}finally{busy=false;if(again){again=false;setTimeout(pull,50)}}}
  async function push(b){const r=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({...b,key})});const j=await r.json();if(!j.ok)throw {code:j.err==="key"?"permission_denied":"x"};st("ok");setTimeout(pull,400);return j}
- const put=(c,id,d)=>{rows=rows.filter(x=>!(x.col===c&&x.id===id));rows.push({col:c,id,data:d});emit();return push({op:"set",col:c,id,data:d}).catch(e=>{last="";pull();throw e})};
- pull();setInterval(()=>{if(!document.hidden)pull()},7000);addEventListener("focus",pull);
+ const hold=(c,id,d,p)=>{const k=c+"/"+id,e={data:d,done:0};pend.set(k,e);return p.then(j=>{e.done=Date.now();return j},x=>{if(pend.get(k)===e)pend.delete(k);last="";pull();throw x})}; /* a write that failed is taken back: the next answer from the sheet replaces it */
+ const put=(c,id,d)=>{rows=rows.filter(x=>!(x.col===c&&x.id===id));rows.push({col:c,id,data:d});emit();return hold(c,id,d,push({op:"set",col:c,id,data:d}))};
+ /* the sheet is asked every 7 seconds; Games asks for a quicker beat while a table is on screen */
+ const beat=()=>{clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)pull()},every)};
+ pull();beat();addEventListener("focus",pull);
  /* one row asked for by name: used for a shared walk's route, which is too heavy to ride along in every refresh */
  const get=async(c,id)=>{const r=await fetch(url+"?key="+encodeURIComponent(key)+"&col="+encodeURIComponent(c)+"&id="+encodeURIComponent(id)+"&t="+Date.now());const j=await r.json();if(!j.ok)throw {code:"permission_denied"};const row=(j.rows||[]).find(x=>x.col===c&&x.id===id);return row?row.data:null};
  const quiet=(c,id,d)=>push({op:"set",col:c,id,data:d});
- return {get,quiet,collection:c=>({onSnapshot(cb,err){subs.push({c,cb});if(err)errs.push(err);cb(col(c))},add:d=>put(c,"s"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),d)}),
-  doc:p=>{const [c,id]=p.split("/");return {set:d=>put(c,id,d),delete:()=>{rows=rows.filter(x=>!(x.col===c&&x.id===id));emit();return push({op:"del",col:c,id}).catch(e=>{last="";pull();throw e})},onSnapshot(cb,err){subs.push({dc:c,id,cb});if(err)errs.push(err);cb(one(c,id))}}}}}
+ return {get,quiet,pace:ms=>{if(ms!==every){every=ms;beat()}},refresh:async()=>{for(let i=0;busy&&i<60;i++)await new Promise(r=>setTimeout(r,50));await pull()},
+  collection:c=>({onSnapshot(cb,err){subs.push({c,cb});if(err)errs.push(err);cb(col(c))},add:d=>put(c,"s"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),d)}),
+  doc:p=>{const [c,id]=p.split("/");return {set:d=>put(c,id,d),delete:()=>{rows=rows.filter(x=>!(x.col===c&&x.id===id));emit();return hold(c,id,undefined,push({op:"del",col:c,id}))},onSnapshot(cb,err){subs.push({dc:c,id,cb});if(err)errs.push(err);cb(one(c,id))}}}}}
 
 /* ---------- ride transition ---------- */
 const RM=matchMedia("(prefers-reduced-motion: reduce)");
@@ -1192,12 +1076,12 @@ const WALKHOST={toast:t=>toast(t),me:()=>me,who:id=>{const p=people().find(x=>x.
 function loadWalks(){if(walksOn)return;walksOn=true;const add=(tag,attrs)=>new Promise((ok,no)=>{const e=document.createElement(tag);Object.assign(e,attrs);e.onload=ok;e.onerror=no;document.head.append(e)});
  Promise.all([add("link",{rel:"stylesheet",href:"vendor/leaflet/leaflet.css"}),add("link",{rel:"stylesheet",href:"walks.css"}),add("script",{src:"vendor/leaflet/leaflet.js"})]).then(()=>add("script",{src:"walks.js"})).then(()=>window.Walks.mount($("#walksRoot"),WALKHOST))
   .catch(()=>{walksOn=false;$("#walksLoading").textContent="Couldn't load the map. Check your connection and open Walks again."})}
-function route(){let v=location.hash.slice(1);if(["vote","plan","stays","go","decide"].includes(v))v="archive";if(v==="accommodation")v="stay";if(v==="trips")v="home";if(v==="walk")v="walks";if(!VIEWS.includes(v))v="home";const trip=TRIPV.includes(v);$("#tripTabs").hidden=!trip;document.body.classList.toggle("in-walks",v==="walks");if(v==="walks")loadWalks();else if(window.Walks&&window.Walks.hidden)window.Walks.hidden();document.title=v==="walks"?"Walks · ngeng ngeng":v==="games"?"Games · ngeng ngeng":"ngeng ngeng · Scotland";$$("[data-view]").forEach(s=>{s.hidden=v==="archive"?s.dataset.group!=="archive":s.id!=="v-"+v;if(!s.hidden&&lastView&&lastView!==v){s.classList.remove("enter");void s.offsetWidth;s.classList.add("enter");setTimeout(()=>s.classList.remove("enter"),900)}});lastView=v;const main=trip?"trips":v;$$("nav.tabs a").forEach(a=>a.dataset.main===main?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));$$("nav.subtabs a").forEach(a=>{const on=a.getAttribute("href")==="#"+v;on?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current");if(on)a.parentNode.scrollLeft=a.offsetLeft-a.parentNode.offsetLeft-90});if(v==="walks"&&window.Walks&&window.Walks.shown)window.Walks.shown()}
+function route(){let v=location.hash.slice(1),gsub="";if(v==="games"||v.startsWith("games/")){gsub=v.slice(6);v="games"}if(["vote","plan","stays","go","decide"].includes(v))v="archive";if(v==="accommodation")v="stay";if(v==="trips")v="home";if(v==="walk")v="walks";if(!VIEWS.includes(v))v="home";const trip=TRIPV.includes(v);$("#tripTabs").hidden=!trip;document.body.classList.toggle("in-walks",v==="walks");if(v==="walks")loadWalks();else if(window.Walks&&window.Walks.hidden)window.Walks.hidden();document.title=v==="walks"?"Walks · ngeng ngeng":v==="games"?"Games · ngeng ngeng":"ngeng ngeng · Scotland";$$("[data-view]").forEach(s=>{s.hidden=v==="archive"?s.dataset.group!=="archive":s.id!=="v-"+v;if(!s.hidden&&lastView&&lastView!==v){s.classList.remove("enter");void s.offsetWidth;s.classList.add("enter");setTimeout(()=>s.classList.remove("enter"),900)}});lastView=v;const main=trip?"trips":v;$$("nav.tabs a").forEach(a=>a.dataset.main===main?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));$$("nav.subtabs a").forEach(a=>{const on=a.getAttribute("href")==="#"+v;on?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current");if(on)a.parentNode.scrollLeft=a.offsetLeft-a.parentNode.offsetLeft-90});if(v==="walks"&&window.Walks&&window.Walks.shown)window.Walks.shown();if(v==="games"){loadGames();if(window.Games)window.Games.route(gsub)}else if(window.Games)window.Games.hidden()}
 addEventListener("hashchange",()=>{route();scrollTo(0,0)});
 function render(){SCHED=schedule();renderHome();renderTransport();renderStay();renderItin();renderVote();renderPlan();renderKitty()}
 document.querySelector(".hcar g").innerHTML=carInner();
 const saved=ls.get("state",null);if(saved)Object.assign(S,saved);S.deal=ls.get("deal",null);
-route();render();renderGames();if(!me)gate();
+route();render();setTimeout(loadGames,900);if(!me&&!/^#games\/t\//.test(location.hash))gate(); /* a join link opens the game without the sign-in box; the games load in the background so an invitation can show on any tab */
 
 let syncState=null;
 function setSync(s){if(syncState===s)return;syncState=s;const el=$("#syncDot");if(!el)return;
@@ -1206,14 +1090,13 @@ function setSync(s){if(syncState===s)return;syncState=s;const el=$("#syncDot");i
 function startDB(d){db=d;S.crew={};S.comments=[];S.polls=[];S.expenses=[];S.itin=[];S.deal=null;S.games=[];S.walks=[];setSync("connecting");
  const map=s=>s.docs.filter(x=>x.exists).map(x=>({...x.data(),id:x.id}));
  const err=()=>{toast("Live sync paused: check the passcode, or reload");setSync("err")};
- db.collection("crew").onSnapshot(s=>{S.crew={};s.docs.forEach(x=>{if(x.exists)S.crew[x.id]=x.data()});render()},err);
+ db.collection("crew").onSnapshot(s=>{S.crew={};s.docs.forEach(x=>{if(x.exists)S.crew[x.id]=x.data()});render();if(window.Games)window.Games.changed()},err);
  db.collection("comments").onSnapshot(s=>{S.comments=map(s).sort((a,b)=>a.at-b.at);renderHome()},err);
  db.collection("poll").onSnapshot(s=>{S.polls=map(s);render()},err);
  db.collection("expenses").onSnapshot(s=>{S.expenses=map(s);renderKitty()},err);
  db.collection("itin").onSnapshot(s=>{S.itin=map(s);renderPlan()},err);
  db.collection("walks").onSnapshot(s=>{S.walks=map(s);if(window.Walks&&window.Walks.groupChanged)window.Walks.groupChanged()},err);
- /* "games" holds one live doc (id "deal") plus a growing log of past rounds (any other id) */
- db.collection("games").onSnapshot(s=>{let deal=null;const log=[];s.docs.forEach(x=>{if(!x.exists)return;const d=x.data();if(x.id==="deal")deal=d;else log.push({...d,id:x.id})});S.deal=deal;S.games=log.sort((a,b)=>b.at-a.at);const nc=table();if(G&&MINP[G.id]&&(nc?nc.code:"")!==(G.seen||""))stage();renderGames()},err)}
+ db.collection("games").onSnapshot(s=>{let deal=null;const log=[];s.docs.forEach(x=>{if(!x.exists)return;const d=x.data();if(x.id==="deal")deal=d;else log.push({...d,id:x.id})});S.deal=deal;S.games=log.sort((a,b)=>b.at-a.at);if(window.Games)window.Games.changed()},err)}
 let artifactDB=false;
 function trySheet(){const p=ls.get("pass","");if(!db&&SHEET_URL&&p)startDB(sheetDB(SHEET_URL,p,setSync))}
 setSync("off");
