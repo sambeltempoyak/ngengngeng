@@ -1070,7 +1070,7 @@ const TRIPV=["home","transport","stay","itin","kitty","archive"];
 let walksOn=false;
 /* what Walks may ask of the rest of the app: who I am, our own places (only known once the passcode unlocked them), and the group's shared walks */
 const WALKHOST={toast:t=>toast(t),me:()=>me,who:id=>{const p=people().find(x=>x.id===id);return p?p.n:""},
- places(){const out=[];if(!TIX||!TIX.stays)return out;for(const [c,city] of [["gla","Glasgow"],["edi","Edinburgh"]]){const P=TIX.stays[c];if(!P)continue;const s=String(P.map||""),m=s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||s.match(/@(-?\d{1,2}\.\d{3,}),(-?\d{1,3}\.\d{3,})/)||s.match(/[?&](?:q|query|ll|destination)=(-?\d{1,2}\.\d{3,})(?:,|%2C)(-?\d{1,3}\.\d{3,})/);out.push({key:c,city,name:"our Airbnb",addr:String(P.addr||""),lat:m?+m[1]:null,lon:m?+m[2]:null})}return out},
+ places(){const W=window.Walks;return W&&W.tripPlaces?W.tripPlaces({legs:LEGS,stays:BOOKED,boxes:MAPS,tix:TIX&&TIX.stays,marks:Object.fromEntries(Object.keys(BOOKED).map(c=>[c,(PROJ[c]?PROJ[c].L:[]).concat(ANCH[c]?[[ANCH[c].n,ANCH[c].ll[0],ANCH[c].ll[1]]]:[])]))}):[]}, /* our stays and the stations of our own journeys, read from the Trips data above */
  group:{ready:()=>!!db,list:()=>S.walks||[],setIndex:(id,d)=>db.doc("walks/"+id).set(d),del:async id=>{await db.doc("walks/"+id).delete();if(db.quiet)await db.doc("walkdata/"+id).delete().catch(()=>{})},
   setBody:(id,d)=>db.quiet?db.quiet("walkdata",id,d):db.doc("walkdata/"+id).set(d),body:id=>db.get?db.get("walkdata",id):Promise.reject({code:"x"})}};
 function loadWalks(){if(walksOn)return;walksOn=true;const add=(tag,attrs)=>new Promise((ok,no)=>{const e=document.createElement(tag);Object.assign(e,attrs);e.onload=ok;e.onerror=no;document.head.append(e)});

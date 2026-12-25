@@ -771,6 +771,9 @@ const short = s => String(s || "").split(", ")[0];
 const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem("ngeng2-" + k)); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("ngeng2-" + k, JSON.stringify(v)); } catch (e) {} } };
 const LEVELS = [{ r: 1, n: "Shortest", c: "#4F7A94" }, { r: 1.25, n: "Small detour", c: "#566B34" }, { r: 1.5, n: "Mid detour", c: "#8A2E3A" }, { r: 2, n: "Long route", c: "#B5761F" }];
 const CATS = { vista: { g: "linear-gradient(135deg,#2F3D22,#4E5E33)", n: "View" }, historic: { g: "linear-gradient(135deg,#5A1822,#8A2E3A)", n: "History" }, arch: { g: "linear-gradient(135deg,#2E4756,#6C8FA3)", n: "Architecture" }, sight: { g: "linear-gradient(135deg,#4E3628,#8E6B57)", n: "Landmark" }, shop: { g: "linear-gradient(135deg,#7A4E17,#B5761F)", n: "Shopping" } };
+/* the same little pictures the Trips pages use for each way of travelling */
+const SPOT = { stay: "⌂", train: "🚆", bus: "🚌", coach: "🚌", plane: "✈️", flight: "✈️", ferry: "⛴️", tram: "🚊", car: "🚗" };
+const spotIcon = k => `<span class="wk-ico" aria-hidden="true">${SPOT[k] || "📍"}</span>`;
 const SCRIPT = typeof document !== "undefined" && document.currentScript ? document.currentScript.src : "walks.js";
 /* a tiny drawing of the route for the list of saved walks */
 function thumb(coords) {
@@ -784,9 +787,52 @@ function thumb(coords) {
 /* ---- automatic names and folders. Plain rules on the phone: the places at each end, the note, and the hour it was made. ---- */
 const cap = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
 const vague = l => !l || /^(my location|dropped pin)$/i.test(l) || /^-?\d+\.\d+, -?\d+\.\d+$/.test(l);
+/* ---- the trip's own checkpoints: where we sleep, and where each leg of the journey starts and ends.
+   They are read from what the Trips pages already hold, so a new trip brings its own. Nothing here knows which country it is. ---- */
+const PLACEY = /\b(station|terminal|airport|interchange|stop|square|street|st|road|rd|quay|pier|port|harbour|central|park)\b/i;
+/* a name boiled down for comparing: "N St David St bus stop" and "North St David St" are the same place */
+const placeKey = (name, city) => { const drop = new Set(String(city || "").toLowerCase().split(/\s+/));
+  return String(name || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).map(t => ({ n: "north", s: "south", e: "east", w: "west", street: "st", saint: "st", road: "rd", avenue: "ave", square: "sq" })[t] || t).filter(t => t && !/^(the|station|bus|coach|train|railway|rail|stop|terminal)$/.test(t) && !drop.has(t)).join(" "); };
+/* the place inside a timetable line: "Megabus 900C, Buchanan Bus Station, stance 49" is Buchanan Bus Station */
+function stopName(text, city, last) {
+  let t = String(text || "").replace(/\([^)]*\)/g, " ");
+  if (t.includes("→")) { const a = t.split("→"); t = last ? a[a.length - 1] : a[0]; }
+  const f = t.toLowerCase().lastIndexOf(" from "); if (f >= 0) t = t.slice(f + 6);
+  t = t.replace(/^\s*(arrive|arrival|depart|departure|leave|board|change)(\s+(at|from|in))?\s+/i, "");
+  const parts = t.split(",").map(x => x.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const keep = parts.filter(x => x.toLowerCase() !== String(city || "").toLowerCase() && !/^(stance|stand|platform|gate|bay|stop|coach|seat|door)\b/i.test(x) && !(/\d/.test(x) && !PLACEY.test(x)));
+  return keep.find(x => PLACEY.test(x)) || keep[0] || parts[0] || "";
+}
+/* T: { legs: [{ kind, title: "A → B", t0, steps: [[time, text]] }], stays: { key: {} }, marks: { key: [[name, lat, lon]] }, boxes: { key: { n, s, w, e } }, tix: { key: { addr, map } } }
+   Gives, for each city we sleep in (the one we are in now first): our stay, then the stations and stops our own journeys use there. */
+function tripPlaces(T, now) {
+  T = T || {}; const stays = T.stays || {}, out = [], t = now || Date.now();
+  const legs = (T.legs || []).slice().sort((a, b) => (Date.parse(a.t0) || 0) - (Date.parse(b.t0) || 0)), ends = l => String(l.title || "").split("→").map(x => x.trim());
+  const names = []; for (const l of legs) for (const c of ends(l)) if (c && !names.includes(c)) names.push(c);
+  const cityOf = {}; for (const k of Object.keys(stays)) cityOf[k] = (T.names && T.names[k]) || names.find(c => c.toLowerCase().startsWith(k.toLowerCase())) || cap(k);
+  const keyOf = c => Object.keys(cityOf).find(k => cityOf[k].toLowerCase() === String(c || "").toLowerCase());
+  /* where we are now: the last leg that has left decides */
+  let here = null, first = null; for (const l of legs) { const k = keyOf(ends(l)[1]); if (!k) continue; if (!first) first = k; if ((Date.parse(l.t0) || 0) <= t) here = k; }
+  here = here || first; const order = Object.keys(stays).sort((a, b) => (b === here) - (a === here));
+  for (const k of order) {
+    const city = cityOf[k], box = T.boxes && T.boxes[k], marks = (T.marks && T.marks[k]) || [], ll = stays[k] && stays[k].ll;
+    const near = box ? [(box.n + box.s) / 2, (box.w + box.e) / 2] : marks[0] ? [marks[0][1], marks[0][2]] : ll ? [ll[0], ll[1]] : null;
+    const P = T.tix && T.tix[k];
+    if (P) { const u = String(P.map || ""), m = u.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || u.match(/@(-?\d{1,2}\.\d{3,}),(-?\d{1,3}\.\d{3,})/) || u.match(/[?&](?:q|query|ll|destination)=(-?\d{1,2}\.\d{3,})(?:,|%2C)(-?\d{1,3}\.\d{3,})/);
+      out.push({ key: k, city, kind: "stay", name: "our Airbnb", addr: String(P.addr || ""), lat: m ? +m[1] : null, lon: m ? +m[2] : null, near }); }
+    const seen = new Set();
+    for (const l of legs) { const e = ends(l), st = l.steps || [];
+      for (const [side, step] of [[0, st[0]], [1, st[st.length - 1]]]) { if (!step || keyOf(e[side]) !== k) continue;
+        const name = stopName(step[1], city, side === 1), pk = placeKey(name, city); if (!name || !pk || seen.has(pk)) continue; seen.add(pk);
+        const m = marks.find(x => placeKey(x[0], city) === pk);
+        out.push({ key: k + "-" + (l.kind || "stop") + "-" + pk.replace(/ /g, "-"), city, kind: l.kind || "stop", name, q: name + ", " + city, lat: m ? m[1] : null, lon: m ? m[2] : null, near }); } }
+  }
+  return out;
+}
 function endName(p, label, guess, places) {
   const lab = String(label || "").toLowerCase();
-  for (const q of places || []) if (q.lat != null && p.lat != null && hav(p.lat, p.lon, q.lat, q.lon) < 90) return q.name;
+  /* anything by our own door is "our Airbnb"; a station lends its name only to a pin or to where the phone is, never to a place searched by name */
+  for (const q of places || []) if (q.lat != null && p.lat != null && hav(p.lat, p.lon, q.lat, q.lon) < 90 && (!q.kind || q.kind === "stay" || vague(label))) return q.name;
   if (lab === "our airbnb") return "our Airbnb";
   if (!vague(label)) return short(label);
   return guess || "";
@@ -886,8 +932,8 @@ function mount(el, host) {
      <div class="wk-field"><label class="wk-sr" for="wkTo">To</label><input type="text" id="wkTo" placeholder="Where are we going?" enterkeyhint="search"><button type="button" class="wk-ib" id="wkSwap" title="Swap start and end" aria-label="Swap start and end">⇅</button><div class="wk-sug" id="wkToSug" hidden></div></div>
     </div>
    </div>
-   <div class="wk-chips" id="wkStays" role="group" aria-label="Our own places" hidden></div>
-   <p class="wk-mix">Four walks are planned at once: the shortest, and a small, a mid and a long detour. Each one mixes views, history, architecture, landmarks and shopping. You pick the one to keep.</p>
+   <div class="wk-spots" id="wkStays" hidden></div>
+   <p class="wk-mix">Four walks are planned at once, from the shortest to a long detour, each mixing views, history, architecture, landmarks and shopping.</p>
    <div class="wk-field"><label class="wk-sr" for="wkNote">What kind of walk is this?</label><input type="text" id="wkNote" maxlength="40" placeholder="What kind of walk? (optional)" enterkeyhint="done" list="wkFolders"><datalist id="wkFolders"></datalist><datalist id="wkCities"></datalist></div>
    <button class="wk-go" id="wkGo">Find four routes</button>
   </form>
@@ -917,13 +963,14 @@ function mount(el, host) {
 </div>`;
   const $ = s => el.querySelector(s);
   const L = root.L, phone = () => root.matchMedia("(max-width:860px)").matches;
-  const c0 = UI.from || UI.to || { lat: 55.9521, lon: -3.1915 };
+  let c0 = UI.from || UI.to; if (!c0) { try { const p = (HOST.places ? HOST.places() : []).find(x => x.near); if (p) c0 = { lat: p.near[0], lon: p.near[1] }; } catch (e) {} }
+  c0 = c0 || { lat: 55.9521, lon: -3.1915 };
   UI.map = L.map($("#wkMap"), { zoomControl: false, preferCanvas: true, markerZoomAnimation: false, maxBoundsViscosity: 0.85 }).setView([c0.lat, c0.lon], 14);
   L.control.zoom({ position: "bottomright" }).addTo(UI.map);
   UI.map.attributionControl.setPrefix(false);
   const liveTiles = L.tileLayer(TILES, { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' });
   let paper = null, marks = [], cum = null, showing = -1;
-  UI.layers = L.layerGroup().addTo(UI.map); UI.pins = L.layerGroup().addTo(UI.map);
+  UI.layers = L.layerGroup().addTo(UI.map); UI.spots = L.layerGroup().addTo(UI.map); UI.pins = L.layerGroup().addTo(UI.map);
 
   /* ---- sizing. The map must always know its true size, or it only draws part of itself.
      It is re-measured whenever its box changes for any reason (rotation, address bar, the page-slide animation ending). ---- */
@@ -944,7 +991,8 @@ function mount(el, host) {
     UI.mode = mode; $("#wk").dataset.mode = mode;
     $("#wkHome").hidden = mode !== "home"; $("#wkTop").hidden = mode !== "plan"; $("#wkBar").hidden = mode !== "view"; $("#wkPickBar").hidden = $("#wkPick").hidden = mode !== "pick";
     if (mode !== "view") { if (paper) { UI.map.removeLayer(paper); paper = null; } UI.layers.clearLayers(); marks = []; cum = null; UI.walk = null; store.set("walk-open", null); call(-1); sheet("hidden"); UI.map.setMaxBounds(null); UI.map.setMinZoom(3); follow(false); }
-    if (mode === "plan") { if (!UI.map.hasLayer(liveTiles)) liveTiles.addTo(UI.map); drawPins(); status(""); stayChips(); if (UI.from || UI.to) setTimeout(() => { const a = UI.from || UI.to, b = UI.to || UI.from; UI.map.fitBounds([[a.lat, a.lon], [b.lat, b.lon]], Object.assign({ maxZoom: 15, animate: false }, pad())); }, 0); }
+    if (mode !== "plan") UI.spots.clearLayers();
+    if (mode === "plan") { if (!UI.map.hasLayer(liveTiles)) liveTiles.addTo(UI.map); drawPins(); status(""); stayChips(); findSpots(); if (UI.from || UI.to) setTimeout(() => { const a = UI.from || UI.to, b = UI.to || UI.from; UI.map.fitBounds([[a.lat, a.lon], [b.lat, b.lon]], Object.assign({ maxZoom: 15, animate: false }, pad())); }, 0); }
     else if (mode === "pick") { if (!UI.map.hasLayer(liveTiles)) liveTiles.addTo(UI.map); }
     else if (UI.map.hasLayer(liveTiles)) UI.map.removeLayer(liveTiles);
     if (mode === "home") home();
@@ -955,22 +1003,40 @@ function mount(el, host) {
   const group = () => (HOST.group && HOST.group.ready() ? HOST.group : null);
   const who = id => (id && HOST.who ? HOST.who(id) : "");
   const myId = () => (HOST.me ? HOST.me() : "") || "";
-  /* our own places (the stays), known only once the group passcode has unlocked them. Where the app has no coordinates
-     for one, they are looked up once, when its button is tapped, and remembered on this phone. */
+  /* our trip's places: the stays (known only once the group passcode has unlocked them) and the stations our journeys use.
+     Where the trip pages hold no spot on the map for one, it is looked up once and remembered on this phone:
+     a station by itself when the planner opens, our own address only when its button is tapped. */
   const places = () => { let l = []; try { l = UI.host.places ? UI.host.places() : []; } catch (e) {} return l.map(p => { const c = p.lat != null ? null : store.get("stay-" + p.key, null); return Object.assign({}, p, c ? { lat: c.lat, lon: c.lon } : null); }); };
   let lastField = null;
   function stayChips() {
-    const l = places().filter(p => p.lat != null || p.addr);
-    $("#wkStays").hidden = !l.length; $("#wkStays").innerHTML = l.map(p => `<button type="button" class="wk-chip" data-stay="${esc(p.key)}">⌂ ${esc(cap(p.name))}${p.city ? " · " + esc(p.city) : ""}</button>`).join("");
+    const l = places().filter(p => p.lat != null || p.addr || p.q), rows = new Map();
+    for (const p of l) { const c = p.city || ""; if (!rows.has(c)) rows.set(c, []); rows.get(c).push(p); }
+    $("#wkStays").hidden = !l.length;
+    $("#wkStays").innerHTML = [...rows].map(([c, ps]) => `<div class="wk-chips" role="group" aria-label="${esc(c ? "Our places in " + c : "Our places")}">${c ? `<span class="wk-cap">${esc(c)}</span>` : ""}${ps.map(p => `<button type="button" class="wk-chip" data-stay="${esc(p.key)}">${spotIcon(p.kind || "stay")}${esc(cap(p.name))}</button>`).join("")}</div>`).join("");
+    UI.spots.clearLayers(); if (UI.mode !== "plan") return;
+    for (const p of l) if (p.lat != null) L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "", html: `<span class="wk-spot">${spotIcon(p.kind || "stay")}</span>`, iconSize: [30, 30], iconAnchor: [15, 15] }), title: cap(p.name), keyboard: false }).addTo(UI.spots).on("click", () => useStay(p.key));
+  }
+  /* find a place by its name or address, near its city, and remember it. A match far from the city is not our place. */
+  async function locate1(p) {
+    const near = p.near ? { lat: p.near[0], lng: p.near[1] } : null, fits = r => !p.near || hav(r.lat, r.lon, p.near[0], p.near[1]) < 40000;
+    for (const q of [p.addr || p.q, p.addr ? "" : p.name]) { if (!q) continue; const l = await searchPlaces(q, near).catch(() => []), r = l.find(fits); if (r) { store.set("stay-" + p.key, { lat: r.lat, lon: r.lon }); return r; } }
+    return null;
+  }
+  const sought = new Set();
+  async function findSpots() {
+    if (UI.spotting || navigator.onLine === false) return; UI.spotting = true; let found = false;
+    try { for (const p of places()) if (p.lat == null && p.kind && p.kind !== "stay" && p.q && !sought.has(p.key)) { sought.add(p.key); if (await locate1(p)) found = true; } } catch (e) {} finally { UI.spotting = false; }
+    if (found && UI.mode === "plan") stayChips();
   }
   async function useStay(key) {
     const p = places().find(x => x.key === key); if (!p) return; let c = p.lat != null ? p : null;
-    if (!c && p.addr) { status("Finding it on the map…"); const l = await searchPlaces(p.addr, null).catch(() => []); status(""); if (l[0]) { c = l[0]; store.set("stay-" + p.key, { lat: c.lat, lon: c.lon }); } }
-    if (!c) { UI.toast("Couldn't place it on the map. Search its street instead."); return; }
+    if (!c && (p.addr || p.q)) { status("Finding it on the map…"); c = await locate1(p); status(""); }
+    if (!c) { UI.toast("Couldn't place it on the map. Search it by name instead."); return; }
     const k = lastField || (!UI.from ? "from" : "to"); lastField = null;
-    setPlace(k, { label: cap(p.name), lat: c.lat, lon: c.lon, kind: "home", city: p.city || c.city || "" });
+    setPlace(k, { label: cap(p.name), lat: c.lat, lon: c.lon, kind: !p.kind || p.kind === "stay" ? "home" : "", city: p.city || c.city || "" });
+    if (p.lat == null) stayChips();
   }
-/* every city the app has heard of: the ones walks are filed under, and the ones we are staying in */
+  /* every city the app has heard of: the ones walks are filed under, and the ones we are staying in */
   const knownCities = list => { const m = new Map(); for (const p of places()) if (p.city) m.set(cityKey(p.city), tidyCity(p.city)); for (const e of list || []) if (e.city) m.set(cityKey(e.city), tidyCity(e.city)); return m; };
   function entries() {
     const g0 = group(), G = new Map((g0 ? g0.list() : []).map(g => [g.id, g])), out = [];
@@ -1409,6 +1475,6 @@ function shown() { if (UI.place) { UI.place(); setTimeout(UI.place, 60); if (UI.
 function hidden() { if (UI.pause) UI.pause(); }
 function groupChanged() { if (UI.home) UI.home(); }
 
-root.Walks = { mount, shown, hidden, groupChanged, naming: { autoName, autoFolder, shareBody, cleanBody }, scorePoi, engine, job, paperLayer, ui: UI };
+root.Walks = { mount, shown, hidden, groupChanged, naming: { autoName, autoFolder, shareBody, cleanBody }, tripPlaces, scorePoi, engine, job, paperLayer, ui: UI };
 if (typeof document === "undefined" && typeof root.importScripts === "function") root.onmessage = e => job(e.data, m => root.postMessage(m));
 })(typeof window !== "undefined" ? window : typeof self !== "undefined" ? self : globalThis);
