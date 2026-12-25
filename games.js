@@ -1347,7 +1347,7 @@ function sendRow(id) {
       try { /* a save that hangs (a tunnel, a dead spot) counts as one that failed, so the phone tries again instead of waiting for it */
         await Promise.race([H.putRow ? H.putRow("p-" + id, { c: cur.t.code, e, at: now() }) : H.setLog("p-" + id, { c: cur.t.code, e, at: now() }), sleep(12000).then(() => { throw new Error("slow"); })]);
         const late = lagging(); w.sent = now(); w.tries = 0; w.from = w.dirty ? now() : 0; if (late) render(); }
-      catch (x) { w.tries++; if (w.tries === 2) render(); if (w.tries > 8) break; w.dirty = true; await sleep(Math.min(8000, 1200 * w.tries)); }
+      catch (x) { w.tries++; if (w.tries === 2) render(); if (w.tries > 8) break; w.dirty = true; await sleep(Math.min(3500, 1000 * w.tries)); }
     }
     w.busy = false; w.from = 0;
   })();
