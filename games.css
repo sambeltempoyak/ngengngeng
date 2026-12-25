@@ -114,6 +114,11 @@ body.in-play .top{display:none}
 .gb.dark{background:var(--g-soft);color:var(--ink);border:1px solid var(--line);box-shadow:none}
 .gb.sm{min-height:46px;font-size:15px;padding:8px 14px}
 .gp .gb:focus-visible,.go .gb:focus-visible,.gp button:focus-visible,.go button:focus-visible{outline:3px solid #FFE9B0;outline-offset:2px}
+/* a line above the cards: the code to read out, or where the others are */
+.gstrip{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;min-height:48px;padding:8px 14px;border:1px solid rgba(255,255,255,.45);border-radius:14px;background:linear-gradient(135deg,rgba(0,0,0,.42),rgba(0,0,0,.3));color:#fff;font:500 14.5px/1.35 Figtree,sans-serif;text-align:left;cursor:pointer;animation:gIn .22s ease-out}
+.gstrip>b{font-weight:700;white-space:nowrap}
+.gstrip.code>b{font:700 22px/1 Gabarito,sans-serif;letter-spacing:.03em}
+.gstrip.long{grid-template-columns:minmax(0,1fr);gap:6px;padding:10px 14px}
 .gnote{margin:0;text-align:center;font-size:14.5px;line-height:1.4;color:#fff;align-self:center}
 .gstack{display:grid;gap:14px}
 .fresh{animation:gIn .22s cubic-bezier(.2,.8,.2,1) both}

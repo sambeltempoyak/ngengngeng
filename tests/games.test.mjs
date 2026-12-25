@@ -251,6 +251,33 @@ test("truth or dare about each other: every card names someone, and names go rou
   }
 });
 
+test("the code alone gives every phone the same shuffled cards", () => {
+  for (const game of ["likely", "tod", "deep", "kepo"]) {
+    const orders = new Set();
+    for (let seed = 0; seed < 40; seed++) {
+      const t = E.makeTable({ game, ids: CREW, opts: E.DEF[game], themes: [1], seed }, R0), code = E.encode(t, R0);
+      const other = E.decode(code, R0).t; /* a phone that has nothing but the digits */
+      assert.deepEqual(E.plan(other), E.plan(t));
+      orders.add(E.plan(t).map(c => c.x || c.truth.x).join("|"));
+    }
+    assert.ok(orders.size > (game === "kepo" ? 18 : 35), `${game}: 40 seeds gave only ${orders.size} different orders`); /* Kepo deals three questions, so there are only 30 ways to do it */
+  }
+});
+
+test("next round: every phone works out the same one, with new cards", () => {
+  for (const game of E.ORDER.filter(g => !E.PHONE.includes(g))) {
+    let a = E.makeTable({ game, ids: CREW, opts: E.DEF[game], themes: [], seed: 1022 }, R0); a.code = E.encode(a, R0);
+    let b = E.decode(a.code, R0).t; const codes = new Set([a.code]), shown = new Set(); let total = 0;
+    for (let k = 0; k < 5; k++) {
+      a = E.nextTable(a, R0); b = E.nextTable(b, R0);
+      assert.equal(a.code, b.code); assert.equal(E.decode(a.code, R0).t.key, b.key); assert.ok(!codes.has(a.code)); codes.add(a.code);
+      const cards = game === "imp" ? [E.impDeal(a).pair] : game === "heads" ? [0, 1].flatMap(n => a.ids.flatMap((_, p) => E.headsWords(a, p, n).map(c => c.x))) : game === "wolf" ? [] : E.plan(a).filter(c => c.turn !== null).map(c => c.x || c.truth.x);
+      if (k) { total += cards.length; cards.forEach(c => shown.add(c)); } /* the first step here goes from seed 1023 back to 0 */
+    }
+    assert.ok(shown.size >= total * (game === "heads" ? .85 : 1), `${game}: ${total - shown.size} of ${total} cards came round again within four rounds`);
+  }
+});
+
 test("a small theme shows all its cards before any comes back", () => {
   const cfg = { game: "tod", ids: CREW, opts: { len: 1 }, themes: [D.games.tod.findIndex(x => x.id === "first")] }, seen = {}, shown = new Set(), all = D.games.tod[cfg.themes[0]].truth;
   let n = 0;
@@ -506,8 +533,8 @@ test("doodle chain: every chain visits a new player each pass, and ends in heart
 });
 
 test("a phone with half an update can't read tables as something else", () => {
-  /* the version phones compare covers the cards and the list of games in the code */
-  assert.ok(E.VER.startsWith(D.v) && E.VER.endsWith("." + E.ORDER.length));
+  /* the version phones compare covers the cards, the list of games in the code and the way cards are dealt */
+  assert.ok(E.VER.startsWith(`${D.v}.${E.ORDER.length}.`));
   const t = E.makeTable({ game: "imp", ids: ["ejak", "fathin", "thania"], opts: E.DEF.imp, themes: [], seed: 5 }, R0), code = E.encode(t, R0);
   assert.equal(E.decode(code, R0).t.key, t.key);
   /* no cards for a game on this phone: the code is refused, not a crash */
