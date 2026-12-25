@@ -130,7 +130,7 @@ test("different cards or an unknown guest are caught", () => {
   let caught = 0, guest = 0;
   for (let k = 0; k < 300; k++) {
     const t = randomTable(R2), code = E.encode(t, R2);
-    if (E.decode(code, R2, "older").err) caught++;
+    if (E.decode(code, R2, "older" + k).err) caught++; /* a different other version each time: one pair of versions either always or never collides for the same guests */
     if (t.ids.some(id => R2.guests.includes(id))) { guest++; assert.ok(E.decode(code, R0).err, "a phone that doesn't know the guest"); }
   }
   assert.ok(caught >= 280, `only ${caught} of 300 caught a different deck`);
@@ -226,6 +226,34 @@ test("names fill in, and never the person whose turn it is", () => {
     assert.ok(!/[{}]/.test(out)); assert.ok(!out.includes(names(t.ids[0])));
   }
   assert.equal(E.fill("No names here", null, 0, names), "No names here");
+});
+
+test("truth or dare about each other: every card names someone, and names go round fairly", () => {
+  const five = D.games.tod.filter(x => ["first", "fave", "know", "were", "duo"].includes(x.id));
+  assert.equal(five.length, 5);
+  for (const x of five) for (const c of x.truth.concat(x.dare)) assert.ok(c.includes("{a}"), `${x.id}: "${c}" is about nobody`);
+  for (const x of five) assert.ok(Math.min(x.truth.length, x.dare.length) >= 25, `${x.id}: a long round for five would repeat cards`);
+  for (let n = 2; n <= 5; n++) for (let seed = 0; seed < 60; seed++) {
+    const t = E.makeTable({ game: "tod", ids: CREW.slice(0, n), opts: { len: 2 }, themes: [], seed }, R0), met = {};
+    for (let lap = 0; lap < n - 1; lap++) {
+      const about = [];
+      for (let k = 0; k < n; k++) {
+        const i = lap * n + k, who = E.turnOf(t, i), [a, b] = E.aboutOf(t, i);
+        assert.ok(a !== who && b !== who); if (n > 2) assert.notEqual(a, b);
+        assert.equal(E.fill("{a}", t, i, id => id, who), a);
+        about.push(a); (met[who] = met[who] || new Set()).add(a);
+      }
+      assert.deepEqual(about.sort(), t.ids.slice().sort(), "everyone comes up once each time round");
+    }
+    for (const id of t.ids) assert.equal(met[id].size, n - 1, "and everyone meets everyone");
+  }
+});
+
+test("a small theme shows all its cards before any comes back", () => {
+  const cfg = { game: "tod", ids: CREW, opts: { len: 1 }, themes: [D.games.tod.findIndex(x => x.id === "first")] }, seen = {}, shown = new Set(), all = D.games.tod[cfg.themes[0]].truth;
+  let n = 0;
+  for (let r = 0; r < 2; r++) { const t = E.makeTable({ ...cfg, seed: E.pickSeed(cfg, R0, seen, n) }, R0); for (const c of E.plan(t)) { shown.add(c.truth.x); seen[E.hashOf(c.truth.x)] = ++n; seen[E.hashOf(c.dare.x)] = ++n; } }
+  assert.equal(shown.size, all.length);
 });
 
 test("a new round steers away from cards this phone has shown", () => {

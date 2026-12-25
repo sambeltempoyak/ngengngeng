@@ -70,7 +70,7 @@ The route is worked out on the phone (`walks.js`). The method follows [orofarne/
 Built to be light on a phone: the planning runs in a background worker, saved walks live in the phone's own database (IndexedDB, typically 0.2 to 1 MB each), and a map tile takes a few milliseconds to draw. Location tracking pauses when the app is not on screen. Walks are planned up to 6 km as the crow flies. The public map servers are shared and free, so please don't hammer them.
 
 ### Games
-Seven games for a group in one room: Impostor, Who's most likely, Heads up, Truth or dare, Kepo, Not strangers and Werewolf. About 2,370 cards in 90 themes, from Food and Films to London life, Nusantara and Scotland.
+Seven games for a group in one room: Impostor, Who's most likely, Heads up, Truth or dare, Kepo, Not strangers and Werewolf. About 2,640 cards in 93 themes, from Food and Films to London life, Nusantara and Scotland.
 
 **How a round starts**
 - One person picks a game, taps who's playing, chooses themes (or "Mix of everything", or "Surprise me") and starts it. That phone is the starter.

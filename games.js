@@ -131,8 +131,9 @@ function pool(g, themes, part) {
   if (pools.size > 80) pools.clear(); pools.set(k, out); return out;
 }
 const at = (P, i) => P[(i % P.length + P.length) % P.length];
-/* where a round begins: the line is cut into stretches of one round each, and the seed picks the stretch */
-const startOf = (t, n, per) => t.seed % Math.max(1, Math.floor(n / per)) * per;
+/* where a round begins: the line is cut into stretches of one round each, and the seed picks the stretch. The last stretch
+   may be short; it runs on from the front of the line, so a small theme still shows all its cards before it starts again */
+const startOf = (t, n, per) => t.seed % Math.max(1, Math.ceil(n / per)) * per;
 const turnOrder = t => shuffled(t.ids, rngOf(t.key + "|turn"));
 const turnOf = (t, i) => { const o = turnOrder(t); return o[i % o.length]; };
 
@@ -193,10 +194,18 @@ function headsWords(t, playerIdx, turnNo, count = TURN_WORDS) {
   for (let j = 0; j < count; j++) out.push(at(d.P, first + j));
   return out;
 }
+/* who a card is about. Each time round the table everybody is {a} once, and never on their own turn; the next time round
+   they get a different friend. So over a few rounds everyone has asked about everyone, and nobody is left out. */
+function aboutOf(t, i) {
+  const o = turnOrder(t), n = o.length, me = i % n; if (n < 2) return [];
+  const steps = shuffled(Array.from({ length: n - 1 }, (_, k) => k + 1), rngOf(t.key + "|about")), s = steps[Math.floor(i / n) % (n - 1)];
+  const a = (me + s) % n; let b = (a + 1) % n; if (b === me) b = (b + 1) % n;
+  return [o[a], o[b]];
+}
 /* {a} and {b} in a card become two people at the table, never the one whose turn it is */
 function fill(x, t, i, nameOf, avoid) {
   if (!x || x.indexOf("{") < 0) return x;
-  const r = rngOf(`${t.key}|who|${i}`), c = shuffled(t.ids.filter(id => id !== avoid), r), a = c[0], b = c[1] || c[0];
+  const c = avoid && avoid === turnOf(t, i) ? aboutOf(t, i) : shuffled(t.ids.filter(id => id !== avoid), rngOf(`${t.key}|who|${i}`)), a = c[0], b = c[1] || c[0];
   return x.replace(/\{a\}/g, a ? nameOf(a) : "someone").replace(/\{b\}/g, b ? nameOf(b) : "someone");
 }
 /* what a round would show, for choosing cards the table hasn't seen */
@@ -262,7 +271,7 @@ function mergeState(mine, theirs) {
   return { st, redo };
 }
 const Engine = { ORDER, SEEDS, OPTS, DEF, LEN, MINP, TURN_WORDS, rngOf, shuffled, hashOf, choose, rankThemes, unrankThemes, packOpts, unpackOpts, optRadix,
-  makeRoster, makeTable, encode, decode, fmtCode, MAPS, bumped, mergeState, pool, turnOrder, turnOf, impDeal, wolfDeal, plan, spare, kepoPot, headsWords, fill, preview, pickSeed, themeLabel, impPoints, themesOf };
+  makeRoster, makeTable, encode, decode, fmtCode, MAPS, bumped, mergeState, pool, turnOrder, turnOf, impDeal, wolfDeal, plan, spare, kepoPot, headsWords, aboutOf, fill, preview, pickSeed, themeLabel, impPoints, themesOf };
 if (typeof module !== "undefined" && module.exports) module.exports = Engine;
 root.NGENG_ENGINE = Engine;
 if (typeof document === "undefined") return;
@@ -617,7 +626,7 @@ function setupHTML(g) {
   const label = d.themes.length ? E.themeLabel({ game: g, themes: d.themes, all: false }) : g === "wolf" ? "Any place" : "Mix of everything";
   const count = g === "wolf" ? "" : ` · ${plural(cards.length, I.unit[0], I.unit[1])}${fresh === cards.length ? "" : fresh ? `, ${fresh} new to you` : ", all seen before"}`;
   const hasLocal = d.ids.some(id => id[0] === "~"), one = g !== "heads" && (d.one || hasLocal);
-  const groups = [...new Set(themes.map(t => t.g || ""))];
+  const groups = [...new Set((g === "tod" ? ["About each other"] : []).concat(themes.map(t => t.g || "")))];
   const grid = groups.map(gr => `${gr ? `<h4 class="gs-gr">${esc(gr)}</h4>` : ""}<div class="gs-themes">${themes.map((t, i) => (t.g || "") !== gr ? "" : `<button class="th" data-a="theme" data-v="${i}" aria-pressed="${d.themes.includes(i)}"><span class="e" aria-hidden="true">${t.e}</span><b>${esc(t.n)}</b><span>${esc(t.d)}</span></button>`).join("")}</div>`).join("");
   const opts = OPT_UI[g].map(o => { const cap = optCap(g, o.k, n), v = Math.min(d.opts[o.k] | 0, cap);
     const hint = cap < o.pick.length - 1 && o.cap ? o.cap : (o.hint && o.hint[v]) || ""; /* a choice that is switched off says why */

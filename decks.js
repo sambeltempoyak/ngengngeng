@@ -1095,7 +1095,7 @@ jump into a loch for a dare`) }
 
 /* ================= TRUTH OR DARE ================= */
 const tod = [
-{ id: "warm", e: "🙂", n: "Warm-up", d: "Easy ones to get going", truth: L(`
+{ id: "warm", g: "Everything else", e: "🙂", n: "Warm-up", d: "Easy ones to get going", truth: L(`
 What's the last thing that made you laugh out loud?
 What's your most used emoji, and what does it say about you?
 What's a food you pretend to like?
@@ -1126,7 +1126,7 @@ Do ten squats while naming ten countries
 Swap seats with {a} and act like them until your next turn
 Introduce yourself as if you were a very expensive perfume
 Count to twenty in as many languages as you can mix`) },
-{ id: "blush", e: "🙈", n: "Embarrassing", d: "Cringe, on purpose", truth: L(`
+{ id: "blush", g: "Everything else", e: "🙈", n: "Embarrassing", d: "Cringe, on purpose", truth: L(`
 What's the most embarrassing thing on your phone right now?
 What's the worst message you've sent to the wrong person?
 When did you last trip in public, and who saw?
@@ -1157,7 +1157,7 @@ Say something in the voice you use for babies and cats
 Speak about yourself in the third person until your next turn
 Do your passport photo face and hold it while we all look
 Tell us your cringiest memory as a film trailer`) },
-{ id: "us", e: "🤝", n: "Us", d: "About the people in the room", truth: L(`
+{ id: "us", g: "About each other", e: "🤝", n: "Us", d: "The group, and who here would…", truth: L(`
 What was your very first impression of {a}?
 Who here would you call first in an emergency?
 Which of us would you swap lives with for a week?
@@ -1188,7 +1188,7 @@ Guess what {a} is thinking. If you're right, they take your next dare
 Look at {a} for thirty seconds without laughing
 Teach us one thing in one minute
 Give each of us a job on a pirate ship`) },
-{ id: "love", e: "💘", n: "Love life", d: "Crushes and cheesy lines", truth: L(`
+{ id: "love", g: "Everything else", e: "💘", n: "Love life", d: "Crushes and cheesy lines", truth: L(`
 Who was your first celebrity crush?
 What's the most romantic thing you've done that nobody noticed?
 What's your biggest green flag in a person?
@@ -1219,7 +1219,7 @@ Give us love advice as a wise old grandmother
 Deliver a break-up speech to your alarm clock
 Walk in like the slow-motion scene of a Korean drama
 Say the most romantic thing you can about {a}'s shoes`) },
-{ id: "phone", e: "📱", n: "Phone roulette", d: "What's in your pocket", truth: L(`
+{ id: "phone", g: "Everything else", e: "📱", n: "Phone roulette", d: "What's in your pocket", truth: L(`
 Who did you last text, and what about?
 What's your screen time this week, honestly?
 What's the oldest unread message on your phone?
@@ -1248,7 +1248,7 @@ Film a ten-second trailer of tonight, with a voice-over
 Make a photo of {a} your wallpaper until tomorrow
 Ask your phone's assistant for life advice and read out the answer
 Let {a} choose your next profile picture for one hour`) },
-{ id: "stage", e: "🎭", n: "Acting and voices", d: "Accents, sinetron, drama", truth: L(`
+{ id: "stage", g: "Everything else", e: "🎭", n: "Acting and voices", d: "Accents, sinetron, drama", truth: L(`
 Which accent can you actually do well?
 Which film character are you most like, honestly?
 When did you last pretend to be busy?
@@ -1277,7 +1277,7 @@ Give a one-minute TED talk about socks
 Be a very bad fortune teller and read {a}'s future
 Cry on command, or give it your best try
 Be a robot that is slowly running out of battery`) },
-{ id: "kitchen", e: "🍳", n: "Food and kitchen", d: "Recipes, critics, tap water", truth: L(`
+{ id: "kitchen", g: "Everything else", e: "🍳", n: "Food and kitchen", d: "Recipes, critics, tap water", truth: L(`
 What's the worst thing you've ever cooked for someone?
 Which food would you fight {a} for?
 What's your strangest food combination that you truly love?
@@ -1306,7 +1306,7 @@ Name fifteen fruits in thirty seconds
 Act out a kitchen disaster, in silence
 Thank the cook of your last meal in an award speech
 Invent a sandwich, name it after {a}, and defend it`) },
-{ id: "city", e: "☂️", n: "London", d: "Mind the gap, estate agents", truth: L(`
+{ id: "city", g: "Everything else", e: "☂️", n: "London", d: "Mind the gap, estate agents", truth: L(`
 What's the most London thing you've ever done?
 Bus or Tube, and what does that say about you?
 What's the most you've paid for something tiny in London?
@@ -1335,7 +1335,7 @@ Act out two people who want the same seat, without words
 Read the news: the Tube is running perfectly and nobody knows why
 Queue behind {a} for one minute in the most British way possible
 Say "it's not too bad" in five different moods`) },
-{ id: "nusa", e: "🇮🇩", n: "Back home", d: "Dangdut, pantun, Ketua RT", truth: L(`
+{ id: "nusa", g: "Everything else", e: "🇮🇩", n: "Back home", d: "Dangdut, pantun, Ketua RT", truth: L(`
 What's the most Indonesian thing you still do abroad?
 What did you hide from your parents that they still don't know?
 What's the naughtiest thing you did at school?
@@ -1364,7 +1364,7 @@ Explain "masuk angin" to an English doctor
 Be the wedding MC and welcome {a} as guest of honour
 Haggle with {a} over the price of one mango
 Give your campaign speech for Ketua RT`) },
-{ id: "out", e: "🧭", n: "Out and about", d: "For walks, queues and trains", truth: L(`
+{ id: "out", g: "Everything else", e: "🧭", n: "Out and about", d: "For walks, queues and trains", truth: L(`
 What's your favourite moment of this trip so far?
 What did you nearly forget to pack?
 What do you wish we'd done today instead?
@@ -1393,7 +1393,7 @@ Point at a building and tell us its tragic love story
 Find three doors you'd like to live behind
 Send a postcard as a voice note to someone at home
 Describe the view to {a} while their eyes are closed`) },
-{ id: "music", e: "🎤", n: "Music and dance", d: "Hum it, rap it, conduct it", truth: L(`
+{ id: "music", g: "Everything else", e: "🎤", n: "Music and dance", d: "Hum it, rap it, conduct it", truth: L(`
 Which song should play when you walk into a room?
 What was the first song you loved?
 Which song makes you cry, or nearly?
@@ -1420,7 +1420,7 @@ Sing {a} a lullaby
 Conduct the rest of us as an orchestra for thirty seconds
 Make up a national anthem for this flat
 Invent a dance move and name it after {a}`) },
-{ id: "year", e: "🎆", n: "This year", d: "Looking back, looking ahead", truth: L(`
+{ id: "year", g: "Everything else", e: "🎆", n: "This year", d: "Looking back, looking ahead", truth: L(`
 What are you most proud of this year?
 What was the hardest week of your year?
 What did you buy this year that you regret?
@@ -1444,7 +1444,283 @@ Predict one good thing that will happen to {a} next year
 Write down a wish for next year and hide it where you'll find it
 Thank someone who helped you this year. Message them now
 Review this year like a hotel, out of five stars
-Sing the first line of the song of your year`) }
+Sing the first line of the song of your year`) },
+/* These five are each about one friend at the table: every card has {a} in it, and {a} moves round so everybody comes up equally. */
+{ id: "first", g: "About each other", e: "👀", n: "First impressions", d: "Day one, and what changed since", truth: L(`
+What was the first thing you noticed about {a}?
+What did you get completely wrong about {a} at first?
+When did you first think, "OK, {a} is my kind of person"?
+Where did you meet {a}, and what do you remember about that day?
+Did you think you and {a} would become friends? Be honest
+Who did {a} remind you of when you first met?
+What's the first thing {a} ever said to you, or close to it?
+What surprised you most once you got to know {a}?
+How long did it take before you could be silly around {a}?
+What job would you have guessed for {a} on day one?
+Which three words fitted {a} on day one, and which three fit now?
+When did you first hear {a} laugh properly, and what was it about?
+What's the first thing you remember eating with {a}?
+If you met {a} for the first time tonight, what would you think?
+What do strangers usually get wrong about {a}?
+What did you first save {a}'s name as in your phone?
+Who spoke first, you or {a}, and how did it go?
+What do you think {a}'s first impression of you was?
+Which side of {a} took you the longest to see?
+What would you tell someone who's about to meet {a} for the first time?
+When did {a} go from "someone I know" to "my friend"?
+What's the first little adventure you ever had with {a}?
+How loud did you think {a} was on day one, out of ten? And now?
+Which first impression of {a} turned out to be exactly right?
+What did you think {a} did for fun, before you really knew them?
+What did {a} do early on that made you feel at ease?
+What do you wish you'd asked {a} on the day you met?
+What did other people tell you about {a} before you met them?`), dare: L(`
+Act out the first time you met {a}, playing both people
+Walk into the room the way {a} did when you first met
+Introduce yourself to {a} as if you've never met
+Introduce {a} to us as if they've just landed from another planet
+Say hello to {a} in the most awkward way you can, then recover
+Draw {a} as you remember them on day one. You have thirty seconds
+Do the film voice-over of your thoughts when you first met {a}
+Make small talk with {a} about the weather for thirty seconds, no stopping
+Make {a} a conference badge: name, job title and one made-up fun fact
+Leave the room, come back in, and give {a} a brand-new first impression
+Interview {a} for the job of being your friend. Three questions
+Guess {a}'s first impression of you. They say how close you were
+Tell us how you met {a} in exactly ten words
+Report the day you met {a} as breaking news, live from the scene
+Say "nice to meet you" to {a} in five different moods
+Make up a much better story of how you met {a}, and defend it
+Show us {a}'s "meeting new people" face
+Ask {a} one question you should have asked on the day you met
+Welcome {a} like a hotel receptionist who has just recognised a star
+Find your oldest photo with {a}. No photo? Take the first one now
+Do a before and after of {a}: day one, then today
+Look at {a} for ten seconds, close your eyes, and describe what they're wearing
+Give your first meeting with {a} a star rating and a short review
+Pitch the film of the day you met {a}: title, genre and one big line
+Act out your first conversation with {a}, but you're both cats
+Give {a} a secret-agent name based only on your first impression`) },
+{ id: "fave", g: "About each other", e: "💛", n: "Favourite things", d: "What you like about each other", truth: L(`
+What's your favourite thing about {a}?
+Which of {a}'s habits secretly makes you smile?
+What does {a} do better than anyone else you know?
+When were you last really glad that {a} was there?
+What's the kindest thing you've seen {a} do?
+What would you miss first if {a} moved far away?
+Which of {a}'s stories could you hear again and again?
+What does {a} say that always makes you laugh?
+What has {a} taught you without trying to?
+Which quality of {a}'s would you borrow for a week?
+What's your favourite thing to do with {a}?
+What should {a} be much prouder of?
+What do you admire about {a} but have never said out loud?
+What happens to the mood when {a} walks into a room?
+What does {a} make look easy?
+When did {a} last make your day better?
+What small thing does {a} do for people that hardly anyone notices?
+What do you like about the way {a} treats strangers?
+If {a} won an award tomorrow, what should it be for?
+What's the best advice {a} has ever given you?
+What's your favourite face that {a} makes?
+Which food, song or place always makes you think of {a}?
+Which of {a}'s little obsessions do you love hearing about?
+What would you trust {a} with that you'd trust nobody else with?
+What did {a} do this week that you really liked?
+What do you hope {a} never changes?
+Finish the sentence: nobody does it like {a} when it comes to…
+What makes {a} good company on a bad day?`), dare: L(`
+List five good things about {a} in ten seconds
+Give {a} a compliment that has nothing to do with how they look
+Advertise {a}'s best quality like a TV shopping channel
+Write {a} a three-line thank-you note and read it out
+Sing one line about why {a} is great, to any tune
+Give {a} an award: name it, present it, and clap until they bow
+Say something nice about {a} in every language you know
+Pick up the nearest object and dedicate it to {a}, with a reason
+Compliment {a} in the voice of an excited football commentator
+Give {a} a five-star review, as if they were a restaurant
+Give {a} a compliment. They choose: whispered, sung or announced
+Get everyone to say one good thing about {a}. You go last, and no repeats
+Make {a} laugh in thirty seconds, any way you like
+Act out {a} being kind to someone
+Send {a} a voice note with your favourite thing about them, to play tomorrow
+Make a poster for the {a} fan club. You have one minute
+Spell {a}'s name out loud and give every letter a good word
+Act out your favourite thing {a} does, until they recognise it
+Defend {a} in court. The charge: being far too nice
+Invent a national holiday for {a} and tell us how we celebrate it
+Give {a} the best seat in the room until your next turn
+Do one small favour for {a} right now. They choose, within reason
+Speak to {a} only in compliments until your next turn
+Read out {a}'s horoscope for tomorrow. Everything in it goes right
+Take the best photo of {a} you can. They decide if it stays
+Tell your favourite {a} story in thirty seconds`) },
+{ id: "know", g: "About each other", e: "🔎", n: "How well do you know…", d: "Guess, then they tell you", truth: L(`
+What does {a} order in a coffee shop?
+What do you think {a} is thinking about right now?
+What can {a} never say no to?
+What's the first thing {a} does when they wake up?
+Which song does {a} know every single word of?
+What makes {a} lose patience the fastest?
+How can you tell when {a} is nervous?
+What does {a} never leave home without?
+What did {a} want to be when they were little?
+What small, silly thing is {a} scared of?
+What would {a} do with a completely free Tuesday?
+Which app does {a} open the most?
+How many alarms does {a} set in the morning?
+What does {a} eat after a bad day?
+Which film could {a} watch every week?
+What is {a} like before breakfast?
+What would {a} buy first with a surprise £100?
+What does {a} always say they'll do, and never does?
+Who does {a} tell first when something good happens?
+What's {a}'s favourite season, and why?
+Which chore does {a} hate the most?
+Beach, city or mountains: what does {a} pick?
+What do you think {a} is most proud of this year?
+What could {a} talk about for half an hour with no notes?
+What would {a} change about today?
+What makes {a} feel looked after?
+What was {a}'s favourite subject at school?
+How many unread messages does {a} have right now?`), dare: L(`
+Answer the next question anyone asks {a}, as {a}. They mark it out of ten
+Order dinner as {a} would. They tell us what you got wrong
+Act out {a}'s morning routine. They correct you at the end
+Show us {a} saying "I'm fine", then {a} really being fine
+Guess three things in {a}'s bag or pockets. They tell you how many are right
+Say a sentence that only {a} would say
+Be {a} answering a call from an unknown number
+Guess what's on {a}'s lock screen, then let them show you
+Guess {a}'s favourite colour, number and snack. One out of three is a pass
+Be {a} choosing a film for tonight
+Pack {a}'s suitcase out loud: ten things they'd never leave behind
+Write a message exactly the way {a} types. They judge it
+Laugh like {a}. They score you out of ten
+{a} tells you two truths and a lie. Spot the lie
+Find out what {a} wants for breakfast, using only yes-or-no questions
+Be {a}'s assistant and read out their diary for tomorrow
+Act out {a} trying to leave a party
+Be {a} when their train is cancelled
+Draw {a}'s perfect day in three little pictures
+{a} starts three sentences. Finish them the way they would
+Be {a} reading a long menu when they're hungry
+Pick a snack for {a} from whatever's here. They rate your choice
+Read out {a}'s to-do list for Monday. They cross out what's wrong
+Give us a quiz about {a}: three questions, and they hold the answers
+Be {a} explaining what they do all day to a five-year-old
+Guess the last thing {a} bought. You get three tries`) },
+{ id: "were", g: "About each other", e: "🦄", n: "If they were…", d: "A film, a snack, the weather", truth: L(`
+If {a} were a type of weather, what would the forecast say?
+If {a} were a snack, what would it say on the packet?
+If {a} were a film, what would the title be?
+If {a} were a building, which one would they be?
+If {a} were an animal, which one, and what gives it away?
+If {a} were a Tube line, which one, and are they running on time?
+If {a} were a ghost, what would they do all day?
+If {a} were in a disaster film, which character would they be?
+If {a} ran a café, what would be on the menu?
+If {a} were an emoji, which one would they be?
+If {a} were prime minister for a day, what would change first?
+If {a} had a superpower, which one, and how would they misuse it?
+If {a} were a kitchen tool, which one would they be?
+If {a} could time travel, which century would suit them best?
+If {a} were a scented candle, what would be in it?
+If {a} came with instructions, what would rule number one be?
+If {a} were a font, which one, and why?
+If {a} got famous tomorrow, what would it be for?
+If {a} were a piece of furniture, which one would they be?
+If {a} were a holiday, where would it be, and for how long?
+If {a} were a sound, what would we hear?
+If {a} swapped lives with a cat, what would happen first?
+If {a} were a villain, what would their very gentle evil plan be?
+If {a} opened a shop, what would it sell, and what's it called?
+If {a} were a tin of paint, what would the colour be called?
+If {a} were a dish, which one, and how spicy?
+If {a} were a plant, what would they need to be happy?
+If {a} worked in a palace, what would their job be?`), dare: L(`
+Act out {a} as an animal until we guess which one
+Do the trailer for {a}'s life story, in your deepest voice
+Give the weather forecast. Today's weather is {a}
+Present {a} as a rare museum piece: year, material, do not touch
+Read out {a}'s instruction manual. Three rules, very serious
+Draw {a} as a superhero and name their power
+Auction {a}'s best talent to the highest bidder
+Make up {a}'s theme tune and hum it when they speak, until your next turn
+Give us a tour of the palace {a} will own one day
+Announce {a} as the next act on a very big stage
+Be a wildlife presenter who has just spotted {a} in the wild
+Invent an ice cream called {a} and sell us a cone
+Give {a} a royal title and three strict rules for meeting them
+Be {a}'s stunt double: copy everything they do for thirty seconds
+Do the airport announcement for {a}, who is late for their flight
+Be {a}'s pet and tell us about your day
+Write {a}'s football chant and lead it twice
+Describe {a} as a flat to rent, the way an estate agent would
+Be {a} at ninety, telling us about tonight
+Read us the front page about {a}: the headline and the first line
+Make a statue of {a}, using only yourself. Hold it for ten seconds
+Name three inventions by {a} and show how one of them works
+Be {a}'s phone and complain about your working hours
+Give {a} a film role and act out their big entrance
+Explain {a} to an alien in twenty seconds
+Make {a} a passport for an invented country: name, stamp and motto`) },
+{ id: "duo", g: "About each other", e: "👯", n: "The two of you", d: "Memories, habits, next plans", truth: L(`
+What's your favourite memory of just you and {a}?
+What do you and {a} have in common that nobody else sees?
+What do you and {a} completely disagree about?
+If you and {a} started a business, what would it sell?
+What's the funniest thing that has happened to you and {a}?
+What do you and {a} never run out of things to say about?
+When did you and {a} last get lost, or nearly?
+What silly thing would get you and {a} thrown out of a museum?
+Who is more stubborn, you or {a}? Give an example
+What would you love to do with {a} that you've never done?
+What have you never thanked {a} for?
+What have you always wanted to ask {a}? Ask it now
+When did {a} help you more than they realise?
+Which of your plans for next year should {a} be part of?
+What does {a} know about you that most people don't?
+What would a film about you and {a} be called?
+How long would you and {a} last in a zombie film?
+Who would be the better boss, you or {a}?
+What do you do differently when {a} is around?
+What do you and {a} always end up doing, whatever the plan was?
+If you and {a} had one day in any city, what would you do?
+What do you owe {a}: a meal, an apology or a thank-you?
+What has {a} got you into? A song, a show, a snack?
+What should you and {a} do more often?
+Where do you see you and {a} in twenty years?
+If you could relive one hour with {a}, which would it be?
+What would you and {a} win a team medal for?
+What do you think {a} likes best about you?`), dare: L(`
+Plan a day out with {a}. Agree on a date before your next turn
+Count to three with {a} and say a word. Repeat until you both say the same one
+Tell a story with {a}, one word each, for thirty seconds
+Have a staring contest with {a}. The loser compliments the winner
+Invent a secret wave with {a} and use it for the rest of the night
+Be {a}'s mirror for thirty seconds
+Swap names with {a} until your next turn
+Sing thirty seconds of a duet with {a}. Any song
+Play {a} at rock, paper, scissors, best of three. The loser fetches the snacks
+Host a cooking show with {a}: they give the orders, you cook thin air
+Pose for an album cover with {a}. Name the band and the album
+Debate pineapple on pizza with {a}. Argue the side you don't believe
+Read the news with {a}, as two presenters who are secretly rivals
+Let {a} invent a dare for you. The others can veto it
+Promise {a} one small thing you'll do together. We are the witnesses
+{a} asks you for a favour five times. Say no politely, five different ways
+Do a thirty-second podcast with {a}: name it, open it, disagree
+{a} says ten words. Answer each with the first thing you think of
+Guide {a} across the room with their eyes closed, using only your words
+Draw one picture with {a}, taking turns, one line each, no talking
+Make up four dance moves with {a} and perform them
+Be two very old friends with {a}, on a bench, talking about tonight
+Send {a} a song right now and tell them why
+Act out an airport goodbye with {a}. Full drama
+Thank {a} for something real. No jokes for ten seconds
+Make up a team name with {a} and shout it together`) }
 ];
 
 /* ================= NOT STRANGERS: three levels in every theme ================= */
