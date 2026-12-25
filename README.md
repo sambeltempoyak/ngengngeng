@@ -72,26 +72,26 @@ Built to be light on a phone: the planning runs in a background worker, saved wa
 ### Games
 The Games screen has two halves.
 
-- **IRL games**, out loud and together in one room: Impostor, Who's most likely, Heads up, Truth or dare, Kepo, Not strangers and Werewolf. About 2,370 cards in 90 themes, from Food and Films to London life, Nusantara and Scotland.
+- **IRL games**, out loud and together in one room: Impostor, Who's most likely, Heads up, Truth or dare, Kepo, Not strangers and Werewolf. About 2,640 cards in 93 themes, from Food and Films to London life, Nusantara and Scotland.
 - **Phone games**, for when you have to be quiet (a late train, a sleeping flat): Liar's dice, In between, Fib or fact and Doodle chain. Every bid, clue, guess and vote happens on your own phone. Nothing is said out loud and nothing makes a sound. Two to six players (three or more for Fib or fact and Doodle chain).
 
 **How a round starts**
 - One person picks a game, taps who's playing, chooses themes (or "Mix of everything", or "Surprise me") and starts it. That phone is the starter.
-- Everyone else taps **Join a game**. Signed-in phones get the table by themselves within a few seconds. A phone on another tab gets a small invitation at the top.
-- No signal, or a friend who isn't signed in? Tap **Table** on the starter's screen: it shows the table code and a QR code. Typing the code or scanning it gives the same round, with no connection needed.
+- Everyone else taps **Join a game** and types the table code from the starter's screen (or scans its QR code). They are in at once, with the same cards in the same order, even with no signal. Signed-in phones also get the table by themselves a few seconds later, and a phone on another tab gets a small invitation at the top.
+- A friend who isn't signed in can use the code too. The app then asks which player they are.
 - Two ways to play, chosen on the start screen: everyone on their own phone, or one phone passed round (for secret cards it says who gets it next). A friend without the app can be added by name and plays on the passed phone.
 - If two people start at the same moment, the second one is asked whether to join the first table. If neither saw the other, every phone settles on the same one.
 
 **The table code**
-- The app makes it; nobody has to invent a number. It holds the game, the players, the themes, the options and a random seed, plus a check so a mistyped digit is refused. Eight digits for "Mix of everything", nine to eleven when you pick one or two themes.
-- Every phone works out the same roles, turn order and cards from that code alone. Tapping Next, a vote or a score travels through the shared sheet, so the phones stay on the same card.
-- Every theme has its cards in one fixed order, and a round is a stretch of that order. The starter's phone remembers which cards it has shown and picks a stretch you haven't seen, so nothing repeats until a theme runs out.
+- The app makes it; nobody has to invent a number. It is the seed of the whole round: the game, the players, the themes, the options and a random number, plus a check so a mistyped digit is refused. Eight digits for "Mix of everything", nine to eleven when you pick one or two themes.
+- In the IRL games every phone works out the same roles, turn order and shuffled cards from that code alone, and turns its own cards. Nothing waits for the shared sheet and nobody gets moved by another phone. The sheet only carries votes, choices and scores, and lets a phone offer "The others are on card 9" or "The next round is on".
+- "Next round" uses the next seed, so everyone taps it on their own phone and gets the same new round without a new code. Each theme is one fixed line of cards; a round takes a stretch of it and shuffles that stretch with the seed, so nothing repeats until the theme runs out. The first round of a new table starts at cards the starter's phone hasn't shown yet.
 
 **The games**
 - **Impostor**: hold to see your word, clues in a set order with a timer, point and vote, one last guess for the impostor, scores for the night. The impostor can get a close word, only the theme, or nothing.
 - **Who's most likely**: the card says who reads it. Tap who got the most fingers and the end shows who collected the most.
 - **Heads up**: phone on your forehead. Nod for "got it", look up for "pass" (buttons work too). Or act the word out.
-- **Truth or dare**: choose before you see the card. One swap each, and chickening out is counted.
+- **Truth or dare**: choose before you see the card. One swap each, and chickening out is counted. Five themes are about each other (First impressions, Favourite things, How well do you know, If they were, The two of you): every card names a friend, and everybody comes up once each time round.
 - **Kepo**: everyone answers the same questions in secret, then the answers come up without names and you guess who wrote what.
 - **Not strangers**: three levels of questions and a last card for everyone.
 - **Werewolf**: one phone in the middle runs the night out loud, so nobody has to sit out as narrator. Seven settings, with optional seer, healer and hunter.
