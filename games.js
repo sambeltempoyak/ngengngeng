@@ -964,7 +964,7 @@ function stripHTML(t) {
   if (r && inRoom(t)) { const next = r.code === E.nextTable(t, rosterNow()).code;
     return `<button class="gstrip" data-a="joinLive"><span>${next ? "The next round is on" : `<b>${esc(nameOf(r.by))}</b> started ${esc(game(r.t.game).n)}`}</span><b>${next ? "Go there" : "Join"} ›</b></button>`; }
   if (cur.one) return "";
-  if (cur.share && inRoom(t) && !idx() && !(own() ? pos.ph : st.ph) && !st.sc) return `<button class="gstrip code${t.code.length > 11 ? " long" : ""}" data-a="sheet"><span>Read this out. Friends type it in <b>Join a game</b> and have the same cards straight away.</span><b>${E.fmtCode(t.code)}</b></button>`;
+  if (cur.share && inRoom(t) && !idx() && !(own() ? pos.ph : st.ph) && !st.sc) return `<button class="gstrip code${t.code.length > 11 ? " long" : ""}" data-a="sheet"><span>Read this out. Friends type it in <b>Join a game</b>.</span><b>${E.fmtCode(t.code)}</b></button>`;
   if (!own()) return "";
   const ph = st.ph | 0, i = st.i | 0;
   if (t.game === "imp") return ph > pos.ph ? `<button class="gstrip" data-a="catchUp"><span>The others are ${IMP_AT[ph] || "further on"}</span><b>Go there ›</b></button>` : "";
