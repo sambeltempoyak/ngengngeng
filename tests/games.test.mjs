@@ -476,3 +476,39 @@ test("doodle chain: every chain visits a new player each pass, and ends in heart
   put(rows, p0, "s0", "<script>"); assert.doesNotThrow(() => E.doodleGame(t, rows));
   for (const junk of [null, 5, { ejak: { s0: 5, fv: "9.9", k0: 0 } }, { ejak: { fv: "x" } }]) assert.doesNotThrow(() => E.doodleGame(t, junk));
 });
+
+test("a phone with half an update can't read tables as something else", () => {
+  /* the version phones compare covers the cards and the list of games in the code */
+  assert.ok(E.VER.startsWith(D.v) && E.VER.endsWith("." + E.ORDER.length));
+  const t = E.makeTable({ game: "imp", ids: ["ejak", "fathin", "thania"], opts: E.DEF.imp, themes: [], seed: 5 }, R0), code = E.encode(t, R0);
+  assert.equal(E.decode(code, R0).t.key, t.key);
+  /* no cards for a game on this phone: the code is refused, not a crash */
+  const keep = D.games.dice; delete D.games.dice;
+  try {
+    const dice = String(BigInt(code) / 37n / BigInt(E.ORDER.length) * BigInt(E.ORDER.length) * 37n + BigInt(E.ORDER.indexOf("dice")) * 37n).padStart(8, "0");
+    assert.doesNotThrow(() => E.decode(dice, R0));
+    assert.equal(E.decode(dice, R0).err, "check");
+    assert.equal(E.decode(code, R0).t.key, t.key, "the other games still read");
+  } finally { D.games.dice = keep; }
+});
+
+test("phone games: late words fill in, and nobody's row can break the table", () => {
+  const ids = ["ejak", "fathin", "thania"], mk = g => E.makeTable({ game: g, ids, opts: E.DEF[g], themes: [], seed: 3 }, R0);
+  /* a skipped clue giver whose clue arrives after all: the clue stands and the round is played */
+  const tw = mk("tween"), g0 = E.tweenGame(tw, {}).rounds[0].giver, other = ids.find(id => id !== g0);
+  assert.equal(E.tweenGame(tw, { [other]: { x0: 1 } }).cur, 1);
+  const late = E.tweenGame(tw, { [other]: { x0: 1 }, [g0]: { c0: "warm" } });
+  assert.equal(late.cur, 0); assert.equal(late.rounds[0].skipped, false);
+  /* a fib that arrives after the vote began keeps every earlier answer in its place */
+  const fb = mk("fib"), a = E.fibGame(fb, { ejak: { f0: "one", go0: 1 }, fathin: { f0: "two" } }).rounds[0].options.map(o => o.text);
+  const b = E.fibGame(fb, { ejak: { f0: "one", go0: 1 }, fathin: { f0: "two" }, thania: { f0: "three" } }).rounds[0].options.map(o => o.text);
+  assert.deepEqual(b.filter(x => a.includes(x)), a);
+  /* a drawing that arrives after the starter carried on is still in its chain */
+  const dd = mk("doodle"), ink = E.packInk([{ c: 0, p: [10, 10, 200, 200] }]);
+  const G = E.doodleGame(dd, { ejak: { s0: ink, k0: 1 }, fathin: { s0: ink }, thania: {} }); assert.equal(G.cur, 1);
+  const G2 = E.doodleGame(dd, { ejak: { s0: ink, k0: 1 }, fathin: { s0: ink }, thania: { s0: ink } }); assert.equal(G2.cur, 1);
+  assert.ok(G2.chains.every(c => c.items[0].v === ink));
+  /* rubbish in a row is ignored, whatever the game */
+  const junk = { ejak: { s0: 5, k0: {}, fv: "9.9", f0: ["x"], v0: null, c0: 7, g0: "50", x0: [], 0: "LL", 1: [0, 9], go0: "", rv0: 0 }, fathin: null, thania: "nope", stranger: { 0: [1, 1] } };
+  for (const g of E.PHONE) assert.doesNotThrow(() => (g === "dice" ? E.diceGame : g === "tween" ? E.tweenGame : g === "fib" ? E.fibGame : E.doodleGame)(mk(g), junk), g);
+});

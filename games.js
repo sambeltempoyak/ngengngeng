@@ -43,6 +43,9 @@ const shuffled = (a, r) => { a = a.slice(); for (let i = a.length - 1; i > 0; i-
 const hashOf = s => xmur(s)().toString(36);
 
 const themesOf = g => DECKS.games[g];
+/* what two phones must share to read each other's tables: the same cards, and the same list of games in the code.
+   A phone with one half of an update (new cards, older app, or the other way round) has a different VER and is told to reload. */
+const VER = DECKS.v + "." + ORDER.length;
 const allThemes = g => themesOf(g).map((_, i) => i);
 
 /* ---------- a set of themes as one number ----------
@@ -87,7 +90,7 @@ function makeTable(cfg, R) {
   return { game: g, ids, opts, themes, all: themes.length === n, seed, key: `${g}|${seed}|${ids.join(",")}|${themes.join(".")}` };
 }
 /* value = ((((guests · 2^themes + themeRank) · options + option) · 1024 + seed) · 2^crew + crew) · games + game, then · 37 + check */
-function encode(t, R, v = DECKS.v) {
+function encode(t, R, v = VER) {
   const g = t.game, n = themesOf(g).length; let cm = 0n, gm = 0n; const gs = [];
   R.crew.forEach((id, i) => { if (t.ids.includes(id)) cm |= 1n << B(i); });
   R.guests.forEach((id, i) => { if (t.ids.includes(id)) { gm |= 1n << B(i); gs.push(id); } });
@@ -99,11 +102,12 @@ function encode(t, R, v = DECKS.v) {
   return (b * MOD + checkOf(v, gs)).toString().padStart(8, "0");
 }
 /* returns {t} or {err}: "short" not a code, "guest" someone this phone doesn't know, "check" a wrong digit or different cards */
-function decode(str, R, v = DECKS.v) {
+function decode(str, R, v = VER) {
   const s = String(str == null ? "" : str).replace(/\D/g, "");
   if (s.length < 6 || s.length > 28) return { err: "short" };
   let b = B(s); const chk = b % MOD; b /= MOD;
   const g = ORDER[Number(b % B(ORDER.length))]; b /= B(ORDER.length);
+  if (!themesOf(g)) return { err: "check" }; /* this phone has no cards for that game yet */
   const cn = B(R.crew.length), cm = b & ((1n << cn) - 1n); b >>= cn;
   const seed = Number(b % B(SEEDS)); b /= B(SEEDS);
   const or = B(optRadix(g)), ov = Number(b % or); b /= or;
@@ -422,7 +426,7 @@ function doodleSee(c, s) {
   return c.word;
 }
 
-const Engine = { ORDER, PHONE, SEEDS, OPTS, DEF, LEN, MINP, MAXP, TURN_WORDS, rngOf, shuffled, hashOf, choose, rankThemes, unrankThemes, packOpts, unpackOpts, optRadix,
+const Engine = { ORDER, PHONE, VER, SEEDS, OPTS, DEF, LEN, MINP, MAXP, TURN_WORDS, rngOf, shuffled, hashOf, choose, rankThemes, unrankThemes, packOpts, unpackOpts, optRadix,
   makeRoster, makeTable, encode, decode, fmtCode, MAPS, bumped, mergeState, pool, turnOrder, turnOf, impDeal, wolfDeal, plan, spare, kepoPot, headsWords, fill, preview, pickSeed, themeLabel, impPoints, themesOf,
   text, DICE, diceRoll, diceHits, diceBeats, diceGame, TWEEN_BANDS, tweenPts, tweenTarget, tweenGame, sameAnswer, fibTidy, fibGame, INK_MAX, packInk, unpackInk, inkOk, doodleGame, doodleSee };
 if (typeof module !== "undefined" && module.exports) module.exports = Engine;
@@ -549,7 +553,7 @@ function push(soon) { if (!canShare()) return; clearTimeout(pushT); pushT = setT
 function doPush() {
   if (!canShare()) return;
   const t = cur.t, roles = {}; t.ids.forEach(id => roles[id] = "in");
-  const d = { game: t.game, round: cur.at, roles, by: cur.by, at: cur.at, meta: { code: t.code, v: DECKS.v, n: cur.n, one: (cur.mine ? cur.one : cur.hostOne) ? 1 : 0, st } };
+  const d = { game: t.game, round: cur.at, roles, by: cur.by, at: cur.at, meta: { code: t.code, v: E.VER, n: cur.n, one: (cur.mine ? cur.one : cur.hostOne) ? 1 : 0, st } };
   heard(t.code, cur.n);
   Promise.resolve().then(() => H.setDeal(d)).then(() => { pushTry = 0; }, () => { if (++pushTry < 5) { clearTimeout(pushT); pushT = setTimeout(doPush, 2500); } });
 }
@@ -595,7 +599,7 @@ function syncIn() {
   }
   if (older) { if (cur && cur.t.code === last.code) push(); return; }
   if (dead) return heard(m.code, n);
-  if (m.v !== DECKS.v) { ui0.stale = { by: d.by, code: m.code }; return; }
+  if (m.v !== E.VER) { ui0.stale = { by: d.by, code: m.code }; return; }
   const r = E.decode(m.code, rosterNow());
   if (!r.t) { ui0.unread = { by: d.by, code: m.code, one: !!m.one }; return; } /* perhaps a guest this phone hasn't heard of yet: try again when the list of people updates */
   heard(m.code, n); ui0.stale = ui0.unread = null;
@@ -616,7 +620,7 @@ function remoteTable() {
   const d = H.deal(), m = d && d.meta;
   if (!m || typeof m.code !== "string" || !m.v || (m.st && m.st.end) || now() - (d.at || 0) > FRESH) return null;
   if (cur && cur.t.code === m.code) return null;
-  if (m.v !== DECKS.v) return { by: d.by, stale: true };
+  if (m.v !== E.VER) return { by: d.by, stale: true };
   const r = E.decode(m.code, rosterNow());
   return r.t ? { by: d.by, t: r.t, one: !!m.one, code: m.code } : { by: d.by, unread: true, one: !!m.one };
 }
@@ -800,10 +804,11 @@ FORM.code = f => { const i = f.querySelector("input"); if (joinCode(i.value)) { 
 /* ---------- Start a game: players, themes, options ---------- */
 /* one phone passed round the table: not for Heads up (it always is) and not for the phone games (they never are) */
 const onePhone = (g, d) => g !== "heads" && !isPhone(g) && (d.one || d.ids.some(id => id[0] === "~"));
-const setupGame = () => { const g = sub.startsWith("new/") ? sub.slice(4) : ""; return E.ORDER.includes(g) ? g : ""; };
+const canDeal = g => E.ORDER.includes(g) && !!E.themesOf(g);
+const setupGame = () => { const g = sub.startsWith("new/") ? sub.slice(4) : ""; return canDeal(g) ? g : ""; };
 const optCap = (g, k, n) => g === "imp" && k === "n" ? (n >= 6 ? 1 : 0) : g === "wolf" && k === "w" ? Math.max(1, Math.floor((n - 2) / 2)) - 1 : 99;
 function setupHTML(g) {
-  if (!E.ORDER.includes(g)) return homeHTML();
+  if (!canDeal(g)) return homeHTML();
   const G = game(g), I = INFO[g], d = draftOf(g), themes = E.themesOf(g), n = d.ids.length, min = E.MINP[g], ph = isPhone(g), max = ph ? E.MAXP : 99;
   const sel = d.themes.length ? d.themes : themes.map((_, i) => i), cards = cardsIn(g, sel), seen = seenAll().g[g] || {}, fresh = cards.filter(c => !seen[E.hashOf(c.x)]).length;
   const label = g === "dice" ? `${E.DICE[d.opts.d]} dice each${d.opts.wild ? ", ones wild" : ""}` : d.themes.length ? E.themeLabel({ game: g, themes: d.themes, all: false }) : g === "wolf" ? "Any place" : "Mix of everything";
@@ -1333,18 +1338,22 @@ function tell(k, v) {
   sendRow(id); tend(); render(); return true;
 }
 function sendRow(id) {
-  const w = rowW[id] || (rowW[id] = { busy: false, dirty: false, tries: 0, sent: 0 });
-  w.dirty = true; if (w.busy) return; w.busy = true;
+  const w = rowW[id] || (rowW[id] = { busy: false, dirty: false, tries: 0, sent: 0, from: 0 });
+  w.dirty = true; if (w.busy) return; w.busy = true; w.from = now();
+  setTimeout(() => { if (w.busy && lagging()) render(); }, 7200); /* still not through after seven seconds: say so */
   (async () => {
     while (w.dirty) {
       w.dirty = false; const e = myRows()[id]; if (!cur || !e) break;
-      try { await (H.putRow ? H.putRow("p-" + id, { c: cur.t.code, e, at: now() }) : H.setLog("p-" + id, { c: cur.t.code, e, at: now() })); w.sent = now(); if (w.tries) { w.tries = 0; render(); } }
+      try { /* a save that hangs (a tunnel, a dead spot) counts as one that failed, so the phone tries again instead of waiting for it */
+        await Promise.race([H.putRow ? H.putRow("p-" + id, { c: cur.t.code, e, at: now() }) : H.setLog("p-" + id, { c: cur.t.code, e, at: now() }), sleep(12000).then(() => { throw new Error("slow"); })]);
+        const late = lagging(); w.sent = now(); w.tries = 0; w.from = w.dirty ? now() : 0; if (late) render(); }
       catch (x) { w.tries++; if (w.tries === 2) render(); if (w.tries > 8) break; w.dirty = true; await sleep(Math.min(8000, 1200 * w.tries)); }
     }
-    w.busy = false;
+    w.busy = false; w.from = 0;
   })();
 }
-const lagging = () => Object.keys(myRows()).some(id => (rowW[id] || {}).tries >= 2);
+/* a move of mine that still hasn't reached the sheet after a few seconds, or after two tries */
+const lagging = () => Object.keys(myRows()).some(id => { const w = rowW[id]; return !!w && (w.tries >= 2 || (w.busy && !!w.from && now() - w.from > 7000)); });
 /* the table in the sheet is the one this phone is at, and it is still on */
 const liveHere = () => { const d = H.deal(), m = d && d.meta; return !!cur && !!m && m.code === cur.t.code && !(m.st && m.st.end); };
 /* if the sheet's copy of my row is missing something I said, say it again. `tend` looks every few seconds while a phone game is on,
@@ -1397,6 +1406,8 @@ function tend(force) {
   } finally { tending = false; }
 }
 const INPUT = {};
+/* who may carry on without a quiet player: the starter, or any player when the starter is only watching (a watcher has no row to say it in) */
+const leads = () => { const me = iAm(); return !!cur && !!me && me !== "-" && cur.t.ids.includes(me) && (isHost() || !cur.t.ids.includes(cur.by)); };
 const buzz = () => { if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {} };
 /* which finished round this phone has looked at: everyone moves on from an answer when they are ready */
 const seenN = () => { const d = store.get("sr", null); return cur && d && d.c === cur.t.code ? d.n | 0 : 0; };
@@ -1472,7 +1483,7 @@ PLAY.tween = (t, me) => {
   }
   if (G.over) { const rows = ranked(G.pts);
     return { main: `<div class="gcard" data-key="tw-end"><div class="k">That’s every clue</div>${winLine(rows, "reads minds best")}</div>${board("Points", rows)}`, foot: nextFoot("Play again · new cards ›") }; }
-  const r = G.rounds[G.cur], host = isHost(), locked = id => id in r.g, left = r.who.filter(id => !locked(id));
+  const r = G.rounds[G.cur], host = leads(), locked = id => id in r.g, left = r.who.filter(id => !locked(id));
   markSeen("tween", [r.left + "|" + r.right], t.code + "|" + r.i);
   const head = progress(r.i, n, "Round");
   if (r.giver === me) {
@@ -1509,7 +1520,7 @@ PLAY.fib = (t, me) => {
   }
   if (G.over) { const rows = ranked(G.pts);
     return { main: `<div class="gcard" data-key="fb-end"><div class="k">That’s every question</div>${winLine(rows, "is the best fibber in the room")}</div>${board("Points", rows)}`, foot: nextFoot("Play again · new questions ›") }; }
-  const r = G.rounds[G.cur], host = isHost(), head = progress(r.i, n, "Question"), inIt = !!me && me !== "-";
+  const r = G.rounds[G.cur], host = leads(), head = progress(r.i, n, "Question"), inIt = !!me && me !== "-";
   markSeen("fib", [r.q + "|" + r.truth], t.code + "|" + r.i);
   if (!r.go) {
     const wrote = id => !!r.fakes[id], chips = waitChips(t.ids, wrote, `${r.wrote.length} of ${t.ids.length} fibs are in`), q = `<div class="gcard q" data-key="fb-q-${r.i}"><div class="k">Nobody here knows this one</div><div class="big sm">${esc(r.q)}</div></div>`;
@@ -1589,7 +1600,7 @@ function ddClock() {
   if (k && !left) ddAuto();
 }
 PLAY.doodle = (t, me) => {
-  const G = doodleNow(), n = G.n, host = isHost();
+  const G = doodleNow(), n = G.n, host = leads();
   E.plan(t).forEach((c, i) => markSeen("doodle", [c.x], t.code + "|" + i));
   if (G.over) {
     const j = Math.min(ui.ch | 0, n), my = G.votes[me], canVote = !!me && me !== "-" && !my && G.can(me);
@@ -1681,7 +1692,7 @@ function route(s) {
   if (!H) return; onGames = true; s = String(s || "").replace(/^\/+|\/+$/g, "");
   if (s.startsWith("t/")) return swap(joinCode(s.slice(2)) ? "table" : "join");
   if (s === "table" && !cur) return swap("");
-  if (s.startsWith("new/") && !E.ORDER.includes(s.slice(4))) return swap("");
+  if (s.startsWith("new/") && !canDeal(s.slice(4))) return swap("");
   if (s !== sub) { ui0.clash = false; ui0.adding = false; ui0.starting = false; if (cur && s === "table" && ui0.invite === cur.t.code) ui0.invite = null; if (s !== "table") closeOver(); }
   sub = s; lastTouch = now(); render();
 }
