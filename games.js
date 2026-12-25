@@ -12,7 +12,8 @@ const DECKS = root.NGENG_DECKS, B = BigInt;
 /* ====================================================================================================
    ENGINE: everything every phone must agree on
    ==================================================================================================== */
-const ORDER = ["wolf", "imp", "kepo", "deep", "likely", "tod", "heads"]; /* a game's place here is part of the code */
+const ORDER = ["wolf", "imp", "kepo", "deep", "likely", "tod", "heads", "dice", "tween", "fib", "doodle"]; /* a game's place here is part of the code: add new games at the end */
+const PHONE = ["dice", "tween", "fib", "doodle"]; /* played in silence, every move on a phone; the rest are played out loud in the room */
 const SEEDS = 1024, MOD = 37n;
 /* each game's options and how many choices each has; the code stores which choice, counted from 0 */
 const OPTS = {
@@ -22,11 +23,17 @@ const OPTS = {
   deep: [["len", 3]],
   likely: [["len", 3]],
   tod: [["len", 3]],
-  heads: [["sec", 3], ["act", 2]]
+  heads: [["sec", 3], ["act", 2]],
+  dice: [["d", 3], ["wild", 2]],
+  tween: [["len", 3]],
+  fib: [["len", 3]],
+  doodle: [["len", 2], ["sec", 3]]
 };
-const DEF = { wolf: { w: 0, seer: 1, doc: 1, hunt: 0 }, imp: { mode: 0, n: 0 }, kepo: { len: 1 }, deep: { len: 1 }, likely: { len: 1 }, tod: { len: 1 }, heads: { sec: 1, act: 0 } };
-const LEN = { likely: [10, 15, 25], tod: [2, 3, 5], deep: [3, 5, 7], kepo: [2, 3, 5], heads: [45, 60, 90] };
-const MINP = { wolf: 4, imp: 3, kepo: 3, deep: 2, likely: 3, tod: 2, heads: 2 };
+const DEF = { wolf: { w: 0, seer: 1, doc: 1, hunt: 0 }, imp: { mode: 0, n: 0 }, kepo: { len: 1 }, deep: { len: 1 }, likely: { len: 1 }, tod: { len: 1 }, heads: { sec: 1, act: 0 },
+  dice: { d: 0, wild: 0 }, tween: { len: 0 }, fib: { len: 1 }, doodle: { len: 1, sec: 1 } };
+const LEN = { likely: [10, 15, 25], tod: [2, 3, 5], deep: [3, 5, 7], kepo: [2, 3, 5], heads: [45, 60, 90], tween: [1, 2, 3], fib: [3, 5, 8], doodle: [45, 60, 90] };
+const MINP = { wolf: 4, imp: 3, kepo: 3, deep: 2, likely: 3, tod: 2, heads: 2, dice: 2, tween: 2, fib: 3, doodle: 3 };
+const MAXP = 6; /* the most players at a phone game: every move goes through the shared sheet, and more phones make it slow */
 const TURN_WORDS = 15; /* words set aside for one Heads up turn */
 
 /* seeded random numbers: the same key gives the same numbers on every phone */
@@ -36,6 +43,9 @@ const shuffled = (a, r) => { a = a.slice(); for (let i = a.length - 1; i > 0; i-
 const hashOf = s => xmur(s)().toString(36);
 
 const themesOf = g => DECKS.games[g];
+/* what two phones must share to read each other's tables: the same cards, and the same list of games in the code.
+   A phone with one half of an update (new cards, older app, or the other way round) has a different VER and is told to reload. */
+const VER = DECKS.v + "." + ORDER.length;
 const allThemes = g => themesOf(g).map((_, i) => i);
 
 /* ---------- a set of themes as one number ----------
@@ -79,8 +89,8 @@ function makeTable(cfg, R) {
   const ids = inOrder(cfg.ids, R), opts = unpackOpts(g, packOpts(g, cfg.opts)), seed = ((cfg.seed | 0) % SEEDS + SEEDS) % SEEDS;
   return { game: g, ids, opts, themes, all: themes.length === n, seed, key: `${g}|${seed}|${ids.join(",")}|${themes.join(".")}` };
 }
-/* value = ((((guests · 2^themes + themeRank) · options + option) · 1024 + seed) · 2^crew + crew) · 7 + game, then · 37 + check */
-function encode(t, R, v = DECKS.v) {
+/* value = ((((guests · 2^themes + themeRank) · options + option) · 1024 + seed) · 2^crew + crew) · games + game, then · 37 + check */
+function encode(t, R, v = VER) {
   const g = t.game, n = themesOf(g).length; let cm = 0n, gm = 0n; const gs = [];
   R.crew.forEach((id, i) => { if (t.ids.includes(id)) cm |= 1n << B(i); });
   R.guests.forEach((id, i) => { if (t.ids.includes(id)) { gm |= 1n << B(i); gs.push(id); } });
@@ -88,15 +98,16 @@ function encode(t, R, v = DECKS.v) {
   b = b * B(optRadix(g)) + B(packOpts(g, t.opts));
   b = b * B(SEEDS) + B(t.seed);
   b = (b << B(R.crew.length)) + cm;
-  b = b * 7n + B(ORDER.indexOf(g));
+  b = b * B(ORDER.length) + B(ORDER.indexOf(g));
   return (b * MOD + checkOf(v, gs)).toString().padStart(8, "0");
 }
 /* returns {t} or {err}: "short" not a code, "guest" someone this phone doesn't know, "check" a wrong digit or different cards */
-function decode(str, R, v = DECKS.v) {
+function decode(str, R, v = VER) {
   const s = String(str == null ? "" : str).replace(/\D/g, "");
   if (s.length < 6 || s.length > 28) return { err: "short" };
   let b = B(s); const chk = b % MOD; b /= MOD;
-  const g = ORDER[Number(b % 7n)]; b /= 7n;
+  const g = ORDER[Number(b % B(ORDER.length))]; b /= B(ORDER.length);
+  if (!themesOf(g)) return { err: "check" }; /* this phone has no cards for that game yet */
   const cn = B(R.crew.length), cm = b & ((1n << cn) - 1n); b >>= cn;
   const seed = Number(b % B(SEEDS)); b /= B(SEEDS);
   const or = B(optRadix(g)), ov = Number(b % or); b /= or;
@@ -160,7 +171,8 @@ function decksOf(t) {
   const g = t.game, n = t.ids.length;
   if (g === "tod") { const T = pool(g, t.themes, "truth"), D = pool(g, t.themes, "dare"), per = n * LEN.tod[t.opts.len]; return { T, D, per, s: startOf(t, Math.min(T.length, D.length), per) }; }
   if (g === "deep") { const L = [0, 1, 2].map(l => pool(g, t.themes, l)), per = LEN.deep[t.opts.len]; return { L, per, s: startOf(t, Math.min(...L.map(p => p.length)), per) }; }
-  const P = pool(g, t.themes), per = g === "heads" ? TURN_WORDS : g === "imp" ? 1 : LEN[g][t.opts.len]; return { P, per, s: startOf(t, P.length, per) };
+  const P = pool(g, t.themes), per = g === "heads" ? TURN_WORDS : g === "imp" || g === "dice" ? 1 : g === "tween" ? n * LEN.tween[t.opts.len] : g === "doodle" ? n : LEN[g][t.opts.len];
+  return { P, per, s: startOf(t, P.length, per) };
 }
 /* the cards of a round, in order */
 function plan(t) {
@@ -169,7 +181,8 @@ function plan(t) {
   else if (g === "tod") for (let i = 0; i < d.per; i++) out.push({ truth: at(d.T, d.s + i), dare: at(d.D, d.s + i), turn: turnOf(t, i) });
   else if (g === "deep") { let i = 0; for (let l = 0; l < 3; l++) for (let j = 0; j < d.per; j++) out.push({ ...at(d.L[l], d.s + j), level: l, turn: turnOf(t, i++) });
     out.push({ x: DECKS.closers[Math.floor(rngOf(t.key + "|close")() * DECKS.closers.length)], level: 3, turn: null }); }
-  else if (g === "kepo") for (let i = 0; i < d.per; i++) out.push(at(d.P, d.s + i));
+  else if (g === "kepo" || g === "fib" || g === "doodle") for (let i = 0; i < d.per; i++) out.push(at(d.P, d.s + i));
+  else if (g === "tween") for (let i = 0; i < d.per; i++) out.push({ ...at(d.P, d.s + i), turn: turnOf(t, i) });
   return out;
 }
 /* a different card for the same turn: the next ones along. n counts the swaps so far in that deck, from 1 */
@@ -205,12 +218,12 @@ function preview(t) {
   if (g === "imp") return [impDeal(t).pair];
   if (g === "tod") return plan(t).flatMap(c => [c.truth.x, c.dare.x]);
   if (g === "heads") { const out = []; t.ids.forEach((_, i) => out.push(...headsWords(t, i, 0).map(c => c.x))); return out; }
-  if (g === "wolf") return [];
+  if (g === "wolf" || g === "dice") return [];
   return plan(t).map(c => c.x);
 }
 /* choose the seed whose round has the fewest cards this phone has already shown; the freshest-seen cards count most */
 function pickSeed(cfg, R, seen, counter, rand = Math.random) {
-  if (cfg.game === "wolf" || !seen) return Math.floor(rand() * SEEDS);
+  if (cfg.game === "wolf" || cfg.game === "dice" || !seen) return Math.floor(rand() * SEEDS);
   let best = Infinity, picks = [];
   for (let s = 0; s < SEEDS; s++) {
     let cost = 0; for (const x of preview(makeTable({ ...cfg, seed: s }, R))) { const at = seen[hashOf(x)]; if (at) cost += 1 + at / (counter + 1); }
@@ -261,8 +274,161 @@ function mergeState(mine, theirs) {
   if (Object.keys(r).length) st.r = r;
   return { st, redo };
 }
-const Engine = { ORDER, SEEDS, OPTS, DEF, LEN, MINP, TURN_WORDS, rngOf, shuffled, hashOf, choose, rankThemes, unrankThemes, packOpts, unpackOpts, optRadix,
-  makeRoster, makeTable, encode, decode, fmtCode, MAPS, bumped, mergeState, pool, turnOrder, turnOf, impDeal, wolfDeal, plan, spare, kepoPot, headsWords, fill, preview, pickSeed, themeLabel, impPoints, themesOf };
+
+/* ====================================================================================================
+   PHONE GAMES: played in silence
+   Liar's dice, In between, Fib or fact and Doodle chain need no talking, so every move has to travel between the phones.
+   Each player keeps one row of their own in the shared sheet ("games/p-<their id>") and only ever adds to it: a bid,
+   a clue, a vote, a drawing. Nobody writes in anybody else's row, so two phones can never undo each other, and a move
+   that is in the sheet stays there. `rows` below is all of those rows read together: {playerId: {key: value}}.
+   The functions work out where the game is from the rows alone. They are plain sums, the same on every phone. */
+const text = (v, max) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
+const entry = (rows, id, k) => { const r = rows && rows[id]; return r && typeof r === "object" ? r[k] : undefined; };
+/* the first player at the table who has said `k` */
+const anyone = (t, rows, k) => t.ids.find(id => { const v = entry(rows, id, k); return v !== undefined && v !== null && v !== false; }) || "";
+/* rounds are played in order: a round only counts once every round before it is finished */
+const firstOpen = rounds => { const i = rounds.findIndex(r => !r.done); return i < 0 ? rounds.length : i; };
+
+/* ---------- Liar's dice ----------
+   A move is a bid [how many, which face] or "L" for "liar". Moves are numbered 0, 1, 2… through the whole game, and
+   move k sits in the row of whoever's turn it is, under the key k. The dice of a round come from the table code and
+   the round's number, so every phone holds the same dice and shows only its own. */
+const DICE = [3, 4, 5];
+function diceRoll(t, round, counts) {
+  const r = rngOf(`${t.key}|dice|${round}`), out = {};
+  for (const id of t.ids) { const a = []; for (let i = 0; i < (counts[id] | 0); i++) a.push(1 + Math.floor(r() * 6)); out[id] = a.sort((x, y) => x - y); }
+  return out;
+}
+const diceHits = (dice, f, wild) => Object.values(dice).reduce((n, a) => n + a.filter(d => d === f || (wild && d === 1)).length, 0);
+/* a bid must go up: more dice, or as many of a higher face */
+const diceBeats = (q, f, last) => !last || q > last.q || (q === last.q && f > last.f);
+function diceGame(t, rows) {
+  const ord = turnOrder(t), wild = !!t.opts.wild, counts = {}, past = [], out = [];
+  t.ids.forEach(id => counts[id] = DICE[t.opts.d] || DICE[0]);
+  const total = () => ord.reduce((n, id) => n + counts[id], 0);
+  const after = id => { const i = ord.indexOf(id); for (let j = 1; j <= ord.length; j++) { const x = ord[(i + j) % ord.length]; if (counts[x] > 0) return x; } return null; };
+  let round = 0, k = 0, bids = [], turn = ord[0], dice = diceRoll(t, 0, counts), winner = null;
+  for (let guard = 0; guard < 4000 && !winner; guard++) {
+    const mv = entry(rows, turn, k), last = bids[bids.length - 1];
+    if (mv === "L" && last) {
+      const hits = diceHits(dice, last.f, wild), loser = hits >= last.q ? turn : last.by;
+      past.push({ round, dice, bids, caller: turn, bidder: last.by, q: last.q, f: last.f, hits, loser, counts: { ...counts } });
+      counts[loser]--; k++;
+      if (!counts[loser]) out.push(loser);
+      const left = ord.filter(id => counts[id] > 0);
+      if (left.length < 2) { winner = left[0]; break; }
+      round++; bids = []; dice = diceRoll(t, round, counts); turn = counts[loser] > 0 ? loser : after(loser); /* whoever lost a die opens the next round */
+    } else if (Array.isArray(mv) && mv.length === 2 && Number.isInteger(mv[0]) && Number.isInteger(mv[1]) && mv[0] >= 1 && mv[0] <= total() && mv[1] >= (wild ? 2 : 1) && mv[1] <= 6 && diceBeats(mv[0], mv[1], last)) {
+      bids = bids.concat({ by: turn, q: mv[0], f: mv[1] }); k++; turn = after(turn);
+    } else break;
+  }
+  return { ord, wild, counts, out, round, k, bids, turn: winner ? null : turn, dice, past, winner, total: total() };
+}
+
+/* ---------- In between ----------
+   A card names the two ends of a line. One player sees a secret spot on it (0 to 100) and types a clue ("c" + round);
+   the others each put a marker where they think the spot is ("g" + round). "v" shows the answer before everyone has
+   guessed, "x" skips a clue giver who has wandered off. */
+const TWEEN_BANDS = [4, 10, 18, 28]; /* how far off still scores 4, 3, 2 and 1 */
+const tweenPts = d => { const i = TWEEN_BANDS.findIndex(b => d <= b); return i < 0 ? 0 : 4 - i; };
+const tweenTarget = (t, i) => 5 + Math.floor(rngOf(`${t.key}|target|${i}`)() * 91);
+function tweenGame(t, rows) {
+  const pts = {}; t.ids.forEach(id => pts[id] = 0);
+  const rounds = plan(t).map((c, i) => {
+    const cut = c.x.indexOf("|"), giver = c.turn, clue = text(entry(rows, giver, "c" + i), 40), target = tweenTarget(t, i), who = t.ids.filter(id => id !== giver), g = {}, got = {};
+    if (clue) for (const id of who) { const v = entry(rows, id, "g" + i); if (typeof v === "number" && v >= 0 && v <= 100) g[id] = Math.round(v); }
+    const n = Object.keys(g).length, skipped = !clue && !!anyone(t, rows, "x" + i);
+    const done = skipped || (!!clue && n > 0 && (n === who.length || !!anyone(t, rows, "v" + i)));
+    if (done && !skipped) { let sum = 0; for (const id of Object.keys(g)) { got[id] = tweenPts(Math.abs(g[id] - target)); sum += got[id]; } got[giver] = Math.round(sum / n); } /* the clue giver scores what the guessers scored on average */
+    return { i, left: c.x.slice(0, cut), right: c.x.slice(cut + 1), th: c.th, giver, clue, target, who, g, got, skipped, done };
+  });
+  const cur = firstOpen(rounds);
+  rounds.forEach(r => { if (r.i < cur) for (const [id, n] of Object.entries(r.got)) pts[id] += n; });
+  return { rounds, cur, over: cur >= rounds.length, pts };
+}
+
+/* ---------- Fib or fact ----------
+   Everyone types a wrong answer to the same question ("f" + round). Then the fibs come up with the true answer among
+   them and everyone picks one ("v" + round: "T" for the truth, or the id of a fib's writer). "go" starts the vote and
+   "rv" shows the answer without waiting for everyone. */
+const sameAnswer = s => text(s, 80).toLowerCase().normalize("NFKD").replace(/^(an?|the) +/, "").replace(/[^\p{L}\p{N}]+/gu, "");
+/* every answer is shown in the same dress, so a capital letter or a full stop doesn't give the true one away */
+const fibTidy = s => { const x = text(s, 40).replace(/[\s.!?,;:]+$/, ""); return x ? x[0].toUpperCase() + x.slice(1) : ""; };
+function fibGame(t, rows) {
+  const pts = {}; t.ids.forEach(id => pts[id] = 0);
+  const rounds = plan(t).map((c, i) => {
+    const cut = c.x.indexOf("|"), q = c.x.slice(0, cut), truth = fibTidy(c.x.slice(cut + 1)), fakes = {}, groups = [], votes = {}, got = {};
+    for (const id of t.ids) { const f = fibTidy(entry(rows, id, "f" + i)); if (f && sameAnswer(f) !== sameAnswer(truth)) fakes[id] = f; }
+    /* two friends with the same fib share it, and share what it earns */
+    for (const id of t.ids) { if (!fakes[id]) continue; const k = sameAnswer(fakes[id]); let g = groups.find(x => x.k === k); if (!g) groups.push(g = { k, text: fakes[id], by: [] }); g.by.push(id); }
+    const wrote = Object.keys(fakes), go = wrote.length > 0 && (wrote.length === t.ids.length || !!anyone(t, rows, "go" + i));
+    /* each answer has its own fixed place in the list, so a fib that arrives late doesn't shuffle the others */
+    const options = [{ key: "T", k: "", text: truth, by: [], truth: true }].concat(groups.map(g => ({ key: g.by[0], k: g.k, text: g.text, by: g.by, truth: false })))
+      .map(o => ({ ...o, at: xmur(`${t.key}|fib|${i}|${o.truth ? "*" : o.k}`)() })).sort((a, b) => a.at - b.at || (a.k < b.k ? -1 : 1));
+    if (go) for (const id of t.ids) { const v = entry(rows, id, "v" + i), o = v === "T" ? options.find(x => x.truth) : typeof v === "string" ? options.find(x => x.by.includes(v)) : null; if (o && !o.by.includes(id)) votes[id] = o.key; }
+    const n = Object.keys(votes).length, done = go && n > 0 && (n === t.ids.length || !!anyone(t, rows, "rv" + i));
+    if (done) { t.ids.forEach(id => got[id] = 0); for (const [id, key] of Object.entries(votes)) { if (key === "T") got[id] += 2; else for (const w of options.find(o => o.key === key).by) got[w] += 1; } }
+    return { i, q, truth, th: c.th, fakes, wrote, go, options, votes, got, done };
+  });
+  const cur = firstOpen(rounds);
+  rounds.forEach(r => { if (r.i < cur) for (const [id, n] of Object.entries(r.got)) pts[id] += n; });
+  return { rounds, cur, over: cur >= rounds.length, pts };
+}
+
+/* ---------- Doodle chain ----------
+   Everyone starts a chain with a word of their own and draws it. Each pass, every chain moves one seat on: a drawing
+   gets a guess, a guess gets a drawing. What a player does in pass s sits in their row under "s" + s; "k" + s carries
+   on without whoever is missing. At the end everyone gives one heart ("fv") to a drawing that isn't theirs.
+
+   A drawing is a few strokes; a stroke is a colour and a line of points on a 256 by 256 sheet. Packed as bytes
+   (colour, how many points, then x y x y…) and written as text, a doodle is about a thousand characters. */
+const INK_MAX = 1200, INK_CHARS = 4400;
+function packInk(strokes) {
+  let bin = "", left = INK_MAX;
+  for (const s of strokes || []) {
+    let p = (s.p || []).map(v => Math.max(0, Math.min(255, Math.round(v) || 0)));
+    while (p.length > 510) { const q = []; for (let i = 0; i + 1 < p.length; i += 4) q.push(p[i], p[i + 1]); q.push(p[p.length - 2], p[p.length - 1]); p = q; } /* a very long line keeps every other point */
+    const n = Math.min(p.length >> 1, left); if (!n) continue; left -= n;
+    bin += String.fromCharCode((s.c | 0) & 3, n); for (let i = 0; i < n * 2; i++) bin += String.fromCharCode(p[i]);
+  }
+  return bin ? btoa(bin) : "-";
+}
+const inkOk = v => v === "-" || (typeof v === "string" && v.length > 0 && v.length <= INK_CHARS && /^[A-Za-z0-9+/]+={0,2}$/.test(v));
+function unpackInk(str) {
+  if (!inkOk(str) || str === "-") return [];
+  let bin; try { bin = atob(str); } catch (e) { return []; }
+  const out = [];
+  for (let i = 0; i + 1 < bin.length;) { const c = bin.charCodeAt(i) & 3, n = bin.charCodeAt(i + 1); i += 2; if (!n || i + n * 2 > bin.length) break; const p = []; for (let j = 0; j < n * 2; j++) p.push(bin.charCodeAt(i + j)); i += n * 2; out.push({ c, p }); }
+  return out;
+}
+function doodleGame(t, rows) {
+  const ord = turnOrder(t), n = ord.length, steps = Math.min(n, t.opts.len ? 6 : 4), P = plan(t);
+  const chains = ord.map((owner, j) => ({ j, owner, word: P[j].x, th: P[j].th, items: [] }));
+  let cur = steps;
+  for (let s = 0; s < steps; s++) {
+    const draw = s % 2 === 0, got = ord.map(id => { const v = entry(rows, id, "s" + s); return draw ? (inkOk(v) ? v : "") : text(v, 40); });
+    const done = got.every(Boolean) || !!anyone(t, rows, "k" + s);
+    chains.forEach((c, j) => { const i = (j + s) % n; c.items.push({ s, by: ord[i], draw, v: got[i] }); }); /* chain j is with the player j + s seats along */
+    if (!done) { cur = s; break; }
+  }
+  const over = cur >= steps, votes = {}, hearts = {}, pts = {}; t.ids.forEach(id => pts[id] = 0);
+  const liked = it => it && it.draw && !!it.v && it.v !== "-", can = id => chains.some(c => c.items.some(it => liked(it) && it.by !== id));
+  if (over) for (const id of t.ids) {
+    const v = entry(rows, id, "fv"), m = typeof v === "string" ? /^(\d{1,2})\.(\d{1,2})$/.exec(v) : null, it = m && chains[+m[1]] ? chains[+m[1]].items[+m[2]] : null;
+    if (liked(it) && it.by !== id) { votes[id] = v; hearts[v] = (hearts[v] || 0) + 1; pts[it.by]++; }
+  }
+  return { ord, n, steps, chains, cur, over, votes, hearts, pts, can, allVoted: over && t.ids.every(id => votes[id] || !can(id)) };
+}
+/* what the holder of a chain is looking at in pass s: the words to draw, or the drawing to guess */
+function doodleSee(c, s) {
+  if (s % 2) return c.items[s - 1] ? c.items[s - 1].v : "";
+  for (let k = s - 1; k >= 0; k--) { const it = c.items[k]; if (it && !it.draw && it.v) return it.v; }
+  return c.word;
+}
+
+const Engine = { ORDER, PHONE, VER, SEEDS, OPTS, DEF, LEN, MINP, MAXP, TURN_WORDS, rngOf, shuffled, hashOf, choose, rankThemes, unrankThemes, packOpts, unpackOpts, optRadix,
+  makeRoster, makeTable, encode, decode, fmtCode, MAPS, bumped, mergeState, pool, turnOrder, turnOf, impDeal, wolfDeal, plan, spare, kepoPot, headsWords, fill, preview, pickSeed, themeLabel, impPoints, themesOf,
+  text, DICE, diceRoll, diceHits, diceBeats, diceGame, TWEEN_BANDS, tweenPts, tweenTarget, tweenGame, sameAnswer, fibTidy, fibGame, INK_MAX, packInk, unpackInk, inkOk, doodleGame, doodleSee };
 if (typeof module !== "undefined" && module.exports) module.exports = Engine;
 root.NGENG_ENGINE = Engine;
 if (typeof document === "undefined") return;
@@ -323,7 +489,15 @@ const INFO = {
   tod: { tag: "Kind truths and harmless dares.", pick: "What kind of truths and dares?", go: "Start the round", unit: ["card", "cards"],
     how: ["The card says whose turn it is.", "They choose truth or dare before they see it.", "Everyone may swap one card. Chickening out gets counted.", "Nothing that breaks the flat or anybody's heart."] },
   heads: { tag: "Guess the word on your forehead.", pick: "What kind of words?", go: "Start", unit: ["word", "words"],
-    how: ["Take turns. Hold the phone on your forehead, screen towards your friends.", "They describe the word without saying it.", "Tilt the phone down when you get it, up to pass. Tapping works too.", "Whoever gets the most words wins."] }
+    how: ["Take turns. Hold the phone on your forehead, screen towards your friends.", "They describe the word without saying it.", "Tilt the phone down when you get it, up to pass. Tapping works too.", "Whoever gets the most words wins."] },
+  dice: { tag: "Secret dice. Bid, bluff, call the liar.", pick: "", go: "Roll the dice", unit: ["die", "dice"],
+    how: ["Everyone gets secret dice on their own phone.", "Take turns bidding how many of one face there are on the whole table, counting everyone’s dice.", "Every bid has to go up: more dice, or as many of a higher face.", "Think the last bid is too much? Tap Liar. All the dice are shown, and whoever was wrong loses one.", "The last one with dice wins. Nobody says a word."] },
+  tween: { tag: "One clue. Where on the line does it sit?", pick: "What are the lines about?", go: "Deal the cards", unit: ["line", "lines"],
+    how: ["A card names the two ends of a line, like Snack and Meal.", "One of you sees a secret spot on that line and types a clue that belongs exactly there.", "Everyone else slides a marker to where they think the spot is.", "The closer you land, the more you score. The clue giver scores when the others land close."] },
+  fib: { tag: "Invent an answer. Spot the true one.", pick: "What are the questions about?", go: "Ask the first question", unit: ["question", "questions"],
+    how: ["Everyone gets the same odd question.", "Type a wrong answer that sounds right.", "All the answers come up together, with the true one among them. Pick the one you believe.", "Two points for finding the truth, and one for every friend who falls for your fib."] },
+  doodle: { tag: "Draw it, guess it, pass it on.", pick: "What should the words be about?", go: "Hand out the words", unit: ["word", "words"],
+    how: ["Everyone gets a secret word and draws it.", "Your drawing goes to the next person, who types what they think it is.", "Their guess goes to the next person, who draws that. And so on round the table.", "At the end you all look at how far each word drifted, and give a heart to the drawing you liked best."] }
 };
 const OPT_UI = {
   wolf: [{ k: "w", label: "Werewolves", pick: ["1", "2", "3"], cap: "More werewolves need more players: two from six, three from eight." }, { k: "seer", label: "Seer", pick: ["Off", "On"], hint: ["", "Learns the truth about one person each night."] },
@@ -336,7 +510,13 @@ const OPT_UI = {
   likely: [{ k: "len", label: "Cards", pick: ["10", "15", "25"] }],
   tod: [{ k: "len", label: "Turns each", pick: ["2", "3", "5"] }],
   heads: [{ k: "act", label: "How", pick: ["On your forehead", "Act it out"], hint: ["You can't see the word. The others describe it.", "Only you see the word. Act it out without a sound."] },
-    { k: "sec", label: "Seconds a turn", pick: ["45", "60", "90"] }]
+    { k: "sec", label: "Seconds a turn", pick: ["45", "60", "90"] }],
+  dice: [{ k: "d", label: "Dice each", pick: ["3", "4", "5"], hint: ["A quick game.", "A little longer.", "The classic. It takes a while with five or six of you."] },
+    { k: "wild", label: "Ones", pick: ["Plain", "Wild"], hint: ["A one is just a one.", "Ones count as any face, so the bids run higher. Nobody can bid on ones."] }],
+  tween: [{ k: "len", label: "Clues each", pick: ["1", "2", "3"] }],
+  fib: [{ k: "len", label: "Questions", pick: ["3", "5", "8"] }],
+  doodle: [{ k: "sec", label: "Seconds to draw", pick: ["45", "60", "90"] },
+    { k: "len", label: "How far each word travels", pick: ["Short", "Long"], hint: ["Four passes at most.", "Up to six passes: once round the whole table."] }]
 };
 
 /* ---------- cards this phone has shown ---------- */
@@ -350,7 +530,7 @@ function markSeen(g, texts, key) {
 }
 /* every card of the chosen themes, for counting */
 function cardsIn(g, themes) {
-  if (g === "wolf") return themes.map(i => ({ x: E.themesOf(g)[i].id }));
+  if (g === "wolf" || g === "dice") return themes.map(i => ({ x: E.themesOf(g)[i].id }));
   if (g === "tod") return E.pool(g, themes, "truth").concat(E.pool(g, themes, "dare"));
   if (g === "deep") return [0, 1, 2].flatMap(l => E.pool(g, themes, l));
   return E.pool(g, themes);
@@ -364,6 +544,7 @@ function setCur(t, info) {
   st = info.st && typeof info.st === "object" ? { ...info.st } : {}; ui = {};
   closeOver(); saveCur(); saveSt();
   if (t.game === "imp") markSeen("imp", [E.impDeal(t).pair]);
+  setTimeout(() => tend(), 0); /* a phone game keeps an eye on its own moves from here on */
 }
 function dropCur() { cur = null; st = {}; ui = {}; closeOver(); saveCur(); }
 const canShare = () => !!cur && (cur.mine || store.get("remote", "") === cur.t.code);
@@ -372,7 +553,7 @@ function push(soon) { if (!canShare()) return; clearTimeout(pushT); pushT = setT
 function doPush() {
   if (!canShare()) return;
   const t = cur.t, roles = {}; t.ids.forEach(id => roles[id] = "in");
-  const d = { game: t.game, round: cur.at, roles, by: cur.by, at: cur.at, meta: { code: t.code, v: DECKS.v, n: cur.n, one: (cur.mine ? cur.one : cur.hostOne) ? 1 : 0, st } };
+  const d = { game: t.game, round: cur.at, roles, by: cur.by, at: cur.at, meta: { code: t.code, v: E.VER, n: cur.n, one: (cur.mine ? cur.one : cur.hostOne) ? 1 : 0, st } };
   heard(t.code, cur.n);
   Promise.resolve().then(() => H.setDeal(d)).then(() => { pushTry = 0; }, () => { if (++pushTry < 5) { clearTimeout(pushT); pushT = setTimeout(doPush, 2500); } });
 }
@@ -418,7 +599,7 @@ function syncIn() {
   }
   if (older) { if (cur && cur.t.code === last.code) push(); return; }
   if (dead) return heard(m.code, n);
-  if (m.v !== DECKS.v) { ui0.stale = { by: d.by, code: m.code }; return; }
+  if (m.v !== E.VER) { ui0.stale = { by: d.by, code: m.code }; return; }
   const r = E.decode(m.code, rosterNow());
   if (!r.t) { ui0.unread = { by: d.by, code: m.code, one: !!m.one }; return; } /* perhaps a guest this phone hasn't heard of yet: try again when the list of people updates */
   heard(m.code, n); ui0.stale = ui0.unread = null;
@@ -439,7 +620,7 @@ function remoteTable() {
   const d = H.deal(), m = d && d.meta;
   if (!m || typeof m.code !== "string" || !m.v || (m.st && m.st.end) || now() - (d.at || 0) > FRESH) return null;
   if (cur && cur.t.code === m.code) return null;
-  if (m.v !== DECKS.v) return { by: d.by, stale: true };
+  if (m.v !== E.VER) return { by: d.by, stale: true };
   const r = E.decode(m.code, rosterNow());
   return r.t ? { by: d.by, t: r.t, one: !!m.one, code: m.code } : { by: d.by, unread: true, one: !!m.one };
 }
@@ -457,6 +638,7 @@ function joinCode(str) {
 }
 /* start a table from this phone: pick the freshest cards, make the code, tell the others */
 function deal(cfg, one) {
+  tend(true); /* a phone game that is over keeps its result before this table replaces it */
   const R = rosterNow(), s = seenAll(), seed = E.pickSeed(cfg, R, s.g[cfg.game] || {}, s.n);
   const t = E.makeTable({ ...cfg, seed }, R); t.code = E.encode(t, R);
   const d = H.deal(), inSheet = d && d.meta ? d.meta.n | 0 : 0;
@@ -484,7 +666,7 @@ function draftOf(g) {
   if (!draft[g]) { const d = (store.get("draft", {}) || {})[g] || {}, n = E.themesOf(g).length; draft[g] = { ids: null, themes: (d.themes || []).filter(i => i >= 0 && i < n), opts: { ...E.DEF[g], ...(d.opts || {}) }, one: !!d.one }; }
   const d = draft[g], all = people().map(p => p.id);
   if (!d.ids) d.ids = store.get("players", null) || H.crew.map(p => p.id);
-  d.ids = d.ids.filter(id => all.includes(id));
+  d.ids = d.ids.filter(id => all.includes(id) && !(isPhone(g) && id[0] === "~"));
   return d;
 }
 function keepDraft(g) { const all = store.get("draft", {}) || {}, d = draft[g]; all[g] = { themes: d.themes, opts: d.opts, one: d.one }; store.set("draft", all); store.set("players", d.ids); }
@@ -529,7 +711,9 @@ function listen(el) {
   el.addEventListener("submit", e => { const f = FORM[e.target.dataset.form]; if (f) { e.preventDefault(); f(e.target); } });
   /* press and hold to see a secret card; letting go hides it again */
   el.addEventListener("pointerdown", e => { const p = e.target.closest("[data-peek]"); if (!p) return; e.preventDefault(); p.classList.add("open"); ui.peeked = true; });
-  el.addEventListener("contextmenu", e => { if (e.target.closest("[data-peek]")) e.preventDefault(); });
+  el.addEventListener("contextmenu", e => { if (e.target.closest("[data-peek],[data-pad]")) e.preventDefault(); });
+  el.addEventListener("input", e => { const f = e.target.dataset && INPUT[e.target.dataset.in]; if (f) { lastTouch = now(); f(e.target); } });
+  el.addEventListener("pointerdown", e => { const pad = e.target.closest("[data-pad]"); if (pad) { e.preventDefault(); padDown(pad, e); } });
   el.addEventListener("keydown", e => { const p = e.target.closest && e.target.closest("[data-peek]"); if (p && (e.key === " " || e.key === "Enter")) { e.preventDefault(); p.classList.add("open"); } });
   el.addEventListener("keyup", e => { const p = e.target.closest && e.target.closest("[data-peek]"); if (p) p.classList.remove("open"); });
 }
@@ -549,7 +733,7 @@ function render() {
    Werewolf, a phone being passed round, a running timer. A phone in your own hand may sleep as usual. */
 let wakeL = null, wakeAsk = false;
 function awake() {
-  const want = !document.hidden && (!!HU || !!W || (!!cur && onGames && sub === "table" && (cur.one || !!ui.timer)));
+  const want = !document.hidden && (!!HU || !!W || (!!cur && onGames && sub === "table" && (cur.one || !!ui.timer || isPhone(cur.t.game))));
   if (!want) { if (wakeL) { const w = wakeL; wakeL = null; w.release().catch(() => {}); } return; }
   if (wakeL || wakeAsk || !navigator.wakeLock) return;
   wakeAsk = true;
@@ -566,7 +750,11 @@ function pill() {
 ACT.noPill = () => { ui0.invite = null; render(); };
 
 /* ---------- Games: the first screen ---------- */
-const SHOW = ["imp", "likely", "heads", "tod", "kepo", "deep", "wolf"];
+const SHOW = ["imp", "likely", "heads", "tod", "kepo", "deep", "wolf"], QUIET = ["dice", "tween", "fib", "doodle"].filter(g => DECKS.games[g]); /* a phone that still holds last week's cards has none for these yet */
+/* the two shelves: games for a room that can be loud, and games for when it has to stay quiet */
+const KIND = { irl: { n: "IRL games", e: "🗣️", d: "Out loud, together in the room. One phone or everyone’s." },
+  phone: { n: "Phone games", e: "🤫", d: "For when you have to be quiet. Every move happens on your own phone, so nobody says a word." } };
+const kindNow = () => store.get("kind", "irl") === "phone" ? "phone" : "irl";
 function liveCard() {
   const art = id => `<span class="gart" aria-hidden="true">${H.art[id] || ""}</span>`;
   if (cur) {
@@ -582,16 +770,22 @@ function liveCard() {
 }
 function tonightHTML() {
   const parts = [];
-  for (const id of SHOW) { const t = tonight(id); if (!t.rounds) continue;
+  for (const id of SHOW.concat(QUIET)) { const t = tonight(id); if (!t.rounds) continue;
     parts.push(`<div class="gt-row"><b>${esc(game(id).n)}</b><span class="muted small">${plural(t.rounds, "round")}</span><div class="gt-who">${t.rows.filter(r => r[1] > 0).slice(0, 6).map(([p, n]) => `<span>${dot(p, 22)}${esc(nameOf(p))} <b>${n}</b></span>`).join("")}</div></div>`); }
   return parts.length ? `<div class="card gt"><h3>Tonight’s scores</h3>${parts.join("")}</div>` : "";
 }
 function homeHTML() {
-  const tiles = SHOW.map(id => { const g = game(id), n = E.themesOf(id).length; return `<a class="gz-tile ${g.c}" href="#games/new/${id}"><span class="gart" aria-hidden="true">${H.art[id] || ""}</span><b>${esc(g.n)}</b><span>${esc(INFO[id].tag)}</span><i>${E.MINP[id]}+ players · ${n} ${id === "wolf" ? "places" : "themes"}</i></a>`; }).join("");
-  return `<div class="gz" data-key="home">${liveCard()}
+  const kind = kindNow(), ph = kind === "phone";
+  const tiles = (ph ? QUIET : SHOW).map(id => { const g = game(id), n = E.themesOf(id).length;
+    const meta = ph ? `${E.MINP[id]} to ${E.MAXP} players${id === "dice" ? " · 3 to 5 dice each" : ` · ${n} themes`}` : `${E.MINP[id]}+ players · ${n} ${id === "wolf" ? "places" : "themes"}`;
+    return `<a class="gz-tile ${g.c}" href="#games/new/${id}"><span class="gart" aria-hidden="true">${H.art[id] || ""}</span><b>${esc(g.n)}</b><span>${esc(INFO[id].tag)}</span><i>${meta}</i></a>`; }).join("");
+  return `<div class="gz" data-key="home-${kind}">${liveCard()}
   <div class="gz-head"><div><h2>Game night</h2><p class="muted">One of you picks a game and starts it. Everyone else taps Join.</p></div><a class="btn green gz-join" href="#games/join">Join a game</a></div>
-  <div class="gz-grid">${tiles}</div>${tonightHTML()}</div>`;
+  <div class="seg gz-kind" role="group" aria-label="Kind of game">${["irl", "phone"].map(k => `<button data-a="kind" data-v="${k}" aria-pressed="${kind === k}"><span aria-hidden="true">${KIND[k].e}</span> ${KIND[k].n}</button>`).join("")}</div>
+  <p class="gz-what">${KIND[kind].d}</p>
+  <div class="gz-grid">${tiles}</div>${ph && !QUIET.length ? `<div class="card gl-note"><b>The phone games haven’t arrived on this phone yet</b><span class="muted">Close the app and open it again.</span><button class="btn" data-a="reload">Reload</button></div>` : ""}${ph && !H.synced() ? `<div class="card gl-note"><b>Phone games need the group connection</b><span class="muted">Each move travels through the shared sheet, so every phone has to be signed in with the group passcode.</span><button class="btn" data-a="gate">Sign in</button></div>` : ""}${tonightHTML()}</div>`;
 }
+ACT.kind = v => { store.set("kind", v === "phone" ? "phone" : "irl"); render(); };
 ACT.reload = () => location.reload();
 ACT.gate = () => H.gate();
 ACT.joinLive = () => { const r = remoteTable(); if (r && r.code && joinCode(r.code)) { if (onGames && sub === "table") render(); else go("table"); } };
@@ -608,15 +802,18 @@ function joinHTML() {
 FORM.code = f => { const i = f.querySelector("input"); if (joinCode(i.value)) { i.value = ""; swap("table"); } };
 
 /* ---------- Start a game: players, themes, options ---------- */
-const setupGame = () => { const g = sub.startsWith("new/") ? sub.slice(4) : ""; return E.ORDER.includes(g) ? g : ""; };
+/* one phone passed round the table: not for Heads up (it always is) and not for the phone games (they never are) */
+const onePhone = (g, d) => g !== "heads" && !isPhone(g) && (d.one || d.ids.some(id => id[0] === "~"));
+const canDeal = g => E.ORDER.includes(g) && !!E.themesOf(g);
+const setupGame = () => { const g = sub.startsWith("new/") ? sub.slice(4) : ""; return canDeal(g) ? g : ""; };
 const optCap = (g, k, n) => g === "imp" && k === "n" ? (n >= 6 ? 1 : 0) : g === "wolf" && k === "w" ? Math.max(1, Math.floor((n - 2) / 2)) - 1 : 99;
 function setupHTML(g) {
-  if (!E.ORDER.includes(g)) return homeHTML();
-  const G = game(g), I = INFO[g], d = draftOf(g), themes = E.themesOf(g), n = d.ids.length, min = E.MINP[g];
+  if (!canDeal(g)) return homeHTML();
+  const G = game(g), I = INFO[g], d = draftOf(g), themes = E.themesOf(g), n = d.ids.length, min = E.MINP[g], ph = isPhone(g), max = ph ? E.MAXP : 99;
   const sel = d.themes.length ? d.themes : themes.map((_, i) => i), cards = cardsIn(g, sel), seen = seenAll().g[g] || {}, fresh = cards.filter(c => !seen[E.hashOf(c.x)]).length;
-  const label = d.themes.length ? E.themeLabel({ game: g, themes: d.themes, all: false }) : g === "wolf" ? "Any place" : "Mix of everything";
-  const count = g === "wolf" ? "" : ` · ${plural(cards.length, I.unit[0], I.unit[1])}${fresh === cards.length ? "" : fresh ? `, ${fresh} new to you` : ", all seen before"}`;
-  const hasLocal = d.ids.some(id => id[0] === "~"), one = g !== "heads" && (d.one || hasLocal);
+  const label = g === "dice" ? `${E.DICE[d.opts.d]} dice each${d.opts.wild ? ", ones wild" : ""}` : d.themes.length ? E.themeLabel({ game: g, themes: d.themes, all: false }) : g === "wolf" ? "Any place" : "Mix of everything";
+  const count = g === "wolf" || g === "dice" ? "" : ` · ${plural(cards.length, I.unit[0], I.unit[1])}${fresh === cards.length ? "" : fresh ? `, ${fresh} new to you` : ", all seen before"}`;
+  const hasLocal = d.ids.some(id => id[0] === "~"), one = onePhone(g, d), off = ph && !H.synced();
   const groups = [...new Set(themes.map(t => t.g || ""))];
   const grid = groups.map(gr => `${gr ? `<h4 class="gs-gr">${esc(gr)}</h4>` : ""}<div class="gs-themes">${themes.map((t, i) => (t.g || "") !== gr ? "" : `<button class="th" data-a="theme" data-v="${i}" aria-pressed="${d.themes.includes(i)}"><span class="e" aria-hidden="true">${t.e}</span><b>${esc(t.n)}</b><span>${esc(t.d)}</span></button>`).join("")}</div>`).join("");
   const opts = OPT_UI[g].map(o => { const cap = optCap(g, o.k, n), v = Math.min(d.opts[o.k] | 0, cap);
@@ -630,23 +827,25 @@ function setupHTML(g) {
   <div class="gs-hero ${G.c}"><span class="gart" aria-hidden="true">${H.art[g] || ""}</span><div><h2>${esc(G.n)}</h2><p>${esc(I.tag)}</p></div>
    <button class="gs-howb" data-a="how" aria-expanded="${how}">How to play <span aria-hidden="true">${how ? "▴" : "▾"}</span></button>${how ? `<ol class="gs-how">${I.how.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}</div>
   <section class="gs-step"><h3>Who’s playing? <small>${n} of you</small></h3>
-   <div class="gs-ppl">${people().map(p => `<button class="chip" data-a="who" data-v="${esc(p.id)}" aria-pressed="${d.ids.includes(p.id)}">${dot(p.id, 22)}${esc(p.n)}${p.local ? ` <small>no app</small>` : ""}</button>`).join("")}<button class="chip add" data-a="addGuest" aria-expanded="${!!ui0.adding}">+ Someone else</button></div>
-   ${ui0.adding ? `<form class="gs-add" data-form="guest"><input id="gGuest" data-own="guest" type="text" maxlength="16" placeholder="Their name" autocomplete="off" aria-label="Name"><button class="btn">Add</button></form><span class="muted small">For a friend without the app. They play when you pass this phone round.${localGuests().length ? ` <button class="lnk" data-a="clearGuests">Remove the guests</button>` : ""}</span>` : ""}
-   ${n < min ? `<span class="gs-warn">${esc(G.n)} needs at least ${min} players.</span>` : ""}</section>
-  <section class="gs-step"><h3>${esc(I.pick)}</h3>
+   <div class="gs-ppl">${people().filter(p => !ph || !p.local).map(p => `<button class="chip" data-a="who" data-v="${esc(p.id)}" aria-pressed="${d.ids.includes(p.id)}">${dot(p.id, 22)}${esc(p.n)}${p.local ? ` <small>no app</small>` : ""}</button>`).join("")}${ph ? "" : `<button class="chip add" data-a="addGuest" aria-expanded="${!!ui0.adding}">+ Someone else</button>`}</div>
+   ${ph ? `<span class="muted small">Everyone plays on their own phone, signed in to the group. Each move travels through the shared sheet and shows up on the others a few seconds later.</span>` : ""}
+   ${ui0.adding && !ph ? `<form class="gs-add" data-form="guest"><input id="gGuest" data-own="guest" type="text" maxlength="16" placeholder="Their name" autocomplete="off" aria-label="Name"><button class="btn">Add</button></form><span class="muted small">For a friend without the app. They play when you pass this phone round.${localGuests().length ? ` <button class="lnk" data-a="clearGuests">Remove the guests</button>` : ""}</span>` : ""}
+   ${n < min ? `<span class="gs-warn">${esc(G.n)} needs at least ${min} players.</span>` : n > max ? `<span class="gs-warn">${esc(G.n)} is for ${max} players at most. With more phones the moves get slow.</span>` : ""}
+   ${off ? `<span class="gs-warn">This phone isn’t connected to the group yet, so it can’t start a phone game. <button class="lnk" data-a="gate">Sign in</button></span>` : ""}</section>
+  ${themes.length < 2 ? "" : `<section class="gs-step"><h3>${esc(I.pick)}</h3>
    <div class="gs-quick"><button class="chip" data-a="themeAll" aria-pressed="${!d.themes.length}">✨ ${g === "wolf" ? "Any place" : "Mix of everything"}</button><button class="chip" data-a="themeDice">🎲 Surprise me</button></div>
-   ${grid}${short ? `<span class="gs-warn">${short}</span>` : ""}</section>
+   ${grid}${short ? `<span class="gs-warn">${short}</span>` : ""}</section>`}
   <section class="gs-step"><h3>Options</h3>${opts}</section>
-  ${g === "heads" ? "" : `<section class="gs-step"><h3>How are you playing?</h3><div class="seg" role="group" aria-label="How are you playing?"><button data-a="one" data-v="0" aria-pressed="${!one}"${hasLocal ? " disabled" : ""}>Everyone’s own phone</button><button data-a="one" data-v="1" aria-pressed="${one}">Pass one phone round</button></div>
+  ${g === "heads" || ph ? "" : `<section class="gs-step"><h3>How are you playing?</h3><div class="seg" role="group" aria-label="How are you playing?"><button data-a="one" data-v="0" aria-pressed="${!one}"${hasLocal ? " disabled" : ""}>Everyone’s own phone</button><button data-a="one" data-v="1" aria-pressed="${one}">Pass one phone round</button></div>
    <span class="muted small">${one ? (hasLocal ? "A guest without the app is playing, so this phone gets passed round. " : "") + "Only this phone is needed. It says who to hand it to." : "You each read your own card on your own phone. The others tap Join a game."}</span></section>`}
-  <div class="gs-go"><div class="gs-sum"><b>${plural(n, "player")}${one ? " · one phone" : ""}</b><span>${esc(label)}${count}</span></div><button class="btn red" data-a="start"${n < min || ui0.starting ? " disabled" : ""}>${ui0.starting ? "Starting…" : esc(I.go)}</button></div>
+  <div class="gs-go"><div class="gs-sum"><b>${plural(n, "player")}${one ? " · one phone" : ""}</b><span>${esc(label)}${count}</span></div><button class="btn red" data-a="start"${n < min || n > max || off || ui0.starting ? " disabled" : ""}>${ui0.starting ? "Starting…" : esc(I.go)}</button></div>
   ${ui0.clash && cur ? `<div class="gs-clash" role="dialog" aria-label="Someone else started"><div class="card"><b>${esc(nameOf(cur.by))} just started ${esc(game(cur.t.game).n)}</b><span class="muted">Two tables at once is how everyone gets lost. Join theirs?</span><a class="btn green" href="#games/table" data-a="clashJoin">Join ${esc(nameOf(cur.by))}’s game</a><button class="btn ghost" data-a="clashMine">Start mine instead</button></div></div>` : ""}</div>`;
 }
 const edit = f => { const g = setupGame(); if (!g) return; f(draftOf(g), g); keepDraft(g); render(); };
 ACT.who = id => edit(d => { d.ids = d.ids.includes(id) ? d.ids.filter(x => x !== id) : d.ids.concat(id); });
 ACT.theme = v => edit((d, g) => { const i = +v; d.themes = d.themes.includes(i) ? d.themes.filter(x => x !== i) : d.themes.concat(i).sort((a, b) => a - b); if (d.themes.length >= E.themesOf(g).length) d.themes = []; });
 ACT.themeAll = () => edit(d => { d.themes = []; });
-ACT.themeDice = () => edit((d, g) => { const n = E.themesOf(g).length, k = g === "wolf" ? 1 : 2 + Math.floor(Math.random() * 2); d.themes = E.shuffled(Array.from({ length: n }, (_, i) => i), Math.random).slice(0, k).sort((a, b) => a - b); });
+ACT.themeDice = () => edit((d, g) => { const n = E.themesOf(g).length, k = g === "wolf" ? 1 : Math.min(n - 1, 2 + Math.floor(Math.random() * 2)); d.themes = E.shuffled(Array.from({ length: n }, (_, i) => i), Math.random).slice(0, k).sort((a, b) => a - b); });
 ACT.opt = v => edit(d => { const [k, i] = v.split(":"); d.opts[k] = +i; });
 ACT.one = v => edit(d => { d.one = v === "1"; });
 ACT.how = () => { const g = setupGame(), seen = store.get("how", []) || []; store.set("how", seen.includes(g) ? seen.filter(x => x !== g) : seen.concat(g)); render(); };
@@ -663,8 +862,10 @@ FORM.guest = f => {
 ACT.start = async () => {
   const g = setupGame(); if (!g || ui0.starting) return; const d = draftOf(g);
   if (d.ids.length < E.MINP[g]) return H.toast(`${game(g).n} needs at least ${E.MINP[g]} players`);
+  if (isPhone(g) && d.ids.length > E.MAXP) return H.toast(`${game(g).n} is for ${E.MAXP} players at most`);
+  if (isPhone(g) && !H.synced()) return H.gate();
   keepDraft(g);
-  const one = g !== "heads" && (d.one || d.ids.some(id => id[0] === "~"));
+  const one = onePhone(g, d);
   if (H.synced() && !one) { /* look once more before dealing: two people starting at the same moment is how a table splits */
     const had = cur ? cur.t.code : ""; ui0.starting = true; render();
     await Promise.race([Promise.resolve().then(() => H.refresh()).catch(() => {}), sleep(2500)]);
@@ -674,7 +875,7 @@ ACT.start = async () => {
   }
   begin(g);
 };
-function begin(g) { const d = draftOf(g); ui0.clash = false; deal({ game: g, ids: d.ids, opts: d.opts, themes: d.themes }, g !== "heads" && (d.one || d.ids.some(id => id[0] === "~"))); swap("table"); }
+function begin(g) { const d = draftOf(g); ui0.clash = false; deal({ game: g, ids: d.ids, opts: d.opts, themes: d.themes }, onePhone(g, d)); swap("table"); }
 ACT.clashJoin = () => { ui0.clash = false; swap("table"); };
 ACT.clashMine = () => { const g = setupGame(); if (g) begin(g); };
 
@@ -687,7 +888,7 @@ const progress = (i, n, word) => `<div class="gprog"><span>${word} ${Math.min(i 
 const stepper = (i, n, next) => `<div class="gp-row">${i ? btn("pos", "‹", "alt sq", i - 1) : ""}${btn("pos", i + 1 >= n ? "Finish ›" : next || "Next card ›", "", i + 1)}</div>`;
 const turnLine = (id, verb, mineTxt) => `<div class="gturn">${dot(id, 28)}<b>${id === iAm() && !cur.one ? esc(mineTxt) : esc(nameOf(id)) + " " + verb}</b></div>`;
 const peek = (title, k, w, s, cls = "") => `<div class="peek ${cls}" data-peek tabindex="0" role="button" aria-label="${esc(title)}"><div class="shut"><span class="ring" aria-hidden="true">👆</span><b>${esc(title)}</b><span>Let go to hide it again</span></div><div class="show"><span class="k">${esc(k)}</span><b class="w">${w}</b>${s ? `<span class="s">${s}</span>` : ""}</div></div>`;
-const watching = () => `<div class="gcard"><div class="k">You’re watching</div><div class="big sm">No card for you this round</div><p>Tap “Table” at the top if you want to play after all.</p></div>`;
+const watching = (what = "No card for you this round") => `<div class="gcard"><div class="k">You’re watching</div><div class="big sm">${what}</div><p>Tap “Table” at the top if you want to play after all.</p></div>`;
 const fmtTime = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const handover = (id, i, ids) => `<div class="gcard hand" data-key="pass-${i}"><div class="k">${i ? "Now pass the phone to" : "Hand the phone to"}</div>${dot(id, 64)}<div class="big">${esc(nameOf(id))}</div><p>Everyone else looks away.</p></div><div class="gdots" aria-hidden="true">${ids.map((x, j) => `<i class="${j < i ? "on" : j === i ? "now" : ""}"></i>`).join("")}</div>`;
 /* one phone going round the table: who gets it next, then their secret card */
@@ -702,8 +903,10 @@ function nextFoot(label) {
 }
 function playHTML() {
   const t = cur.t, g = game(t.game), me = iAm();
-  const b = !cur.one && (me === null || ui.asking) ? whoHTML() : PLAY[t.game](t, me);
-  return `<header class="gp-top"><button class="gp-x" data-a="exit" aria-label="Back to all games">‹</button><div class="gp-title"><b>${esc(g.n)}</b><span>${esc(t.game === "wolf" ? E.wolfDeal(t).place.n : E.themeLabel(t))}</span></div>
+  const ph = isPhone(t.game), b = !cur.one && (me === null || ui.asking) ? whoHTML() : ph && !H.synced() ? offHTML() : PLAY[t.game](t, me);
+  ui.mineKey = b.turn || ""; /* set when the table is waiting for this phone */
+  if (ph && lagging()) b.main = `<p class="gp-lag" role="status">Slow connection. Your last tap hasn’t reached the others yet, and this phone keeps trying.</p>` + b.main;
+  return `<header class="gp-top"><button class="gp-x" data-a="exit" aria-label="Back to all games">‹</button><div class="gp-title"><b>${esc(g.n)}</b><span>${esc(t.game === "wolf" ? E.wolfDeal(t).place.n : t.game === "dice" ? `${E.DICE[t.opts.d]} dice each${t.opts.wild ? " · ones are wild" : ""}` : E.themeLabel(t))}</span></div>
    <button class="gp-code" data-a="sheet" aria-haspopup="dialog"><span>Table</span><b>${t.code.length > 11 ? "Open ›" : E.fmtCode(t.code)}</b></button></header>
   <main class="gp-main" data-scroll>${b.main}</main><footer class="gp-foot">${b.foot || ""}</footer>${ui.sheet ? sheetHTML() : ""}${ui.mine ? mineHTML() : ""}`;
 }
@@ -716,11 +919,11 @@ function sheetHTML() {
   const t = cur.t, me = iAm(), host = isHost(), link = location.origin + location.pathname + "#games/t/" + t.code;
   return `<div class="gsh" data-a="closeSheet"><div class="gsh-box" role="dialog" aria-label="This table" data-a="noop">
    <div class="gsh-head"><div><span class="k">Table code</span><b class="gsh-code${t.code.length > 11 ? " long" : ""}">${E.fmtCode(t.code)}</b></div><button class="gsh-x" data-a="closeSheet" aria-label="Close">×</button></div>
-   <p class="muted small">${H.synced() ? "Friends who are signed in get this table by themselves when they tap Join a game. Anyone else can type the code or scan this." : "This phone isn’t connected to the group, so read the code out or let friends scan this."}</p>
+   <p class="muted small">${isPhone(t.game) ? "Friends who are signed in get this table by themselves when they tap Join a game. A phone game needs every phone signed in to the group, because the moves travel through the shared sheet." : H.synced() ? "Friends who are signed in get this table by themselves when they tap Join a game. Anyone else can type the code or scan this." : "This phone isn’t connected to the group, so read the code out or let friends scan this."}</p>
    <canvas class="gsh-qr" id="gQR" width="1" height="1" data-link="${esc(link)}" role="img" aria-label="QR code that opens this table"></canvas>
    <div class="gsh-ppl">${t.ids.map(id => `<span class="${id === me ? "me" : ""}">${dot(id, 24)}${esc(nameOf(id))}${id === me ? " <small>you</small>" : id === cur.by ? " <small>started it</small>" : ""}</span>`).join("")}</div>
    ${cur.one ? "" : `<button class="lnk" data-a="reask">${me === "-" ? "You’re watching. Want to play after all?" : me ? `Not ${esc(nameOf(me))}? Change who you are` : "Choose who you are"}</button>`}
-   ${t.game === "heads" ? "" : `<div class="seg" role="group" aria-label="How this phone plays"><button data-a="mode" data-v="0" aria-pressed="${!cur.one}">My own phone</button><button data-a="mode" data-v="1" aria-pressed="${cur.one}">Pass this phone round</button></div>`}
+   ${t.game === "heads" || isPhone(t.game) ? "" : `<div class="seg" role="group" aria-label="How this phone plays"><button data-a="mode" data-v="0" aria-pressed="${!cur.one}">My own phone</button><button data-a="mode" data-v="1" aria-pressed="${cur.one}">Pass this phone round</button></div>`}
    <div class="gsh-acts"><button class="btn ${host ? "red" : "ghost"}" data-a="again">${host ? "New round, same settings" : "Deal a new round from this phone"}</button><button class="btn ghost" data-a="change">Change themes or players</button>
    ${host ? `<button class="btn ghost" data-a="end">End the game for everyone</button>` : `<button class="btn ghost" data-a="leave">Leave this table</button>`}</div></div></div>`;
 }
@@ -729,6 +932,10 @@ let qrLib = null, tick = 0;
 function afterPlay() {
   const c = $play.querySelector("#gQR");
   if (c) (qrLib || (qrLib = import("./vendor/qr/nano.js"))).then(m => { m.generate(c.dataset.link).toCanvas(c, { on: [43, 31, 24], off: [255, 252, 248], pad: 2 }); c.classList.add("on"); }).catch(() => { qrLib = null; c.hidden = true; });
+  ddClock();
+  /* a short buzz when the table starts waiting for this phone; nothing that makes a sound */
+  const key = ui.mineKey || ""; if (key && key !== ui.buzzed && ui.seenPlay && now() - lastTouch > 800) buzz();
+  if (key) ui.buzzed = key; ui.seenPlay = true;
 }
 ACT.noop = () => {};
 ACT.exit = () => go("");
@@ -743,7 +950,7 @@ ACT.mode = v => { cur.one = v === "1"; if (cur.mine) { cur.hostOne = cur.one; pu
 ACT.again = () => { nextRound(); };
 ACT.change = () => { const t = cur.t; draft[t.game] = { ids: t.ids.slice(), themes: t.all ? [] : t.themes.slice(), opts: { ...t.opts }, one: cur.one }; go("new/" + t.game); };
 ACT.leave = () => { dropCur(); swap(""); };
-ACT.end = () => { if (!cur) return; st.end = 1; bump("end"); saveSt(); doPush(); dropCur(); swap(""); };
+ACT.end = () => { if (!cur) return; tend(true); st.end = 1; bump("end"); saveSt(); doPush(); dropCur(); swap(""); };
 ACT.passOpen = () => { ui.passOpen = true; render(); };
 ACT.passNext = () => { shutPeeks(); ui.pass = (ui.pass | 0) + 1; ui.passOpen = false; render(); };
 ACT.ph = v => { ui.vote = null; ui.timer = null; setSt({ ph: +v, i: 0 }); };
@@ -1103,6 +1310,358 @@ ACT.wrNone = () => { W.pick = null; wrAfter("night"); };
 ACT.wrOut = () => { const d = E.wolfDeal(cur.t), id = W.pick; if (!id) return; W.pick = null; W.gone = []; wrDie(id, d); setSt({ out: W.dead.slice() }); wrGo("gone"); };
 ACT.wrNight = () => wrAfter("night");
 
+/* ====================================================================================================
+   PHONE GAMES: for when the room has to stay quiet
+   Nothing is said out loud and nothing makes a sound. Each move goes into this player's own row in the shared sheet,
+   and every phone reads all the rows together (the engine explains why that can't go wrong).
+   ==================================================================================================== */
+const isPhone = g => E.PHONE.includes(g);
+let rowMem = { c: "", by: {} };   /* the most this phone has seen of everyone's rows at this table */
+const rowW = {};                  /* one writer per row, so two saves of the same row never overtake each other */
+const myRows = () => { const L = store.get("rows", null); return cur && L && L.c === cur.t.code && L.by && typeof L.by === "object" ? L.by : {}; };
+const sheetRow = id => { const d = (H.log() || []).find(x => x && x.id === "p-" + id && cur && x.c === cur.t.code); return d && d.e && typeof d.e === "object" ? d.e : null; };
+/* A phone trusts the copy of its own row that it keeps itself, and remembers everything it has seen in the others' rows.
+   So an answer from the sheet that is slow, or older than the one before, never takes a move back. */
+function rowsNow() {
+  if (!cur) return {};
+  const code = cur.t.code; if (rowMem.c !== code) rowMem = { c: code, by: {} };
+  for (const id of cur.t.ids) { const e = sheetRow(id); if (e) rowMem.by[id] = { ...(rowMem.by[id] || {}), ...e }; }
+  for (const [id, e] of Object.entries(myRows())) rowMem.by[id] = { ...(rowMem.by[id] || {}), ...e };
+  return rowMem.by;
+}
+/* say something in this player's row: tell("c2", "my clue") */
+function tell(k, v) {
+  const id = iAm(); if (!cur || !id || id === "-" || !isPhone(cur.t.game)) return false;
+  if (!H.synced()) { H.toast("This phone isn’t connected to the group, so the others can’t see that."); return false; }
+  const by = { ...myRows() }; by[id] = { ...(rowsNow()[id] || {}), ...(by[id] || {}), [k]: v };
+  store.set("rows", { c: cur.t.code, by }); lastTouch = now();
+  sendRow(id); tend(); render(); return true;
+}
+function sendRow(id) {
+  const w = rowW[id] || (rowW[id] = { busy: false, dirty: false, tries: 0, sent: 0, from: 0 });
+  w.dirty = true; if (w.busy) return; w.busy = true; w.from = now();
+  setTimeout(() => { if (w.busy && lagging()) render(); }, 7200); /* still not through after seven seconds: say so */
+  (async () => {
+    while (w.dirty) {
+      w.dirty = false; const e = myRows()[id]; if (!cur || !e) break;
+      try { /* a save that hangs (a tunnel, a dead spot) counts as one that failed, so the phone tries again instead of waiting for it */
+        await Promise.race([H.putRow ? H.putRow("p-" + id, { c: cur.t.code, e, at: now() }) : H.setLog("p-" + id, { c: cur.t.code, e, at: now() }), sleep(12000).then(() => { throw new Error("slow"); })]);
+        const late = lagging(); w.sent = now(); w.tries = 0; w.from = w.dirty ? now() : 0; if (late) render(); }
+      catch (x) { w.tries++; if (w.tries === 2) render(); if (w.tries > 8) break; w.dirty = true; await sleep(Math.min(3500, 1000 * w.tries)); }
+    }
+    w.busy = false; w.from = 0;
+  })();
+}
+/* a move of mine that still hasn't reached the sheet after a few seconds, or after two tries */
+const lagging = () => Object.keys(myRows()).some(id => { const w = rowW[id]; return !!w && (w.tries >= 2 || (w.busy && !!w.from && now() - w.from > 7000)); });
+/* the table in the sheet is the one this phone is at, and it is still on */
+const liveHere = () => { const d = H.deal(), m = d && d.meta; return !!cur && !!m && m.code === cur.t.code && !(m.st && m.st.end); };
+/* if the sheet's copy of my row is missing something I said, say it again. `tend` looks every few seconds while a phone game is on,
+   so a move that the sheet lost, or that another phone tidied away by mistake, is back within a few seconds. */
+function heal() {
+  if (!liveHere()) return;
+  for (const [id, e] of Object.entries(myRows())) {
+    const w = rowW[id] || {}, have = sheetRow(id) || {}; if (!Object.keys(e).some(k => !(k in have))) continue;
+    if (w.busy || now() - (w.sent || 0) < 4000) continue;
+    /* the sheet's copy may hold something this phone never said (the same player on a second phone): keep it, so the two never undo each other */
+    if (Object.keys(have).some(k => !(k in e))) { const L = store.get("rows", null); if (L && L.c === cur.t.code && L.by) { L.by[id] = { ...have, ...e }; store.set("rows", L); } }
+    sendRow(id);
+  }
+}
+/* rows of a table that is over are taken out of the sheet, so every refresh has less to carry */
+const swept = {};
+function sweep() {
+  const d = H.deal(), m = d && d.meta, live = m && !(m.st && m.st.end) && now() - (d.at || 0) < FRESH ? m.code : "", me = H.me(), as = store.get("as", null);
+  for (const r of H.log() || []) {
+    if (!r || typeof r.id !== "string" || r.id.slice(0, 2) !== "p-" || (cur && r.c === cur.t.code) || now() - (swept[r.id] || 0) < 5 * 60e3) continue;
+    const age = now() - (+r.at || 0), own = r.id === "p-" + me || r.id === "p-" + as;
+    if (r.c === live ? age < FRESH : age < (own ? 3 : 20) * 60e3) continue;
+    swept[r.id] = now(); H.dropLog(r.id);
+  }
+}
+/* the points of a finished phone game, or null while it is still going */
+function phoneResult(force) {
+  const t = cur.t, g = t.game, rows = rowsNow();
+  if (g === "dice") { const S = E.diceGame(t, rows); if (!S.winner) return null; const pts = {}; t.ids.forEach(id => pts[id] = id === S.winner ? 1 : 0); return { pts }; }
+  const G = g === "tween" ? E.tweenGame(t, rows) : g === "fib" ? E.fibGame(t, rows) : E.doodleGame(t, rows);
+  if (!G.over || (g === "doodle" && !G.allVoted && !(force && Object.keys(G.votes).length))) return null;
+  return { pts: G.pts };
+}
+/* everything a phone game needs done in the background: resend, keep the result, tidy the sheet */
+let tending = false, tendT = 0;
+function tend(force) {
+  if (tending || !H) return; tending = true;
+  try {
+    clearTimeout(tendT); if (cur && isPhone(cur.t.game)) tendT = setTimeout(() => tend(), 5000); /* a steady look, so nothing here waits for the sheet to change */
+    if (cur && isPhone(cur.t.game) && H.synced()) {
+      if (cur.t.game === "doodle") ddLate();
+      heal();
+      const res = phoneResult(force);
+      if (res) { /* every phone works out the same result; the starter's phone keeps it, and another one does if that phone has gone quiet */
+        if (force || !ui.saveAt) ui.saveAt = now() + (isHost() || force ? 0 : 5000 + Math.random() * 4000);
+        if (now() >= ui.saveAt) saveResult(res); else { clearTimeout(ui.saveT); ui.saveT = setTimeout(() => tend(), ui.saveAt - now() + 60); }
+      }
+    }
+    if (H.synced()) sweep();
+  } finally { tending = false; }
+}
+const INPUT = {};
+/* who may carry on without a quiet player: the starter, or any player when the starter is only watching (a watcher has no row to say it in) */
+const leads = () => { const me = iAm(); return !!cur && !!me && me !== "-" && cur.t.ids.includes(me) && (isHost() || !cur.t.ids.includes(cur.by)); };
+const buzz = () => { if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {} };
+/* which finished round this phone has looked at: everyone moves on from an answer when they are ready */
+const seenN = () => { const d = store.get("sr", null); return cur && d && d.c === cur.t.code ? d.n | 0 : 0; };
+const setSeen = n => store.set("sr", { c: cur.t.code, n });
+const waitChips = (ids, done, label) => `<div class="gready"><span class="k">${label}</span><div>${ids.map(id => `<span class="${done(id) ? "ok" : ""}">${dot(id, 22)}${esc(nameOf(id))}${done(id) ? " ✓" : ""}</span>`).join("")}</div></div>`;
+const offHTML = () => ({ main: `<div class="gcard" data-key="ph-off"><div class="k">Not connected</div><div class="big sm">Phone games travel through the group’s shared sheet</div><p>Sign in with the group passcode and this table opens by itself.</p></div>`, foot: btn("gate", "Sign in") });
+const winLine = (rows, verb) => { const tops = topOf(rows); return tops.length ? `${faces(tops)}<div class="big">${esc(listNames(tops))} ${tops.length > 1 ? "share the win" : verb}</div>` : `<div class="big">Nobody scored. A perfectly quiet draw.</div>`; };
+
+/* ---------- Liar's dice ---------- */
+const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+const die = (f, cls = "") => `<span class="dc-die ${cls}" role="img" aria-label="${f}"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="1.5" y="1.5" width="33" height="33" rx="8"/>${(PIPS[f] || []).map(i => `<circle cx="${9 + 9 * (i % 3)}" cy="${9 + 9 * Math.floor(i / 3)}" r="3.5"/>`).join("")}</svg></span>`;
+const diceNow = () => E.diceGame(cur.t, rowsNow());
+/* the bid being put together on this phone; it starts at the smallest bid that is allowed */
+function dicePick(S) {
+  const last = S.bids[S.bids.length - 1], lo = S.wild ? 2 : 1;
+  if (!ui.dc || ui.dc.k !== S.k) ui.dc = { k: S.k, ...(!last ? { q: 1, f: lo } : last.f < 6 ? { q: last.q, f: last.f + 1 } : { q: last.q + 1, f: lo }) };
+  return ui.dc;
+}
+PLAY.dice = (t, me) => {
+  const S = diceNow(), seen = seenN(), wildNote = S.wild ? " Ones are wild: they count as any face." : "";
+  if (S.past.length > seen) {
+    const R = S.past[S.past.length - 1], bluff = R.hits < R.q, gone = R.counts[R.loser] === 1;
+    return { main: `<div class="gcard" data-key="dc-rev-${S.past.length}"><div class="k">Round ${R.round + 1} · all dice up</div><div class="big sm">${esc(nameOf(R.caller))} called ${esc(nameOf(R.bidder))} a liar</div>
+       <div class="dc-claim"><div><span>The bid</span><b>${R.q} × ${die(R.f)}</b></div><div><span>On the table</span><b>${R.hits} × ${die(R.f)}</b></div></div>
+       <p><b>${esc(nameOf(R.bidder))} ${bluff ? "was bluffing" : "told the truth"}.</b> ${esc(nameOf(R.loser))} loses a die${gone ? " and is out" : ""}.${S.wild ? " Ones counted too." : ""}</p></div>
+      <div class="dc-hands">${S.ord.filter(id => R.counts[id] > 0).map(id => `<div class="${id === R.loser ? "lose" : ""}">${dot(id, 26)}<b>${esc(nameOf(id))}</b><span>${R.dice[id].map(d => die(d, d === R.f || (S.wild && d === 1) ? "hit" : "dim")).join("")}</span></div>`).join("")}</div>`,
+      foot: btn("srNext", S.winner ? "See who won ›" : "Next round ›", "", S.past.length) };
+  }
+  if (S.winner) { const T = tonight("dice");
+    return { main: `<div class="gcard" data-key="dc-end"><div class="k">Last one with dice</div>${faces([S.winner])}<div class="big">${esc(nameOf(S.winner))} wins</div>${S.out.length ? `<p>Out, in order: ${esc(listNames(S.out))}.</p>` : ""}</div>${T.rows.some(r => r[1] > 0) ? board("Wins tonight", T.rows.filter(r => r[1] > 0)) : ""}`, foot: nextFoot("Play again ›") }; }
+  const last = S.bids[S.bids.length - 1], myTurn = S.turn === me, inIt = !!me && me !== "-" && S.counts[me] > 0;
+  const seats = `<div class="dc-seats">${S.ord.map(id => `<span class="${id === S.turn ? "on" : ""}${S.counts[id] ? "" : " out"}">${dot(id, 24)}<b>${esc(nameOf(id))}</b><i>${S.counts[id] ? `<em>${"<u></u>".repeat(S.counts[id])}</em>` : "out"}</i></span>`).join("")}</div>`;
+  const bid = last ? `<div class="gcard" data-key="dc-bid-${S.k}"><div class="k">${last.by === me ? "You said" : esc(nameOf(last.by)) + " says"} there are at least</div><div class="dc-bid"><b>${last.q}</b><span>×</span>${die(last.f, "xl")}</div><p>Counting everyone’s dice: ${S.total} on the table.${wildNote}</p></div>`
+    : `<div class="gcard" data-key="dc-open-${S.round}"><div class="k">Round ${S.round + 1}</div><div class="big sm">${myTurn ? "You open the bidding" : esc(nameOf(S.turn)) + " opens the bidding"}</div><p>${S.total} dice on the table. Say how many of one face there are, counting everyone’s.${wildNote}</p></div>`;
+  const trail = S.bids.length > 1 ? `<div class="dc-trail" aria-label="Bids this round">${S.bids.map(b => `<span>${dot(b.by, 18)}${b.q} × ${die(b.f, "xs")}</span>`).join("")}</div>` : "";
+  const hand = inIt ? `<div class="dc-mine"><span class="k">Your dice · only you see these</span><div>${(S.dice[me] || []).map(d => die(d, "lg")).join("")}</div></div>` : me === "-" ? watching("You see the bids, not the dice") : `<p class="gnote">You’re out of dice. Watch how it ends.</p>`;
+  let foot = `<p class="gnote">${S.turn ? `Waiting for ${esc(nameOf(S.turn))}…` : ""}</p>`;
+  if (myTurn) {
+    const B = dicePick(S), lo = S.wild ? 2 : 1, ok = B.q <= S.total && E.diceBeats(B.q, B.f, last), top = !!last && last.q >= S.total && last.f === 6;
+    foot = ui.dcLiar && last ? `<p class="gnote">Call ${esc(nameOf(last.by))} a liar? Every die is shown, and one of you two loses one.</p><div class="gp-row two">${btn("dcLiar", "Not yet", "alt", "0")}${btn("dcCall", "Yes, liar!", "burg")}</div>`
+      : `${top ? `<p class="gnote">The bid can’t go any higher. Call it.</p>` : `<div class="dc-pick"><span class="dc-say">Your bid: at least</span><div class="dc-qty"><button data-a="dcQ" data-v="-1" aria-label="One fewer"${B.q <= (last ? last.q : 1) ? " disabled" : ""}>−</button><b aria-live="polite">${B.q}</b><button data-a="dcQ" data-v="1" aria-label="One more"${B.q >= S.total ? " disabled" : ""}>+</button></div>
+        <div class="dc-faces" role="group" aria-label="Of which face">${[1, 2, 3, 4, 5, 6].filter(f => f >= lo).map(f => `<button data-a="dcF" data-v="${f}" aria-pressed="${B.f === f}">${die(f)}</button>`).join("")}</div></div>`}
+       <div class="gp-row two">${last ? btn("dcLiar", "Liar!", "burg", "1") : ""}${top ? "" : btn("dcBid", ok ? `<span class="dc-lab">Bid ${B.q} × ${die(B.f, "xs")}</span>` : "Bid higher", ok ? "" : "off")}</div>`;
+  }
+  return { turn: myTurn ? "dc" + S.k : "", main: `<div class="gstack" data-key="dc-${S.round}">${seats}${bid}${trail}${hand}</div>`, foot };
+};
+ACT.srNext = v => { setSeen(v === undefined ? seenN() + 1 : +v); ui.tw = null; ui.pick = null; render(); };
+const dcFix = (S, B, viaFace) => { const last = S.bids[S.bids.length - 1]; if (!last || E.diceBeats(B.q, B.f, last)) return;
+  if (!viaFace && B.q === last.q && last.f < 6) B.f = last.f + 1; else B.q = Math.min(S.total, last.q + 1); };
+ACT.dcQ = v => { const S = diceNow(), B = dicePick(S), last = S.bids[S.bids.length - 1]; B.q = Math.max(last ? last.q : 1, Math.min(S.total, B.q + (+v))); dcFix(S, B, false); render(); };
+ACT.dcF = v => { const S = diceNow(), B = dicePick(S); B.f = +v; dcFix(S, B, true); render(); };
+ACT.dcBid = () => { const S = diceNow(), B = ui.dc; if (S.turn !== iAm() || !B || B.k !== S.k || B.q > S.total || !E.diceBeats(B.q, B.f, S.bids[S.bids.length - 1])) return; ui.dc = null; ui.dcLiar = false; tell(S.k, [B.q, B.f]); };
+ACT.dcLiar = v => { ui.dcLiar = v === "1"; render(); };
+ACT.dcCall = () => { const S = diceNow(); ui.dcLiar = false; if (S.turn !== iAm() || !S.bids.length) return render(); tell(S.k, "L"); };
+
+/* ---------- In between ---------- */
+const twWord = (v, l, r) => v <= 10 ? `Very much “${l}”` : v <= 35 ? `More “${l}”` : v < 47 ? `A touch “${l}”` : v <= 53 ? "Right in the middle" : v < 65 ? `A touch “${r}”` : v < 90 ? `More “${r}”` : `Very much “${r}”`;
+/* the line between the two ends, with the secret spot, the markers, or a slider on it */
+function twLine(r, o = {}) {
+  const bands = o.target ? `<div class="tw-bands">${[28, 18, 10, 4].map((w, k) => `<i class="b${k + 1}" style="left:${r.target - w}%;width:${2 * w}%"></i>`).join("")}</div><i class="tw-goal" style="left:${r.target}%"></i>` : "";
+  const rowOf = [], marks = Object.entries(o.marks || {}).sort((a, b) => a[1] - b[1]).map(([id, v]) => { let k = 0; while (rowOf[k] !== undefined && v - rowOf[k] < 9) k++; rowOf[k] = v; return `<span class="tw-mark" style="left:${v}%;top:${k * 30}px">${dot(id, 26)}</span>`; }).join("");
+  return `<div class="tw-line"><div class="tw-ends"><b>${esc(r.left)}</b><b>${esc(r.right)}</b></div><div class="tw-track">${bands}${o.input ? `<input id="twR" data-in="tw" data-own="${esc(cur.t.code + "r" + r.i)}" data-l="${esc(r.left)}" data-r="${esc(r.right)}" type="range" min="0" max="100" step="1" value="${o.value}" aria-label="Where between ${esc(r.left)} and ${esc(r.right)}">` : ""}</div>${marks ? `<div class="tw-marks" style="height:${rowOf.length * 30}px">${marks}</div>` : ""}</div>`;
+}
+const tweenNow = () => E.tweenGame(cur.t, rowsNow());
+PLAY.tween = (t, me) => {
+  const G = tweenNow(), n = G.rounds.length; let seen = seenN();
+  while (seen < G.cur && G.rounds[seen].skipped) seen++; /* a skipped turn has nothing to show */
+  if (seen < G.cur) {
+    const r = G.rounds[seen], rows = r.who.filter(id => id in r.g).map(id => [id, Math.abs(r.g[id] - r.target)]).sort((a, b) => a[1] - b[1]);
+    return { main: `${progress(r.i, n, "Round")}<div class="gcard" data-key="tw-rev-${r.i}"><div class="k">${esc(nameOf(r.giver))}’s clue</div><div class="big">“${esc(r.clue)}”</div>${twLine(r, { target: true, marks: r.g })}</div>
+      <div class="tw-res">${rows.map(([id, d]) => `<div>${dot(id, 24)}<span>${esc(nameOf(id))}</span><em>${d ? d + " away" : "spot on"}</em><b>+${r.got[id]}</b></div>`).join("")}<div>${dot(r.giver, 24)}<span>${esc(nameOf(r.giver))}</span><em>gave the clue</em><b>+${r.got[r.giver]}</b></div></div>`,
+      foot: btn("srNext", seen + 1 >= n ? "Final scores ›" : "Next round ›", "", seen + 1) };
+  }
+  if (G.over) { const rows = ranked(G.pts);
+    return { main: `<div class="gcard" data-key="tw-end"><div class="k">That’s every clue</div>${winLine(rows, "reads minds best")}</div>${board("Points", rows)}`, foot: nextFoot("Play again · new cards ›") }; }
+  const r = G.rounds[G.cur], host = leads(), locked = id => id in r.g, left = r.who.filter(id => !locked(id));
+  markSeen("tween", [r.left + "|" + r.right], t.code + "|" + r.i);
+  const head = progress(r.i, n, "Round");
+  if (r.giver === me) {
+    if (!r.clue) return { turn: "twc" + r.i, main: `${head}<div class="gcard" data-key="tw-give-${r.i}"><div class="k">Your turn · only you see the spot</div>${twLine(r, { target: true })}<p>Type a clue that sits exactly at that spot between the two ends. The closer the others land, the more you all score.</p></div>
+        <form class="ph-form" data-form="twClue"><label for="twC">Your clue</label><div><input id="twC" data-own="${esc(t.code + "c" + r.i)}" type="text" maxlength="40" autocomplete="off" placeholder="A word or a short phrase"><button class="gb">Send</button></div><span>No numbers, and none of the words on the card.</span></form>`, foot: "" };
+    return { main: `${head}<div class="gcard" data-key="tw-sent-${r.i}"><div class="k">Your clue</div><div class="big">“${esc(r.clue)}”</div>${twLine(r, { target: true })}</div>${waitChips(r.who, locked, `${r.who.length - left.length} of ${r.who.length} locked in`)}`,
+      foot: left.length < r.who.length ? btn("twShow", "Show the answer now", "alt sm") : `<p class="gnote">The others are placing their markers. Keep a straight face.</p>` };
+  }
+  if (!r.clue) return { main: `${head}<div class="gcard" data-key="tw-wait-${r.i}"><div class="k">${esc(nameOf(r.giver))} is thinking of a clue</div>${twLine(r)}<p>Only ${esc(nameOf(r.giver))} sees the secret spot on this line. When the clue arrives, slide your marker to where you think the spot is.</p></div>`,
+    foot: host ? btn("twSkip", `Skip ${esc(nameOf(r.giver))}’s turn`, "alt sm") : "" };
+  if (me === "-") return { main: `${head}<div class="gcard" data-key="tw-watch-${r.i}"><div class="k">${esc(nameOf(r.giver))}’s clue</div><div class="big">“${esc(r.clue)}”</div>${twLine(r)}</div>${waitChips(r.who, locked, `${r.who.length - left.length} of ${r.who.length} locked in`)}`, foot: "" };
+  if (locked(me)) return { main: `${head}<div class="gcard" data-key="tw-in-${r.i}"><div class="k">${esc(nameOf(r.giver))}’s clue</div><div class="big">“${esc(r.clue)}”</div>${twLine(r, { marks: { [me]: r.g[me] } })}</div>${waitChips(r.who, locked, `${r.who.length - left.length} of ${r.who.length} locked in`)}`,
+    foot: host && left.length ? btn("twShow", "Show the answer now", "alt sm") : `<p class="gnote">Locked in.${left.length ? ` Waiting for ${esc(listNames(left))}…` : ""}</p>` };
+  const v = ui.tw == null || ui.twR !== r.i ? 50 : ui.tw;
+  return { turn: "twg" + r.i, main: `${head}<div class="gcard" data-key="tw-guess-${r.i}"><div class="k">${esc(nameOf(r.giver))}’s clue</div><div class="big">“${esc(r.clue)}”</div>${twLine(r, { input: true, value: v })}<p id="twW" aria-live="polite">${esc(twWord(v, r.left, r.right))}</p></div><p class="gnote">Slide the marker to where the clue sits. No talking it over.</p>`, foot: btn("twLock", "Lock it in ›") };
+};
+INPUT.tw = el => { const G = tweenNow(), r = G.rounds[G.cur]; ui.tw = +el.value; ui.twR = r ? r.i : -1; const w = document.getElementById("twW"); if (w) w.textContent = twWord(ui.tw, el.dataset.l, el.dataset.r); };
+FORM.twClue = f => { const G = tweenNow(), r = G.rounds[G.cur], v = E.text(f.querySelector("input").value, 40); if (!r || r.giver !== iAm() || r.clue) return;
+  if (!v) return H.toast("Type a clue first"); if (/\d/.test(v)) return H.toast("No numbers in the clue. Find a word for it."); tell("c" + r.i, v); };
+ACT.twLock = () => { const G = tweenNow(), r = G.rounds[G.cur], me = iAm(); if (!r || !r.clue || r.giver === me || me in r.g) return; tell("g" + r.i, ui.tw == null || ui.twR !== r.i ? 50 : ui.tw); };
+ACT.twShow = () => { const G = tweenNow(), r = G.rounds[G.cur]; if (r && r.clue && Object.keys(r.g).length) tell("v" + r.i, 1); };
+ACT.twSkip = () => { const G = tweenNow(), r = G.rounds[G.cur]; if (r && !r.clue) tell("x" + r.i, 1); };
+
+/* ---------- Fib or fact ---------- */
+const fibNow = () => E.fibGame(cur.t, rowsNow());
+PLAY.fib = (t, me) => {
+  const G = fibNow(), n = G.rounds.length, seen = seenN();
+  if (seen < G.cur) {
+    const r = G.rounds[seen], picked = o => t.ids.filter(id => r.votes[id] === o.key), gains = t.ids.filter(id => r.got[id]);
+    return { main: `${progress(r.i, n, "Question")}<div class="gcard" data-key="fb-rev-${r.i}"><div class="k">${esc(r.q)}</div><div class="big">${esc(r.truth)}</div><p>${picked(r.options.find(o => o.truth)).length ? `${esc(listNames(picked(r.options.find(o => o.truth))))} knew it, or guessed well.` : "Nobody found the truth."}</p></div>
+      <div class="fb-list">${r.options.map(o => `<div class="fb-opt ${o.truth ? "true" : ""}"><b>${esc(o.text)}</b><span>${o.truth ? "The truth" : "A fib by " + esc(listNames(o.by))}</span>${picked(o).length ? `<i>${picked(o).map(id => dot(id, 22)).join("")}<small>${o.truth ? "found it" : "fell for it"}</small></i>` : ""}</div>`).join("")}</div>
+      ${gains.length ? `<div class="gpts">${gains.map(id => `<span>${dot(id, 22)}${esc(nameOf(id))} <b>+${r.got[id]}</b></span>`).join("")}</div>` : ""}`,
+      foot: btn("srNext", seen + 1 >= n ? "Final scores ›" : "Next question ›", "", seen + 1) };
+  }
+  if (G.over) { const rows = ranked(G.pts);
+    return { main: `<div class="gcard" data-key="fb-end"><div class="k">That’s every question</div>${winLine(rows, "is the best fibber in the room")}</div>${board("Points", rows)}`, foot: nextFoot("Play again · new questions ›") }; }
+  const r = G.rounds[G.cur], host = leads(), head = progress(r.i, n, "Question"), inIt = !!me && me !== "-";
+  markSeen("fib", [r.q + "|" + r.truth], t.code + "|" + r.i);
+  if (!r.go) {
+    const wrote = id => !!r.fakes[id], chips = waitChips(t.ids, wrote, `${r.wrote.length} of ${t.ids.length} fibs are in`), q = `<div class="gcard q" data-key="fb-q-${r.i}"><div class="k">Nobody here knows this one</div><div class="big sm">${esc(r.q)}</div></div>`;
+    if (!inIt) return { main: `${head}${q}${chips}`, foot: "" };
+    if (wrote(me)) return { main: `${head}${q}<p class="gnote">Your fib is in: “${esc(r.fakes[me])}”</p>${chips}`, foot: host && r.wrote.length < t.ids.length ? btn("fbGo", "Start the vote without waiting", "alt sm") : `<p class="gnote">Waiting for ${esc(listNames(t.ids.filter(id => !wrote(id))))}…</p>` };
+    return { turn: "fbf" + r.i, main: `${head}${q}<form class="ph-form" data-form="fbFake"><label for="fbF">Invent an answer that sounds right</label><div><input id="fbF" data-own="${esc(t.code + "f" + r.i)}" type="text" maxlength="40" autocomplete="off" placeholder="Your fib"><button class="gb">Send</button></div><span>If a friend picks it, you score. Write it the way a real answer would look.</span></form>${chips}`, foot: "" };
+  }
+  const voted = id => id in r.votes, left = t.ids.filter(id => !voted(id)), mine = inIt && voted(me) ? r.votes[me] : ui.pickR === r.i ? ui.pick : null;
+  const list = `<div class="fb-list" role="group" aria-label="Answers">${r.options.map(o => { const own = inIt && o.by.includes(me); return `<button class="fb-opt" data-a="fbPick" data-v="${esc(o.key)}" aria-pressed="${mine === o.key}"${own || !inIt || voted(me) ? " disabled" : ""}><b>${esc(o.text)}</b>${own ? `<span>Your fib</span>` : ""}</button>`; }).join("")}</div>`;
+  const q = `<div class="gcard" data-key="fb-v-${r.i}"><div class="k">One of these is true</div><div class="big sm">${esc(r.q)}</div></div>`, chips = waitChips(t.ids, voted, `${t.ids.length - left.length} of ${t.ids.length} have picked`);
+  if (!inIt || voted(me)) return { main: `${head}${q}${list}${chips}`, foot: host && left.length && left.length < t.ids.length ? btn("fbShow", "Show the answer now", "alt sm") : inIt ? `<p class="gnote">Locked in.${left.length ? ` Waiting for ${esc(listNames(left))}…` : ""}</p>` : "" };
+  return { turn: "fbv" + r.i, main: `${head}${q}${list}${chips}`, foot: btn("fbLock", mine ? "Lock it in ›" : "Tap the answer you believe", mine ? "" : "off") };
+};
+FORM.fbFake = f => { const G = fibNow(), r = G.rounds[G.cur], me = iAm(), v = E.fibTidy(f.querySelector("input").value); if (!r || r.go || !me || me === "-" || r.fakes[me]) return;
+  if (!v) return H.toast("Type an answer first");
+  if (E.sameAnswer(v) === E.sameAnswer(r.truth)) return H.toast("That is the real answer! Keep it to yourself, and write a wrong one.");
+  tell("f" + r.i, v); };
+ACT.fbPick = v => { const G = fibNow(), r = G.rounds[G.cur]; if (!r || !r.go) return; ui.pick = ui.pick === v && ui.pickR === r.i ? null : v; ui.pickR = r.i; render(); };
+ACT.fbLock = () => { const G = fibNow(), r = G.rounds[G.cur], me = iAm(); if (!r || !r.go || ui.pickR !== r.i || !ui.pick || me in r.votes) return; const o = r.options.find(x => x.key === ui.pick); if (!o || o.by.includes(me)) return; ui.pick = null; tell("v" + r.i, o.key); };
+ACT.fbGo = () => { const G = fibNow(), r = G.rounds[G.cur]; if (r && !r.go && r.wrote.length) tell("go" + r.i, 1); };
+ACT.fbShow = () => { const G = fibNow(), r = G.rounds[G.cur]; if (r && r.go && Object.keys(r.votes).length) tell("rv" + r.i, 1); };
+
+/* ---------- Doodle chain ---------- */
+const INK = ["#2B1F18", "#8A2E3A", "#3F5A2E", "#3E5A86"], INK_N = ["Black", "Red", "Green", "Blue"];
+function inkPath(p) {
+  if (p.length < 4) return `M${p[0]} ${p[1]}l.01 0`;
+  let d = `M${p[0]} ${p[1]}`;
+  for (let i = 2; i < p.length - 2; i += 2) d += `Q${p[i]} ${p[i + 1]} ${(p[i] + p[i + 2]) / 2} ${(p[i + 1] + p[i + 3]) / 2}`;
+  return d + `L${p[p.length - 2]} ${p[p.length - 1]}`;
+}
+const inkSVG = (strokes, live) => `<svg class="dd-svg" viewBox="-5 -5 265 265" aria-hidden="true">${strokes.map(s => `<path d="${inkPath(s.p)}" stroke="${INK[s.c & 3]}"/>`).join("")}${live === undefined ? "" : `<path id="ddLive" d="${live ? inkPath(live.p) : ""}" stroke="${INK[(live ? live.c : 0) & 3]}"/>`}</svg>`;
+const inkShow = v => v && v !== "-" ? `<div class="dd-view">${inkSVG(E.unpackInk(v))}</div>` : `<div class="dd-view none"><span>A blank page</span></div>`;
+/* drop the points a line doesn't need: the ones that sit on the straight bit between their neighbours */
+function thin(p, eps) {
+  const n = p.length >> 1; if (n < 3) return p.slice();
+  const keep = new Uint8Array(n), stack = [[0, n - 1]]; keep[0] = keep[n - 1] = 1;
+  while (stack.length) {
+    const [a, b] = stack.pop(), ax = p[2 * a], ay = p[2 * a + 1], dx = p[2 * b] - ax, dy = p[2 * b + 1] - ay, len = Math.hypot(dx, dy) || 1; let far = 0, at = -1;
+    for (let i = a + 1; i < b; i++) { const px = p[2 * i] - ax, py = p[2 * i + 1] - ay, d = dx || dy ? Math.abs(px * dy - py * dx) / len : Math.hypot(px, py); if (d > far) { far = d; at = i; } }
+    if (far > eps) { keep[at] = 1; stack.push([a, at], [at, b]); }
+  }
+  const out = []; for (let i = 0; i < n; i++) if (keep[i]) out.push(p[2 * i], p[2 * i + 1]); return out;
+}
+const doodleNow = () => E.doodleGame(cur.t, rowsNow());
+const ddUsed = D => D.strokes.reduce((n, s) => n + (s.p.length >> 1), 0) + (D.live ? D.live.p.length >> 1 : 0);
+/* the drawing in progress on this phone, kept through a reload */
+function ddPad(s) {
+  if (!ui.dd || ui.dd.s !== s) { const k = store.get("ddS", null); ui.dd = { s, col: 0, live: null, strokes: k && k.c === cur.t.code && k.s === s && Array.isArray(k.strokes) ? k.strokes : [] }; }
+  return ui.dd;
+}
+const ddKeep = () => { if (cur && ui.dd) store.set("ddS", { c: cur.t.code, s: ui.dd.s, strokes: ui.dd.strokes }); };
+/* the clock for one drawing starts when this phone first shows the words, and runs on this phone only */
+let ddTO = 0, ddTm = 0;
+function ddUntil(s) {
+  const k = store.get("ddT", null), u = k && k.c === cur.t.code && k.s === s ? k.u : now() + E.LEN.doodle[cur.t.opts.sec] * 1000;
+  if (!k || k.u !== u) store.set("ddT", { c: cur.t.code, s, u });
+  clearTimeout(ddTO); ddTO = setTimeout(ddAuto, Math.max(0, u - now()) + 150); return u;
+}
+/* what this player has to do in the pass that is on: {G, s, c, draw} or null */
+function ddTask() {
+  if (!cur || cur.t.game !== "doodle") return null; const G = doodleNow(), me = iAm(), i = G.ord.indexOf(me); if (G.over || i < 0) return null;
+  const s = G.cur, c = G.chains[((i - s) % G.n + G.n) % G.n]; return c.items[s].v ? null : { G, s, c, draw: s % 2 === 0 };
+}
+function ddSend() { const T = ddTask(); if (!T || !T.draw) return false; const D = ddPad(T.s); if (D.live) padUp({ pointerId: D.live.id }); if (!tell("s" + T.s, E.packInk(D.strokes))) return false; ui.dd = null; store.set("ddS", null); clearTimeout(ddTO); return true; }
+/* the table moved on while this phone was still drawing: what is on the page goes into the chain anyway, late but there */
+function ddLate() {
+  const k = store.get("ddS", null), me = iAm(); if (!k || !cur || k.c !== cur.t.code || !me || me === "-" || !Array.isArray(k.strokes) || !k.strokes.length) return;
+  const G = doodleNow(); if (!(G.over || G.cur > k.s) || !G.ord.includes(me) || (rowsNow()[me] || {})["s" + k.s]) return;
+  if (!tell("s" + k.s, E.packInk(k.strokes))) return;
+  store.set("ddS", null); if (ui.dd && ui.dd.s === k.s) ui.dd = null;
+}
+function ddAuto() { const T = ddTask(), k = store.get("ddT", null); if (T && T.draw && k && k.c === cur.t.code && k.s === T.s && now() >= k.u && ddSend()) H.toast("Time! Your drawing was passed on."); }
+function ddClock() {
+  const el = document.getElementById("ddT"); if (!el) { clearInterval(ddTm); ddTm = 0; return; }
+  const k = store.get("ddT", null), left = k ? Math.max(0, Math.ceil((k.u - now()) / 1000)) : 0; el.textContent = fmtTime(left); el.classList.toggle("hot", left <= 10);
+  if (!ddTm) ddTm = setInterval(ddClock, 500);
+  if (k && !left) ddAuto();
+}
+PLAY.doodle = (t, me) => {
+  const G = doodleNow(), n = G.n, host = leads();
+  E.plan(t).forEach((c, i) => markSeen("doodle", [c.x], t.code + "|" + i));
+  if (G.over) {
+    const j = Math.min(ui.ch | 0, n), my = G.votes[me], canVote = !!me && me !== "-" && !my && G.can(me);
+    if (j >= n) {
+      const rows = ranked(G.pts), tops = topOf(rows), need = t.ids.filter(id => !G.votes[id] && G.can(id)), best = Object.entries(G.hearts).sort((a, b) => b[1] - a[1])[0], bi = best ? best[0].split(".") : null, bit = bi ? G.chains[+bi[0]].items[+bi[1]] : null;
+      return { main: `<div class="gcard" data-key="dd-end"><div class="k">Favourite drawings</div>${tops.length ? `${faces(tops)}<div class="big">${esc(listNames(tops))} drew the favourite${tops.length > 1 ? "s" : ""}</div>` : `<div class="big sm">No hearts yet</div><p>Go back through the chains and tap the heart on the drawing you liked best.</p>`}</div>
+        ${bit ? `<figure class="dd-item"><figcaption>${dot(bit.by, 22)}<span><b>${esc(nameOf(bit.by))}</b> drew “${esc(E.doodleSee(G.chains[+bi[0]], +bi[1]))}”</span><em>♥ ${best[1]}</em></figcaption>${inkShow(bit.v)}</figure>` : ""}${tops.length ? board("Hearts", rows.filter(r => r[1] > 0)) : ""}
+        ${need.length ? waitChips(t.ids.filter(id => G.can(id)), id => !!G.votes[id], `${t.ids.filter(id => G.votes[id]).length} of ${t.ids.filter(id => G.can(id)).length} hearts given`) : ""}`,
+        foot: btn("ddCh", "‹ Look through the chains again", "alt sm", 0) + nextFoot("Play again · new words ›") };
+    }
+    const c = G.chains[j];
+    return { main: `<div class="gprog"><span>Chain ${j + 1} of ${n}</span><div role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${j + 1}"><i style="width:${Math.round(100 * (j + 1) / n)}%"></i></div></div>
+      <div class="dd-chain" data-key="dd-ch-${j}"><div class="gcard"><div class="k">${esc(nameOf(c.owner))} started with</div><div class="big">${esc(c.word)}</div></div>
+      ${c.items.map(it => it.draw ? `<figure class="dd-item"><figcaption>${dot(it.by, 22)}<span><b>${esc(nameOf(it.by))}</b> drew</span>${G.hearts[j + "." + it.s] && (my || !canVote) ? `<em>♥ ${G.hearts[j + "." + it.s]}</em>` : ""}</figcaption>${inkShow(it.v)}
+        ${my === j + "." + it.s ? `<span class="dd-fav on">♥ Your favourite</span>` : canVote && it.by !== me && it.v && it.v !== "-" ? `<button class="dd-fav" data-a="ddFav" data-v="${j}.${it.s}">♡ This is my favourite</button>` : ""}</figure>`
+        : `<div class="dd-said">${dot(it.by, 22)}<span><b>${esc(nameOf(it.by))}</b> guessed</span><b>${it.v ? "“" + esc(it.v) + "”" : "…nothing"}</b></div>`).join("")}</div>
+      ${canVote ? `<p class="gnote">One heart each, for the drawing you liked best. It can’t be your own.</p>` : ""}`,
+      foot: `<div class="gp-row">${j ? btn("ddCh", "‹", "alt sq", j - 1) : ""}${btn("ddCh", j + 1 < n ? "Next chain ›" : "The hearts ›", "", j + 1)}</div>` };
+  }
+  const s = G.cur, draw = s % 2 === 0, at = {}; G.chains.forEach(c => { at[c.items[s].by] = c; });
+  const did = id => !!at[id].items[s].v, left = G.ord.filter(id => !did(id)), head = progress(s, G.steps, "Pass"), chips = waitChips(G.ord, did, `${G.ord.length - left.length} of ${G.ord.length} have passed theirs on`);
+  const skip = host && left.length < G.ord.length ? btn("ddSkip", "Carry on without waiting", "alt sm") : "";
+  if (!me || me === "-" || !at[me]) return { main: `${head}<div class="gstack" data-key="dd-watch-${s}">${watching("The drawings come out at the end")}${chips}</div>`, foot: "" };
+  if (did(me)) return { main: `${head}<div class="gcard" data-key="dd-wait-${s}"><div class="k">Passed on</div><div class="big sm">${draw ? "Your drawing is on its way" : "Your guess is on its way"}</div><p>${left.length ? `Waiting for ${esc(listNames(left))}.` : "Everyone is done."} No peeking at your neighbour.</p></div>${chips}`, foot: skip };
+  const c = at[me], see = E.doodleSee(c, s), from = s ? c.items[s - 1].by : "";
+  if (!draw) return { turn: "dd" + s, main: `${head}<div class="gcard" data-key="dd-guess-${s}"><div class="k">${esc(nameOf(from))} drew this</div>${inkShow(see)}</div>
+      <form class="ph-form" data-form="ddGuess"><label for="ddG">What is it?</label><div><input id="ddG" data-own="${esc(t.code + "s" + s)}" type="text" maxlength="40" autocomplete="off" placeholder="Your best guess"><button class="gb">Send</button></div><span>The next person has to draw whatever you type.</span></form>`, foot: "" };
+  const D = ddPad(s), used = ddUsed(D); ddUntil(s);
+  return { turn: "dd" + s, main: `${head}<div class="dd-task" data-key="dd-draw-${s}"><span class="k">${s ? `${esc(nameOf(from))} thinks it’s` : "Your word · draw it"}</span><b>${esc(see)}</b><span class="dd-time" id="ddT"></span></div>
+      <div class="dd-pad" data-pad role="img" aria-label="Drawing area">${inkSVG(D.strokes, D.live)}</div>
+      <div class="dd-tools"><div role="group" aria-label="Colour">${INK.map((col, i) => `<button class="dd-col" data-a="ddCol" data-v="${i}" aria-pressed="${D.col === i}" aria-label="${INK_N[i]}" style="--c:${col}"></button>`).join("")}</div><button class="gb alt sm" data-a="ddUndo"${D.strokes.length ? "" : " disabled"}>↩ Undo</button><button class="gb alt sm" data-a="ddClear"${D.strokes.length ? "" : " disabled"}>Clear</button></div>
+      ${used > E.INK_MAX * .7 ? `<p class="gnote">${used >= E.INK_MAX ? "That’s all the ink. Undo a line to draw more." : "Running low on ink."}</p>` : ""}`,
+    foot: btn("ddDone", "Done. Pass it on ›") + `<p class="gnote">No letters, no numbers.</p>` };
+};
+ACT.ddCol = v => { if (ui.dd) { ui.dd.col = +v & 3; render(); } };
+ACT.ddUndo = () => { if (ui.dd && !ui.dd.live) { ui.dd.strokes.pop(); ddKeep(); render(); } };
+ACT.ddClear = () => { if (ui.dd && !ui.dd.live) { ui.dd.strokes = []; ddKeep(); render(); } };
+ACT.ddDone = () => ddSend();
+ACT.ddSkip = () => { const G = doodleNow(); if (!G.over) tell("k" + G.cur, 1); };
+ACT.ddCh = v => { ui.ch = Math.max(0, +v | 0); render(); };
+ACT.ddFav = v => { const G = doodleNow(), me = iAm(); if (!G.over || G.votes[me]) return; tell("fv", String(v)); };
+FORM.ddGuess = f => { const T = ddTask(), v = E.text(f.querySelector("input").value, 40); if (!T || T.draw) return; if (!v) return H.toast("Type a guess first. Anything will do."); tell("s" + T.s, v); };
+/* drawing with a finger: the line follows the finger straight away, and is tidied when the finger lifts */
+const padXY = (D, e) => { const r = D.live.rect, f = v => Math.max(0, Math.min(255, Math.round(v * 265 - 5))); return [f((e.clientX - r.left) / r.width), f((e.clientY - r.top) / r.height)]; };
+function padDown(pad, e) {
+  const D = ui.dd; if (!D || D.live || !cur || cur.t.game !== "doodle") return;
+  if (ddUsed(D) >= E.INK_MAX) return H.toast("That’s all the ink. Undo a line to draw more.");
+  D.live = { id: e.pointerId, c: D.col, p: [], rect: pad.getBoundingClientRect() }; D.live.p = padXY(D, e); lastTouch = now();
+  const el = document.getElementById("ddLive"); if (el) { el.setAttribute("stroke", INK[D.col]); el.setAttribute("d", inkPath(D.live.p)); }
+}
+function padMove(e) {
+  const D = ui.dd, L = D && D.live; if (!L || e.pointerId !== L.id) return;
+  if (e.cancelable) e.preventDefault();
+  const [x, y] = padXY(D, e), n = L.p.length; if (Math.hypot(x - L.p[n - 2], y - L.p[n - 1]) < 2 || ddUsed(D) >= E.INK_MAX) return;
+  L.p.push(x, y); const el = document.getElementById("ddLive"); if (el) el.setAttribute("d", inkPath(L.p));
+}
+function padUp(e) {
+  const D = ui.dd, L = D && D.live; if (!L || (e && e.pointerId !== L.id)) return;
+  D.live = null; D.strokes.push({ c: L.c, p: thin(L.p, 1.2) }); ddKeep(); render();
+}
+
 /* ---------- putting it on the page ---------- */
 function openOver() { $over.hidden = false; $over._h = ""; awake(); }
 function closeOver() {
@@ -1123,20 +1682,21 @@ function mount(el, host) {
   const make = (cls, id) => { const d = document.createElement("div"); d.className = cls; d.hidden = true; if (id) d.id = id; document.body.append(d); listen(d); return d; };
   $play = make("gp", "gp"); $over = make("go", "gOver"); $pill = make("g-pill", "gPill"); listen($page);
   for (const ev of ["pointerup", "pointercancel", "blur"]) addEventListener(ev, shutPeeks);
+  addEventListener("pointermove", padMove, { passive: false }); addEventListener("pointerup", padUp); addEventListener("pointercancel", padUp);
   document.addEventListener("visibilitychange", () => { shutPeeks(); if (!document.hidden) { ui0.woke = now(); render(); } });
   addEventListener("resize", () => { if (HU) huDraw(); });
   const c = store.get("cur", null); if (c && c.code && now() - (c.at || 0) < FRESH) { wantBack = c; restore(); }
-  syncIn();
+  syncIn(); tend();
 }
 function route(s) {
   if (!H) return; onGames = true; s = String(s || "").replace(/^\/+|\/+$/g, "");
   if (s.startsWith("t/")) return swap(joinCode(s.slice(2)) ? "table" : "join");
   if (s === "table" && !cur) return swap("");
-  if (s.startsWith("new/") && !E.ORDER.includes(s.slice(4))) return swap("");
+  if (s.startsWith("new/") && !canDeal(s.slice(4))) return swap("");
   if (s !== sub) { ui0.clash = false; ui0.adding = false; ui0.starting = false; if (cur && s === "table" && ui0.invite === cur.t.code) ui0.invite = null; if (s !== "table") closeOver(); }
   sub = s; lastTouch = now(); render();
 }
 function hidden() { if (!H) return; onGames = false; closeOver(); render(); }
-function changed() { if (!H) return; if (!cur && wantBack) restore(); syncIn(); render(); }
+function changed() { if (!H) return; if (!cur && wantBack) restore(); syncIn(); tend(); render(); }
 root.Games = { mount, route, hidden, changed, live: () => !!cur };
 })(typeof window === "undefined" ? globalThis : window);
