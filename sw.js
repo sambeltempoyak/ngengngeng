@@ -1,7 +1,7 @@
 /* ngeng ngeng service worker: makes the app installable and keeps it working with no signal.
    Bump VERSION whenever the list below changes. Pages and scripts are fetched fresh when online,
    so a new release shows up on the next open without clearing anything. */
-const VERSION = "v7.3";
+const VERSION = "v7.4";
 const SHELL = "ngeng-shell-" + VERSION, MEDIA = "ngeng-media-v1", FONTS = "ngeng-fonts-v1";
 const CORE = ["./", "index.html", "manifest.webmanifest", "games.js", "games.css", "decks.js", "vendor/qr/nano.js", "walks.js", "walks.css", "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "tickets.enc.json",

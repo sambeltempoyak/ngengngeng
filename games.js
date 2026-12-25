@@ -834,7 +834,7 @@ function homeHTML() {
     const meta = ph ? `${E.MINP[id]} to ${E.MAXP} players${id === "dice" ? " · 3 to 5 dice each" : ` · ${n} themes`}` : `${E.MINP[id]}+ players · ${n} ${id === "wolf" ? "places" : "themes"}`;
     return `<a class="gz-tile ${g.c}" href="#games/new/${id}"><span class="gart" aria-hidden="true">${H.art[id] || ""}</span><b>${esc(g.n)}</b><span>${esc(INFO[id].tag)}</span><i>${meta}</i></a>`; }).join("");
   return `<div class="gz" data-key="home-${kind}">${liveCard()}
-  <div class="gz-head"><div><h2>Game night</h2><p class="muted">One of you picks a game and starts it. Everyone else taps Join.</p></div><a class="btn green gz-join" href="#games/join">Join a game</a></div>
+  <div class="gz-head"><div><h2>Game night</h2><p class="muted">One of you picks a game and starts it. Everyone else taps Join.</p></div><a class="btn green gz-join" href="#games/join" data-a="join">Join a game</a></div>
   <div class="seg gz-kind" role="group" aria-label="Kind of game">${["irl", "phone"].map(k => `<button data-a="kind" data-v="${k}" aria-pressed="${kind === k}"><span aria-hidden="true">${KIND[k].e}</span> ${KIND[k].n}</button>`).join("")}</div>
   <p class="gz-what">${KIND[kind].d}</p>
   <div class="gz-grid">${tiles}</div>${ph && !QUIET.length ? `<div class="card gl-note"><b>The phone games haven’t arrived on this phone yet</b><span class="muted">Close the app and open it again.</span><button class="btn" data-a="reload">Reload</button></div>` : ""}${ph && !H.synced() ? `<div class="card gl-note"><b>Phone games need the group connection</b><span class="muted">Each move travels through the shared sheet, so every phone has to be signed in with the group passcode.</span><button class="btn" data-a="gate">Sign in</button></div>` : ""}${tonightHTML()}</div>`;
@@ -842,6 +842,8 @@ function homeHTML() {
 ACT.kind = v => { store.set("kind", v === "phone" ? "phone" : "irl"); render(); };
 ACT.reload = () => location.reload();
 ACT.gate = () => H.gate();
+/* straight to a friend's table this phone knows and hasn't opened yet; otherwise the screen to type a code */
+ACT.join = () => newer() ? ACT.joinLive() : go(cur && ui0.invite === cur.t.code ? "table" : "join");
 ACT.joinLive = () => { const r = remoteTable(); if (r && r.code && joinCode(r.code)) { if (onGames && sub === "table") render(); else go("table"); } };
 
 /* ---------- Join ---------- */

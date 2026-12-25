@@ -77,7 +77,7 @@ The Games screen has two halves.
 
 **How a round starts**
 - One person picks a game, taps who's playing, chooses themes (or "Mix of everything", or "Surprise me") and starts it. That phone is the starter.
-- Everyone else taps **Join a game** and types the table code from the starter's screen (or scans its QR code). They are in at once, with the same cards in the same order, even with no signal. Signed-in phones also get the table by themselves a few seconds later, and a phone on another tab gets a small invitation at the top.
+- Everyone else taps **Join a game** and types the table code from the starter's screen (or scans its QR code). They are in at once, with the same cards in the same order, even with no signal. Signed-in phones also get the table by themselves a few seconds later: from then on **Join a game** opens it in one tap, and a phone on another tab gets a small invitation at the top.
 - A friend who isn't signed in can use the code too. The app then asks which player they are.
 - Two ways to play, chosen on the start screen: everyone on their own phone, or one phone passed round (for secret cards it says who gets it next). A friend without the app can be added by name and plays on the passed phone.
 - If two people start at the same moment, the second one is asked whether to join the first table. If neither saw the other, every phone settles on the same one.
