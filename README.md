@@ -70,7 +70,10 @@ The route is worked out on the phone (`walks.js`). The method follows [orofarne/
 Built to be light on a phone: the planning runs in a background worker, saved walks live in the phone's own database (IndexedDB, typically 0.2 to 1 MB each), and a map tile takes a few milliseconds to draw. Location tracking pauses when the app is not on screen. Walks are planned up to 6 km as the crow flies. The public map servers are shared and free, so please don't hammer them.
 
 ### Games
-Seven games for a group in one room: Impostor, Who's most likely, Heads up, Truth or dare, Kepo, Not strangers and Werewolf. About 2,640 cards in 93 themes, from Food and Films to London life, Nusantara and Scotland.
+The Games screen has two halves.
+
+- **IRL games**, out loud and together in one room: Impostor, Who's most likely, Heads up, Truth or dare, Kepo, Not strangers and Werewolf. About 2,640 cards in 93 themes, from Food and Films to London life, Nusantara and Scotland.
+- **Phone games**, for when you have to be quiet (a late train, a sleeping flat): Liar's dice, In between, Fib or fact and Doodle chain. Every bid, clue, guess and vote happens on your own phone. Nothing is said out loud and nothing makes a sound. Two to six players (three or more for Fib or fact and Doodle chain).
 
 **How a round starts**
 - One person picks a game, taps who's playing, chooses themes (or "Mix of everything", or "Surprise me") and starts it. That phone is the starter.
@@ -93,9 +96,23 @@ Seven games for a group in one room: Impostor, Who's most likely, Heads up, Trut
 - **Not strangers**: three levels of questions and a last card for everyone.
 - **Werewolf**: one phone in the middle runs the night out loud, so nobody has to sit out as narrator. Seven settings, with optional seer, healer and hunter.
 
+**The phone games**
+- **Liar's dice**: everyone has secret dice. Take turns saying how many of one face there are on the whole table, always higher than the last bid, or call the last bidder a liar. Whoever is wrong loses a die. Last one with dice wins. Ones can be wild.
+- **In between**: a line with two ends ("Cold" to "Hot") and a secret spot on it that only the clue giver sees. They type one clue, everyone else slides a marker to where they think the spot is. The closer you land, the more you and the clue giver score.
+- **Fib or fact**: an odd question nobody knows. Everyone types a wrong answer that sounds right, then picks the one they believe from the fibs and the truth. Two points for the truth, one for every friend who falls for your fib.
+- **Doodle chain**: draw your word, pass it on. The next person types what they think it is, the one after draws that, and so on. At the end every chain is shown from first word to last, and each player gives one heart to a favourite drawing.
+
+**How a phone game travels**
+- Every phone has to be signed in, because the moves go through the shared sheet. A move takes about three seconds to reach the others. Android phones give one short buzz when it's your turn; iPhones can't do that from a web app, so keep an eye on the screen. Nothing ever makes a sound.
+- Each player writes only their own row in the sheet (`games/p-<name>`), and only ever adds to it. Every phone reads all the rows and works out the same table from them, so two people tapping at once can't undo each other, and a slow or repeated answer from the sheet can't take a move back.
+- A phone keeps its own moves itself too. If the sheet lost one, the phone notices within a few seconds and sends it again; a reload in the middle of a game, or of a drawing, picks up where it was.
+- The starter can carry on without someone who has gone quiet (skip a clue giver, start the vote, show the answer, pass the drawings on).
+- Secrets (dice, the spot on the line) are worked out from the table code like the cards are, so they are hidden by the screen, not by cryptography. It's a game among friends.
+- Rows of a finished table are cleared from the sheet a few minutes later.
+
 **Scores** are for tonight: the Games screen adds up the last 18 hours, and results older than a day and a half are cleared from the shared sheet as new ones come in.
 
-**Adding or changing cards**: everything is in `decks.js`, with the rules at the top of the file. Add new themes at the end of a game's list, keep it kind, and never put anything private about a real person in there: the repo is public. Then run `node --test`, which checks every theme, the table code and how phones agree. `games.js` holds the screens; `games.css` the styles; the QR code is drawn by [lean-qr](https://github.com/davidje13/lean-qr) (MIT) in `vendor/qr/`.
+**Adding or changing cards**: everything is in `decks.js`, with the rules at the top of the file. Add new themes at the end of a game's list, keep it kind, and never put anything private about a real person in there: the repo is public. Then run `node --test`, which checks every theme, the table code, how phones agree, and plays the four phone games through from random moves. `games.js` holds the screens; `games.css` the styles; the QR code is drawn by [lean-qr](https://github.com/davidje13/lean-qr) (MIT) in `vendor/qr/`.
 
 ## Tickets are encrypted
 `tickets.enc.json` holds the ticket numbers, booking references, ticket PDFs and the stay addresses and booking codes. They are encrypted with AES-GCM, using a key derived (PBKDF2, 250k rounds) from a group passcode. The repo is public, but without the passcode the file is just noise. The passcode is never stored in the repo. Each phone keeps it locally after you type it once.
