@@ -39,7 +39,7 @@ test("every theme is complete and big enough", () => {
 });
 
 test("no card repeats inside a theme, and nothing is too long for a phone", () => {
-  const max = { imp: 52, likely: 72, tod: 92, deep: 84, kepo: 60, heads: 34 };
+  const max = { imp: 52, likely: 72, tod: 92, deep: 84, kepo: 60, heads: 34, dice: 0, tween: 46, fib: 116, doodle: 28 };
   for (const [g, themes] of Object.entries(D.games)) for (const t of themes) {
     const seen = new Set();
     for (const c of cardsOf(t)) {
@@ -91,10 +91,10 @@ test("theme sets turn into numbers and back", () => {
 });
 
 function randomTable(R) {
-  const g = E.ORDER[Math.floor(rnd() * 7)], n = E.themesOf(g).length, everyone = R.crew.concat(R.guests);
+  const g = E.ORDER[Math.floor(rnd() * E.ORDER.length)], n = E.themesOf(g).length, everyone = R.crew.concat(R.guests);
   const ids = some(everyone, Math.max(E.MINP[g], 2 + Math.floor(rnd() * (everyone.length - 1))));
   const opts = {}; for (const [k, size] of E.OPTS[g]) opts[k] = Math.floor(rnd() * size);
-  const themes = rnd() < .3 ? [] : some(Array.from({ length: n }, (_, i) => i), 1 + Math.floor(rnd() * 4));
+  const themes = rnd() < .3 ? [] : some(Array.from({ length: n }, (_, i) => i), 1 + Math.floor(rnd() * Math.min(4, n)));
   return E.makeTable({ game: g, ids, opts, themes, seed: Math.floor(rnd() * E.SEEDS) }, R);
 }
 
@@ -145,6 +145,8 @@ test("every phone works out the same round from the code", () => {
     if (t.game === "imp") { const x = E.impDeal(a), y = E.impDeal(b); assert.deepEqual([x.pair, x.word, x.other, x.imps, x.ord], [y.pair, y.word, y.other, y.imps, y.ord]); }
     else if (t.game === "wolf") assert.deepEqual(E.wolfDeal(a), E.wolfDeal(b));
     else if (t.game === "heads") assert.deepEqual(E.headsWords(a, 1, 2), E.headsWords(b, 1, 2));
+    else if (t.game === "dice") { const counts = Object.fromEntries(a.ids.map((id, i) => [id, 1 + i % 5])); assert.deepEqual(E.diceRoll(a, 3, counts), E.diceRoll(b, 3, counts)); }
+    else if (t.game === "tween") { assert.deepEqual(E.plan(a), E.plan(b)); assert.equal(E.tweenTarget(a, 2), E.tweenTarget(b, 2)); }
     else assert.deepEqual(E.plan(a), E.plan(b));
   }
 });
@@ -279,4 +281,198 @@ test("a later tap beats an earlier one, whoever made it", () => {
   assert.equal(xy.ph, 3); assert.deepEqual(xy.w, { 0: ["ana"] }); assert.deepEqual(yx.w, xy.w); assert.equal(yx.ph, 3);
   // junk from the sheet can't break a phone
   for (const junk of [null, 5, "x", [], { r: 7 }, { w: "no" }]) assert.doesNotThrow(() => E.mergeState(x, junk));
+});
+
+
+/* ---------- phone games: played in silence, every move in a player's own row ---------- */
+const tableOf = (game, ids, opts = {}, seed = 5, themes = []) => E.makeTable({ game, ids, opts: { ...E.DEF[game], ...opts }, themes, seed }, R0);
+const copy = x => JSON.parse(JSON.stringify(x));
+const put = (rows, id, k, v) => { rows[id] = { ...(rows[id] || {}), [k]: v }; };
+
+test("phone games have cards of the right shape", () => {
+  assert.deepEqual(E.PHONE, ["dice", "tween", "fib", "doodle"]);
+  assert.deepEqual(E.ORDER.slice(0, 7), ["wolf", "imp", "kepo", "deep", "likely", "tod", "heads"], "the first games keep their place in the code");
+  for (const g of E.PHONE) { assert.ok(E.MINP[g] >= 2 && E.MINP[g] <= E.MAXP); assert.ok(E.DEF[g] && E.OPTS[g]); }
+  for (const t of D.games.tween) {
+    assert.ok(t.c.length >= E.MAXP * 3, `${t.id}: ${t.c.length} lines isn't enough for six players and three clues each`);
+    for (const c of t.c) { const p = c.split("|"); assert.equal(p.length, 2, c); assert.ok(p[0] && p[1] && p[0] !== p[1], c); for (const x of p) assert.ok(x.length <= 22, `"${x}" is too long for one end of the line`); }
+  }
+  for (const t of D.games.fib) {
+    assert.ok(t.c.length >= 3 * E.LEN.fib[2], `${t.id}: only ${t.c.length} questions`);
+    for (const c of t.c) {
+      const p = c.split("|"); assert.equal(p.length, 2, c);
+      assert.ok(p[0].endsWith("?") && p[0].length <= 78, `"${p[0]}"`);
+      assert.ok(p[1].length >= 1 && p[1].length <= 36 && !/[.!?]$/.test(p[1]), `"${p[1]}"`);
+      assert.equal(E.fibTidy(p[1]), p[1], `"${p[1]}" should look the way a typed answer will`);
+      assert.ok(!E.sameAnswer(p[0]).includes(E.sameAnswer(p[1])) || E.sameAnswer(p[1]).length < 4, `the answer is inside the question: ${c}`);
+    }
+  }
+  for (const t of D.games.doodle) assert.ok(t.c.length >= 24, `${t.id}: only ${t.c.length} words`);
+});
+
+test("liar's dice: every phone holds the same secret dice", () => {
+  const t = tableOf("dice", CREW, { d: 2 }), counts = Object.fromEntries(CREW.map(id => [id, 5]));
+  const a = E.diceRoll(t, 0, counts), b = E.diceRoll(E.decode(E.encode(t, R0), R0).t, 0, counts);
+  assert.deepEqual(a, b);
+  for (const id of CREW) { assert.equal(a[id].length, 5); for (const d of a[id]) assert.ok(d >= 1 && d <= 6); assert.deepEqual(a[id], [...a[id]].sort()); }
+  assert.notDeepEqual(E.diceRoll(t, 1, counts), a, "a new round rolls again");
+  /* the dice are fair: over many rounds every face turns up about a sixth of the time */
+  const seen = [0, 0, 0, 0, 0, 0, 0]; let n = 0;
+  for (let r = 0; r < 400; r++) for (const hand of Object.values(E.diceRoll(t, r, counts))) for (const d of hand) { seen[d]++; n++; }
+  for (let f = 1; f <= 6; f++) assert.ok(seen[f] > n / 6 * .85 && seen[f] < n / 6 * 1.15, `face ${f}: ${seen[f]} of ${n}`);
+  assert.equal(E.diceHits({ a: [1, 3, 3], b: [3, 5] }, 3, false), 3);
+  assert.equal(E.diceHits({ a: [1, 3, 3], b: [3, 5] }, 3, true), 4, "wild ones count as any face");
+});
+
+test("liar's dice: bids go up, a call costs somebody a die, and the last one standing wins", () => {
+  assert.ok(E.diceBeats(1, 1, null)); assert.ok(E.diceBeats(3, 2, { q: 2, f: 6 })); assert.ok(E.diceBeats(2, 5, { q: 2, f: 4 }));
+  assert.ok(!E.diceBeats(2, 4, { q: 2, f: 4 })); assert.ok(!E.diceBeats(2, 3, { q: 2, f: 4 })); assert.ok(!E.diceBeats(1, 6, { q: 2, f: 1 }));
+  for (let run = 0; run < 120; run++) {
+    const r = E.rngOf("dice" + run), n = 2 + run % 5, wild = run % 2, t = tableOf("dice", CREW.concat("zoe").slice(0, n).filter(id => R2.crew.concat(R2.guests).includes(id)), { d: run % 3, wild }, run), rows = {};
+    let S = E.diceGame(t, rows), moves = 0, dice0 = S.total;
+    assert.equal(S.total, t.ids.length * E.DICE[run % 3]); assert.equal(S.turn, S.ord[0]); assert.equal(S.k, 0);
+    while (!S.winner) {
+      const last = S.bids[S.bids.length - 1], lo = wild ? 2 : 1;
+      /* a move made by someone whose turn it isn't changes nothing */
+      const other = t.ids.find(id => id !== S.turn); const bogus = copy(rows); put(bogus, other, S.k, last ? "L" : [1, lo]);
+      assert.equal(E.diceGame(t, bogus).k, S.k, "only the player whose turn it is can move");
+      if (last) { const low = copy(rows); put(low, S.turn, S.k, [last.q, last.f]); assert.equal(E.diceGame(t, low).k, S.k, "a bid that doesn't go up is ignored"); }
+      else { const early = copy(rows); put(early, S.turn, S.k, "L"); assert.equal(E.diceGame(t, early).k, S.k, "nobody can call a liar before the first bid"); }
+      const canRaise = !last || last.q < S.total || last.f < 6;
+      if (last && (!canRaise || r() < .3)) put(rows, S.turn, S.k, "L");
+      else { let q = last ? last.q : 1, f = last ? last.f + 1 : lo + Math.floor(r() * (7 - lo)); if (f > 6) { q++; f = lo; } if (r() < .3 && q < S.total) q++; put(rows, S.turn, S.k, [q, f]); }
+      const N = E.diceGame(t, rows); assert.equal(N.k, S.k + 1, "a move moves the game on by one");
+      if (N.past.length > S.past.length) {
+        const R = N.past[N.past.length - 1]; assert.equal(R.hits, E.diceHits(R.dice, R.f, !!wild));
+        assert.equal(R.loser, R.hits >= R.q ? R.caller : R.bidder, "the bidder loses a bluff, the caller loses a true bid");
+        assert.equal(N.total, S.total - 1); if (!N.winner) { assert.equal(N.bids.length, 0); assert.equal(N.turn, N.counts[R.loser] ? R.loser : N.turn); assert.ok(N.counts[N.turn] > 0); }
+      } else { assert.notEqual(N.turn, S.turn); assert.ok(N.counts[N.turn] > 0, "someone with no dice left never gets a turn"); }
+      for (const id of t.ids) assert.equal((N.dice[id] || []).length, N.winner ? N.dice[id].length : N.counts[id]);
+      S = N; assert.ok(++moves < 3000);
+    }
+    assert.equal(S.total, S.counts[S.winner]); assert.equal(S.out.length, t.ids.length - 1); assert.equal(S.turn, null); assert.equal(S.past.length, dice0 - S.total);
+    /* another phone that got the rows in another order, with rubbish mixed in, sees the same game */
+    const mixed = {}; for (const id of [...t.ids].reverse()) mixed[id] = Object.fromEntries(Object.entries(rows[id] || {}).reverse()); mixed.nobody = { 0: "L" }; mixed[t.ids[0]].zz = [9, 9];
+    assert.deepEqual(copy(E.diceGame(t, mixed)), copy(S));
+  }
+  for (const junk of [null, undefined, 5, "x", { ejak: null }, { ejak: 7 }, { ejak: { 0: [1.5, 2] } }, { ejak: { 0: [0, 2] } }, { ejak: { 0: [1, 7] } }, { ejak: { 0: { q: 1 } } }]) assert.doesNotThrow(() => E.diceGame(tableOf("dice", CREW), junk));
+  const tw = tableOf("dice", CREW, { wild: 1 }), first = E.diceGame(tw, {}).turn;
+  assert.equal(E.diceGame(tw, { [first]: { 0: [1, 1] } }).k, 0, "with wild ones nobody can bid on ones");
+});
+
+test("in between: a clue, a marker each, and points for landing close", () => {
+  assert.deepEqual([0, 4, 5, 10, 11, 18, 19, 28, 29, 100].map(E.tweenPts), [4, 4, 3, 3, 2, 2, 1, 1, 0, 0]);
+  for (const len of [0, 1, 2]) for (const n of [2, 3, 5, 6]) {
+    const ids = CREW.concat("zoe").slice(0, n), R = E.makeRoster(CREW, ["zoe"]), t = E.makeTable({ game: "tween", ids, opts: { len }, themes: [], seed: 40 + n }, R), rows = {};
+    let G = E.tweenGame(t, rows); const total = n * E.LEN.tween[len];
+    assert.equal(G.rounds.length, total); assert.equal(G.cur, 0); assert.ok(!G.over);
+    assert.equal(new Set(G.rounds.map(r => r.left + "|" + r.right)).size, total, "no line comes up twice");
+    const gives = {}; G.rounds.forEach(r => gives[r.giver] = (gives[r.giver] || 0) + 1); for (const id of ids) assert.equal(gives[id], E.LEN.tween[len], "everyone gives the same number of clues");
+    for (const r of G.rounds) { assert.ok(r.target >= 5 && r.target <= 95); assert.ok(r.left && r.right); assert.ok(!r.who.includes(r.giver)); }
+    const want = Object.fromEntries(ids.map(id => [id, 0]));
+    for (let i = 0; i < total; i++) {
+      const r = G.rounds[i];
+      put(rows, r.who[0], "g" + i, 50); assert.equal(Object.keys(E.tweenGame(t, rows).rounds[i].g).length, 0, "a marker placed before the clue doesn't count");
+      put(rows, r.who[0], "c" + i, "not the giver"); assert.equal(E.tweenGame(t, rows).rounds[i].clue, "");
+      rows[r.who[0]] = Object.fromEntries(Object.entries(rows[r.who[0]]).filter(([k]) => k !== "g" + i && k !== "c" + i));
+      put(rows, r.giver, "c" + i, "  a   clue  "); G = E.tweenGame(t, rows); assert.equal(G.rounds[i].clue, "a clue"); assert.equal(G.cur, i);
+      let sum = 0; r.who.forEach((id, j) => { const g = Math.max(0, Math.min(100, r.target + (j % 2 ? 1 : -1) * j * 7)); put(rows, id, "g" + i, g); const p = E.tweenPts(Math.abs(g - r.target)); want[id] += p; sum += p; if (j < r.who.length - 1) assert.equal(E.tweenGame(t, rows).cur, i); });
+      want[r.giver] += Math.round(sum / r.who.length);
+      G = E.tweenGame(t, rows); assert.equal(G.cur, i + 1); assert.ok(G.rounds[i].done);
+    }
+    assert.ok(G.over); assert.deepEqual(G.pts, want);
+  }
+  /* showing the answer early, and skipping a clue giver who has gone */
+  const t = tableOf("tween", CREW), G0 = E.tweenGame(t, {}), r0 = G0.rounds[0], rows = {};
+  put(rows, r0.who[0], "v0", 1); assert.equal(E.tweenGame(t, rows).cur, 0, "nothing to show before there is a clue and a guess");
+  put(rows, r0.giver, "c0", "clue"); assert.equal(E.tweenGame(t, rows).cur, 0);
+  put(rows, r0.who[1], "g0", r0.target); const G1 = E.tweenGame(t, rows); assert.equal(G1.cur, 1); assert.equal(G1.pts[r0.who[1]], 4); assert.equal(G1.pts[r0.giver], 4); assert.equal(G1.pts[r0.who[2]], 0);
+  const r1 = G1.rounds[1]; put(rows, r1.who[0], "x1", 1); const G2 = E.tweenGame(t, rows); assert.equal(G2.cur, 2); assert.ok(G2.rounds[1].skipped); assert.deepEqual(G2.pts, G1.pts, "a skipped turn scores nothing");
+  put(rows, G2.rounds[2].giver, "c2", "here"); put(rows, G2.rounds[3].giver, "c3", "too early");
+  assert.equal(E.tweenGame(t, rows).cur, 2, "rounds are played in order");
+  for (const junk of [null, 5, { ejak: "x" }, { ejak: { c0: 5, g0: "50", v0: null } }]) assert.doesNotThrow(() => E.tweenGame(t, junk));
+});
+
+test("fib or fact: fibs, votes and points", () => {
+  assert.equal(E.sameAnswer("  The   Unicorn. "), E.sameAnswer("unicorn")); assert.equal(E.sameAnswer("A puffling!"), "puffling"); assert.notEqual(E.sameAnswer("A puffin"), E.sameAnswer("A puffling"));
+  assert.equal(E.fibTidy("  the dot   over an i. "), "The dot over an i"); assert.equal(E.fibTidy(""), ""); assert.equal(E.fibTidy(7), "");
+  for (const len of [0, 1, 2]) { const G = E.fibGame(tableOf("fib", CREW, { len }), {}); assert.equal(G.rounds.length, E.LEN.fib[len]); assert.equal(new Set(G.rounds.map(r => r.q)).size, G.rounds.length); }
+  const t = tableOf("fib", CREW.slice(0, 4)), [a, b, c, d] = t.ids, rows = {}, r0 = E.fibGame(t, rows).rounds[0];
+  assert.ok(r0.q.endsWith("?") && r0.truth);
+  put(rows, a, "f0", r0.truth.toLowerCase() + "."); assert.equal(E.fibGame(t, rows).rounds[0].wrote.length, 0, "the real answer isn't a fib");
+  put(rows, a, "f0", "a made up thing"); put(rows, b, "f0", "A made-up thing!"); put(rows, c, "f0", "something else");
+  let G = E.fibGame(t, rows), r = G.rounds[0];
+  assert.ok(!r.go, "the vote waits for everyone"); assert.deepEqual(r.wrote.sort(), [a, b, c].sort());
+  put(rows, a, "v0", "T"); assert.equal(Object.keys(E.fibGame(t, rows).rounds[0].votes).length, 0, "no votes before the vote has started");
+  put(rows, d, "f0", "the fourth one"); G = E.fibGame(t, rows); r = G.rounds[0];
+  assert.ok(r.go); assert.equal(r.options.length, 4, "the truth, and three different fibs: two friends wrote the same one");
+  assert.equal(r.options.filter(o => o.truth).length, 1); assert.deepEqual(r.options.find(o => o.by.includes(a)).by.sort(), [a, b].sort());
+  assert.deepEqual(r.options.map(o => o.text), E.fibGame(t, { [d]: rows[d], [c]: rows[c], [b]: rows[b], [a]: rows[a] }).rounds[0].options.map(o => o.text), "every phone lists the answers in the same order");
+  assert.deepEqual(r.votes, { [a]: "T" });
+  put(rows, b, "v0", a); assert.ok(!(b in E.fibGame(t, rows).rounds[0].votes), "nobody can pick their own fib, even a shared one");
+  rows[b] = { f0: rows[b].f0 }; put(rows, b, "v0", c); put(rows, c, "v0", b); put(rows, d, "v0", "nobody"); G = E.fibGame(t, rows);
+  assert.equal(G.cur, 0, "a vote for nothing doesn't count"); assert.equal(Object.keys(G.rounds[0].votes).length, 3);
+  rows[d] = { f0: rows[d].f0 }; put(rows, d, "v0", a); G = E.fibGame(t, rows); r = G.rounds[0];
+  assert.ok(r.done); assert.equal(G.cur, 1);
+  assert.deepEqual(G.pts, { [a]: 2 + 2, [b]: 2, [c]: 1, [d]: 0 }, "two for the truth, one for each friend a fib fooled; a shared fib pays both writers");
+  /* starting the vote and showing the answer without waiting */
+  put(rows, a, "f1", "only one fib"); assert.ok(!E.fibGame(t, rows).rounds[1].go);
+  put(rows, b, "go1", 1); let r1 = E.fibGame(t, rows).rounds[1]; assert.ok(r1.go); assert.equal(r1.options.length, 2);
+  put(rows, c, "f1", "a late fib"); const late = E.fibGame(t, rows).rounds[1]; assert.equal(late.options.length, 3);
+  assert.deepEqual(late.options.filter(o => o.key !== c).map(o => o.key), r1.options.map(o => o.key), "a fib that arrives late doesn't move the others");
+  put(rows, b, "v1", "T"); put(rows, d, "v1", a); assert.equal(E.fibGame(t, rows).cur, 1);
+  put(rows, d, "rv1", 1); G = E.fibGame(t, rows); assert.equal(G.cur, 2); assert.deepEqual(G.rounds[1].got, { [a]: 1, [b]: 2, [c]: 0, [d]: 0 });
+  for (const junk of [null, 5, { ejak: { f0: 5, v0: 7, go0: 0 } }]) assert.doesNotThrow(() => E.fibGame(t, junk));
+});
+
+test("doodle chain: drawings pack small and come back the same", () => {
+  assert.equal(E.packInk([]), "-"); assert.deepEqual(E.unpackInk("-"), []); assert.ok(E.inkOk("-"));
+  const strokes = [{ c: 0, p: [0, 0, 255, 255, 128, 3] }, { c: 3, p: [10, 20] }, { c: 2, p: [5, 6, 7, 8] }], ink = E.packInk(strokes);
+  assert.ok(E.inkOk(ink)); assert.deepEqual(E.unpackInk(ink), strokes);
+  assert.deepEqual(E.unpackInk(E.packInk([{ c: 9, p: [-4, 300, 12.4, 12.6] }])), [{ c: 1, p: [0, 255, 12, 13] }], "points are kept on the sheet");
+  /* a scribble that never ends still fits in one row of the sheet */
+  const r = E.rngOf("ink"), big = []; for (let s = 0; s < 40; s++) { const p = []; for (let i = 0; i < 800; i++) p.push(Math.floor(r() * 256), Math.floor(r() * 256)); big.push({ c: s % 4, p }); }
+  const packed = E.packInk(big), back = E.unpackInk(packed);
+  assert.ok(E.inkOk(packed) && packed.length <= 4400, `a full sheet is ${packed.length} characters`);
+  assert.ok(back.reduce((n, s) => n + s.p.length / 2, 0) <= E.INK_MAX); assert.ok(back.every(s => s.p.length <= 510 && s.p.length % 2 === 0));
+  for (const junk of ["", null, 5, "<svg>", "@@@@", "A".repeat(5000), "QQ=="]) assert.doesNotThrow(() => E.unpackInk(junk));
+  assert.ok(!E.inkOk("<svg onload=x>")); assert.ok(!E.inkOk("A".repeat(5000))); assert.deepEqual(E.unpackInk("not base64!"), []);
+});
+
+test("doodle chain: every chain visits a new player each pass, and ends in hearts", () => {
+  const dot = E.packInk([{ c: 0, p: [1, 2, 3, 4] }]);
+  for (const n of [3, 4, 5, 6]) for (const len of [0, 1]) {
+    const R = E.makeRoster(CREW, ["zoe"]), ids = CREW.concat("zoe").slice(0, n), t = E.makeTable({ game: "doodle", ids, opts: { len, sec: 1 }, themes: [], seed: 60 + n }, R), rows = {};
+    let G = E.doodleGame(t, rows); const steps = Math.min(n, len ? 6 : 4);
+    assert.equal(G.steps, steps); assert.equal(G.cur, 0); assert.equal(G.chains.length, n); assert.equal(new Set(G.chains.map(c => c.word)).size, n, "everyone starts with a different word");
+    for (let s = 0; s < steps; s++) {
+      G = E.doodleGame(t, rows); assert.equal(G.cur, s);
+      assert.deepEqual(G.chains.map(c => c.items[s].by).sort(), [...ids].sort(), "in every pass each player holds exactly one chain");
+      for (const c of G.chains) {
+        assert.equal(new Set(c.items.map(i => i.by)).size, c.items.length, "a chain never comes back to someone who had it");
+        if (s === 0) { assert.equal(c.items[0].by, c.owner); assert.equal(E.doodleSee(c, 0), c.word); }
+        else if (s % 2) assert.equal(E.doodleSee(c, s), dot); else assert.equal(E.doodleSee(c, s), `guess ${c.j}.${s - 1}`);
+      }
+      G.chains.forEach((c, k) => { put(rows, c.items[s].by, "s" + s, s % 2 ? `guess ${c.j}.${s}` : dot); if (k < n - 1) assert.equal(E.doodleGame(t, rows).cur, s, "the pass waits for everyone"); });
+    }
+    G = E.doodleGame(t, rows); assert.ok(G.over); assert.ok(!G.allVoted);
+    for (const c of G.chains) { assert.equal(c.items.length, steps); c.items.forEach((it, s) => assert.equal(it.draw, s % 2 === 0)); }
+    /* hearts: one each, never for your own drawing */
+    const mine = G.chains[0].items[0]; put(rows, mine.by, "fv", "0.0"); assert.equal(Object.keys(E.doodleGame(t, rows).votes).length, 0, "no heart for your own drawing");
+    rows[mine.by] = Object.fromEntries(Object.entries(rows[mine.by]).filter(([k]) => k !== "fv"));
+    put(rows, ids.find(id => id !== mine.by), "fv", "0.1"); assert.equal(Object.keys(E.doodleGame(t, rows).votes).length, 0, "a guess can't get a heart");
+    for (const id of ids) { const j = id === mine.by ? G.chains.findIndex(c => c.items[0].by !== id) : 0; rows[id] = { ...rows[id], fv: j + ".0" }; }
+    G = E.doodleGame(t, rows); assert.ok(G.allVoted); assert.equal(Object.values(G.pts).reduce((x, y) => x + y), n); assert.equal(G.pts[mine.by], n - 1);
+  }
+  /* carrying on without someone: the next player still has something to draw or to guess */
+  const t = tableOf("doodle", CREW.slice(0, 4)), rows = {}, G0 = E.doodleGame(t, rows), [p0, p1, p2, p3] = G0.ord;
+  for (const id of [p0, p1, p2]) put(rows, id, "s0", dot);
+  assert.equal(E.doodleGame(t, rows).cur, 0); put(rows, p0, "k0", 1);
+  let G = E.doodleGame(t, rows); assert.equal(G.cur, 1);
+  const hole = G.chains.find(c => c.owner === p3); assert.equal(hole.items[0].v, ""); assert.equal(E.doodleSee(hole, 1), "", "the next player sees that nothing arrived");
+  for (const id of [p1, p2, p3]) put(rows, id, "s1", "a guess by " + id); put(rows, p1, "k1", 1);
+  G = E.doodleGame(t, rows); assert.equal(G.cur, 2);
+  const gap = G.chains.find(c => c.items[1].by === p0); assert.equal(E.doodleSee(gap, 2), gap.word, "with no guess to draw, the word itself is passed on");
+  put(rows, p0, "s0", "<script>"); assert.doesNotThrow(() => E.doodleGame(t, rows));
+  for (const junk of [null, 5, { ejak: { s0: 5, fv: "9.9", k0: 0 } }, { ejak: { fv: "x" } }]) assert.doesNotThrow(() => E.doodleGame(t, junk));
 });

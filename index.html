@@ -651,14 +651,21 @@ const GAMES=[
 {id:"deep",n:"Not strangers",c:"g7",d:"Question cards in three levels, from warm-up to real talk."},
 {id:"likely",n:"Who's most likely",c:"g5",d:"Read the card, count to three, and everybody points."},
 {id:"tod",n:"Truth or dare",c:"g4",d:"Kind truths and harmless dares. Nothing that breaks the flat."},
-{id:"heads",n:"Heads up",c:"g3",d:"Phone on your forehead. Your friends describe the word, you guess."}];
+{id:"heads",n:"Heads up",c:"g3",d:"Phone on your forehead. Your friends describe the word, you guess."},
+/* phone games: played in silence, every move on your own phone */
+{id:"dice",n:"Liar's dice",c:"g8",d:"Secret dice on every phone. Bid, bluff, and call the liar."},
+{id:"tween",n:"In between",c:"g9",d:"One clue, one secret spot on a line. Everyone slides to where they think it is."},
+{id:"fib",n:"Fib or fact",c:"g10",d:"Invent a wrong answer that sounds right, then find the true one."},
+{id:"doodle",n:"Doodle chain",c:"g11",d:"Draw a word, guess a drawing, pass it on, and see where it ends up."}];
 let gamesOn=false;
-/* "games/deal" is the table that is on now; any other id in "games" is a finished round, kept for tonight's scores */
+/* "games/deal" is the table that is on now; "games/p-<id>" is one player's moves in a phone game; any other id in "games" is a finished round, kept for tonight's scores */
 const GAMEHOST={toast:t=>toast(t),esc,ls,crew:CREW,people,games:GAMES,get art(){return GART},me:()=>me,gate:()=>gate(),
  synced:()=>!!db,deal:()=>S.deal,log:()=>S.games,crewDocs:()=>S.crew,saveMine:p=>saveMine(p),
  setDeal(d){S.deal=d;if(db)return db.doc("games/deal").set(d);ls.set("deal",d);return Promise.resolve()},
  setLog(id,d){S.games=[{...d,id}].concat((S.games||[]).filter(x=>x.id!==id));if(db)return db.doc("games/"+id).set(d).catch(()=>{});ls.set("state",S)},
  dropLog(id){S.games=(S.games||[]).filter(x=>x.id!==id);if(db)return db.doc("games/"+id).delete().catch(()=>{});ls.set("state",S)},
+ /* a player's own row in a phone game; unlike setLog it says when the sheet didn't take it, so the game can send it again */
+ putRow(id,d){S.games=[{...d,id}].concat((S.games||[]).filter(x=>x.id!==id));return db?db.doc("games/"+id).set(d):Promise.reject(new Error("offline"))},
  refresh:()=>db&&db.refresh?db.refresh():Promise.resolve(),pace:ms=>{if(db&&db.pace)db.pace(ms)}};
 function loadGames(){if(gamesOn)return;gamesOn=true;const add=(tag,attrs)=>new Promise((ok,no)=>{const e=document.createElement(tag);Object.assign(e,attrs);e.onload=ok;e.onerror=no;document.head.append(e)});
  Promise.all([add("link",{rel:"stylesheet",href:"games.css"}),add("script",{src:"decks.js"})]).then(()=>add("script",{src:"games.js"})).then(()=>{window.Games.mount($("#gamesRoot"),GAMEHOST);route()})
@@ -992,7 +999,11 @@ kepo:`<svg viewBox="0 0 120 80"><path d="M20 18 h50 q8 0 8 8 v20 q0 8-8 8 h-30 l
 deep:`<svg viewBox="0 0 120 80"><g transform="rotate(-10 40 40)"><rect x="18" y="16" width="36" height="50" rx="5" fill="#F6EFE7"/></g><rect x="44" y="14" width="36" height="50" rx="5" fill="#E9CFB4"/><g transform="rotate(10 90 40)"><rect x="70" y="16" width="36" height="50" rx="5" fill="#CDB6A3"/></g><text x="62" y="44" font-size="13" text-anchor="middle" fill="#2E2823" font-weight="800">LVL 3</text></svg>`,
 likely:`<svg viewBox="0 0 120 80"><circle cx="60" cy="40" r="10" fill="#FFE9B0"/><g stroke="#F6EFE7" stroke-width="5" stroke-linecap="round"><path d="M14 20 L44 34"/><path d="M106 20 L76 34"/><path d="M14 64 L44 48"/><path d="M106 64 L76 48"/></g></svg>`,
 tod:`<svg viewBox="0 0 120 80"><circle cx="40" cy="40" r="22" fill="#F6EFE7"/><text x="40" y="46" font-size="16" text-anchor="middle" fill="#6B5446" font-weight="800">T</text><circle cx="80" cy="40" r="22" fill="#8A2E3A"/><text x="80" y="46" font-size="16" text-anchor="middle" fill="#FFF" font-weight="800">D</text></svg>`,
-heads:`<svg viewBox="0 0 120 80"><circle cx="60" cy="52" r="18" fill="#E9CFB4"/><rect x="44" y="8" width="32" height="24" rx="4" fill="#2B1F18"/><rect x="47" y="11" width="26" height="18" rx="2" fill="#FFF3E4"/><text x="60" y="24" font-size="9" text-anchor="middle" fill="#4E5E33" font-weight="800">HAGGIS</text><circle cx="54" cy="52" r="2" fill="#2B1F18"/><circle cx="66" cy="52" r="2" fill="#2B1F18"/><path d="M54 60 q6 4 12 0" stroke="#2B1F18" stroke-width="2" fill="none"/></svg>`};
+heads:`<svg viewBox="0 0 120 80"><circle cx="60" cy="52" r="18" fill="#E9CFB4"/><rect x="44" y="8" width="32" height="24" rx="4" fill="#2B1F18"/><rect x="47" y="11" width="26" height="18" rx="2" fill="#FFF3E4"/><text x="60" y="24" font-size="9" text-anchor="middle" fill="#4E5E33" font-weight="800">HAGGIS</text><circle cx="54" cy="52" r="2" fill="#2B1F18"/><circle cx="66" cy="52" r="2" fill="#2B1F18"/><path d="M54 60 q6 4 12 0" stroke="#2B1F18" stroke-width="2" fill="none"/></svg>`,
+dice:`<svg viewBox="0 0 120 80"><g transform="rotate(-10 42 42)"><rect x="20" y="20" width="44" height="44" rx="9" fill="#F6EFE7"/><g fill="#5A1822"><circle cx="32" cy="32" r="4"/><circle cx="52" cy="32" r="4"/><circle cx="42" cy="42" r="4"/><circle cx="32" cy="52" r="4"/><circle cx="52" cy="52" r="4"/></g></g><g transform="rotate(14 86 40)"><rect x="68" y="22" width="36" height="36" rx="8" fill="#E9CFB4"/><g fill="#2B1F18"><circle cx="78" cy="32" r="3.4"/><circle cx="94" cy="48" r="3.4"/></g></g></svg>`,
+tween:`<svg viewBox="0 0 120 80"><rect x="12" y="38" width="96" height="14" rx="7" fill="#F6EFE7"/><rect x="60" y="38" width="28" height="14" fill="#FFE9B0"/><circle cx="12" cy="45" r="5" fill="#E9CFB4"/><circle cx="108" cy="45" r="5" fill="#E9CFB4"/><path d="M74 16 q13 0 13 13 q0 9-13 22 q-13-13-13-22 q0-13 13-13z" fill="#8A2E3A"/><circle cx="74" cy="29" r="5" fill="#FFFCF8"/></svg>`,
+fib:`<svg viewBox="0 0 120 80"><rect x="14" y="12" width="92" height="16" rx="8" fill="#F6EFE7"/><rect x="14" y="33" width="92" height="16" rx="8" fill="#FFE9B0"/><rect x="14" y="54" width="92" height="16" rx="8" fill="#E9CFB4"/><g fill="#4E3A33" font-weight="800" font-size="12" text-anchor="middle"><text x="26" y="24.5">?</text><text x="26" y="66.5">?</text></g><path d="M21 41 l4 4 7-8" fill="none" stroke="#3F5A2E" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><g stroke="#8A7D78" stroke-width="3" stroke-linecap="round"><path d="M38 20 h52"/><path d="M38 62 h40"/></g><path d="M38 41 h58" stroke="#4E3628" stroke-width="3" stroke-linecap="round"/></svg>`,
+doodle:`<svg viewBox="0 0 120 80"><rect x="14" y="10" width="64" height="60" rx="8" fill="#F6EFE7"/><path d="M24 52 q8-26 16-8 t14-6 q8-10 14 6" fill="none" stroke="#5A1822" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="34" cy="26" r="5" fill="none" stroke="#3F5A2E" stroke-width="3"/><g transform="rotate(38 92 40)"><rect x="86" y="12" width="12" height="44" rx="2" fill="#FFE9B0"/><path d="M86 56 h12 l-6 12z" fill="#E9CFB4"/><path d="M90 63 h4 l-2 5z" fill="#2B1F18"/><rect x="86" y="12" width="12" height="8" rx="2" fill="#8A2E3A"/></g></svg>`};
 const GPICK=["wolf","imp","kepo","heads","deep","likely","tod"];
 function gameOfDay(){const d=new Date(),k=Math.floor(d.getTime()/864e5);const n=people().filter(p=>CREW.some(c=>c.id===p.id)).length;return GAMES.find(g=>g.id===GPICK[k%GPICK.length])}
 
@@ -1026,7 +1037,8 @@ function sheetDB(url,key,onStatus){let rows=[],last="",warned=false,busy=false,a
  async function pull(){if(busy){again=true;return}busy=true;const t0=Date.now();try{const r=await fetch(url+"?key="+encodeURIComponent(key)+"&t="+Date.now());const j=await r.json();if(!j.ok)throw {code:"permission_denied"};warned=false;st("ok");const got=mine(j.rows,t0),sig=JSON.stringify(got);if(sig!==last){last=sig;rows=got;emit()}}catch(e){bad(e)}finally{busy=false;if(again){again=false;setTimeout(pull,50)}}}
  async function push(b){const r=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({...b,key})});const j=await r.json();if(!j.ok)throw {code:j.err==="key"?"permission_denied":"x"};st("ok");setTimeout(pull,400);return j}
  const hold=(c,id,d,p)=>{const k=c+"/"+id,e={data:d,done:0};pend.set(k,e);return p.then(j=>{e.done=Date.now();return j},x=>{if(pend.get(k)===e)pend.delete(k);last="";pull();throw x})}; /* a write that failed is taken back: the next answer from the sheet replaces it */
- const put=(c,id,d)=>{rows=rows.filter(x=>!(x.col===c&&x.id===id));rows.push({col:c,id,data:d});emit();return hold(c,id,d,push({op:"set",col:c,id,data:d}))};
+ /* `last` is forgotten on every write: the sheet may answer exactly what it said before the write (another phone removed the row, say), and that answer must still replace what is shown here */
+ const put=(c,id,d)=>{rows=rows.filter(x=>!(x.col===c&&x.id===id));rows.push({col:c,id,data:d});last="";emit();return hold(c,id,d,push({op:"set",col:c,id,data:d}))};
  /* the sheet is asked every 7 seconds; Games asks for a quicker beat while a table is on screen */
  const beat=()=>{clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)pull()},every)};
  pull();beat();addEventListener("focus",pull);
@@ -1035,7 +1047,7 @@ function sheetDB(url,key,onStatus){let rows=[],last="",warned=false,busy=false,a
  const quiet=(c,id,d)=>push({op:"set",col:c,id,data:d});
  return {get,quiet,pace:ms=>{if(ms!==every){every=ms;beat()}},refresh:async()=>{for(let i=0;busy&&i<60;i++)await new Promise(r=>setTimeout(r,50));await pull()},
   collection:c=>({onSnapshot(cb,err){subs.push({c,cb});if(err)errs.push(err);cb(col(c))},add:d=>put(c,"s"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),d)}),
-  doc:p=>{const [c,id]=p.split("/");return {set:d=>put(c,id,d),delete:()=>{rows=rows.filter(x=>!(x.col===c&&x.id===id));emit();return hold(c,id,undefined,push({op:"del",col:c,id}))},onSnapshot(cb,err){subs.push({dc:c,id,cb});if(err)errs.push(err);cb(one(c,id))}}}}}
+  doc:p=>{const [c,id]=p.split("/");return {set:d=>put(c,id,d),delete:()=>{rows=rows.filter(x=>!(x.col===c&&x.id===id));last="";emit();return hold(c,id,undefined,push({op:"del",col:c,id}))},onSnapshot(cb,err){subs.push({dc:c,id,cb});if(err)errs.push(err);cb(one(c,id))}}}}}
 
 /* ---------- ride transition ---------- */
 const RM=matchMedia("(prefers-reduced-motion: reduce)");

@@ -4,6 +4,8 @@
    Adding to it
    - One card per line. Word pairs are written "One|Other"; the two should be close enough to argue about.
    - {a} and {b} become the names of other people at the table, so a card can be about someone who is really there.
+   - The phone games (near the end of this file) have their own shapes: In between is "One end|Other end", Fib or fact is
+     "Question|True answer" and has to be true, Doodle chain is a list of things to draw. Liar's dice has no cards.
    - A new theme needs id, e (emoji), n (name), d (a few words about what's inside), and its cards. Add it to the END of its
      game's list: a table code remembers themes by their place in the list.
    - Changing anything here changes the deck's version, and phones on different versions are told to reload instead of
@@ -1915,7 +1917,326 @@ Somebody was found at the rail at dawn, holding a cup of jamu, confused but aliv
   win: "The wind comes back. Komodo is on the horizon, and everyone who should be here is here.", lose: "The boat is found drifting, neat and empty, with dinner still warm." }
 ];
 
-const games = { wolf, imp, kepo, deep, likely, tod, heads };
+/* ================= PHONE GAMES =================
+   Liar's dice needs no cards: one entry here keeps it in line with the other games. */
+const dice = [
+{ id: "classic", e: "🎲", n: "Just dice", d: "No cards in this one", c: [] }
+];
+
+/* ================= IN BETWEEN: the two ends of a line, "One end|Other end" =================
+   The clue giver gets a spot somewhere between the two, so both ends should be easy to picture and far apart. */
+const tween = [
+{ id: "everyday", e: "🎚️", n: "Everyday", d: "Hot or cold, cheap or dear", c: L(`
+Cold|Hot
+Cheap|Expensive
+Useless|Essential
+Boring|Thrilling
+Easy|Hard
+Old-fashioned|Futuristic
+Quiet|Loud
+Tiny|Enormous
+Rare|Everywhere
+Smells awful|Smells lovely
+Messy|Tidy
+Soft|Scratchy
+Slow|Fast
+Dangerous|Safe
+Relaxing|Stressful
+Ordinary|Luxurious
+Light|Heavy
+Gone in a day|Lasts for ever
+Dry|Wet
+Scary|Cuddly
+Needs a manual|Works by itself
+Morning thing|Night thing
+Indoors|Outdoors
+Round|Pointy`) },
+{ id: "food", e: "🍜", n: "Food", d: "Snack or meal, bland or spicy", c: L(`
+Snack|Proper meal
+Bland|Spicy
+Sweet|Savoury
+Breakfast|Dinner
+Better hot|Better cold
+Street food|Fine dining
+Healthy|Pure comfort
+Eat with your hands|Needs cutlery
+Everyday food|Party food
+Kid food|Grown-up food
+Quick to cook|Takes all day
+Crunchy|Mushy
+Light bite|Food coma
+Needs sambal|Perfect as it is
+Cheap eat|Payday treat
+Rainy-day food|Hot-day food
+Side dish|Main event
+Acquired taste|Everyone loves it
+Fine without rice|Needs rice
+Home cooking|Only when eating out
+For sharing|All mine
+Not worth the queue|Worth the queue`) },
+{ id: "takes", e: "⚖️", n: "Hot takes", d: "Overrated or underrated", c: L(`
+Overrated|Underrated
+Bad idea|Great idea
+Waste of money|Worth every penny
+Cringe|Cool
+Guilty pleasure|Proud favourite
+Tourist trap|Hidden gem
+Childish|Grown-up
+Forgettable|Unforgettable
+Will be gone next year|Here to stay
+Normal|Weird
+Red flag|Green flag
+Bad habit|Good habit
+Nobody asked for it|Everyone needs it
+Villain|Hero
+Flop|Masterpiece
+Terrible gift|Perfect gift
+Too much effort|Worth the effort
+Worst chore|Best chore
+Awful superpower|Amazing superpower
+Skip it|Bucket list
+Annoying|Charming
+Bad first date|Great first date`) },
+{ id: "life", e: "🧳", n: "People and trips", d: "Habits, travel, friends", c: L(`
+Introvert thing|Extrovert thing
+Morning person|Night owl
+Planned to the minute|Go with the flow
+Day trip|Needs a week
+City break|Deep in nature
+Pack light|Pack everything
+Budget trip|Big splurge
+Text me|Call me
+Best alone|Best in a group
+Stay in|Go out
+Summer|Winter
+For the photos|For the memories
+Rush hour|Sunday morning
+Workday mood|Holiday mood
+Window seat|Aisle seat
+First to arrive|Fashionably late
+Talks to strangers|Headphones on
+Treasure|Clutter
+Walk it|Take the bus
+Calm|Chaos
+Very early check-in|Last-minute dash
+Lazy|Hard-working`) },
+{ id: "nusantara", e: "🌴", n: "Nusantara", d: "From anak kos to kondangan", c: L(`
+Anak kos food|Kondangan food
+Jakarta at rush hour|Empty village road
+Mudik essential|Leave it at home
+Warung|Mall
+Mainstream|Anti-mainstream
+Pedas dikit|Pedas level setan
+Jajanan SD|Restoran mahal
+Naik angkot|Naik pesawat
+Lebaran mood|Monday mood
+Sinetron|Documentary
+Kampung|Ibu kota
+Receh|Sultan
+Mager|Rajin
+Biasa aja|Bikin kangen
+Nobody wants it|Oleh-oleh wajib
+Jam karet|On time
+Dangdut|Jazz
+Gorengan|Salad
+Gratis|Mahal banget
+Hujan deras|Panas terik
+Bapak-bapak|Anak muda
+Santuy|Panik
+Basa-basi|To the point`) }
+];
+
+/* ================= FIB OR FACT: "Question|True answer" =================
+   The answer has to be true, short, and something nobody at the table is likely to know, so a made-up answer can
+   stand next to it. Check a fact before adding it. Write answers plainly: a capital first letter and no full stop. */
+const fib = [
+{ id: "words", e: "📖", n: "Odd words", d: "Real words, strange meanings", c: L(`
+What is an aglet?|The tip of a shoelace
+What is a tittle?|The dot over an i or a j
+What is the glabella?|The skin between your eyebrows
+What is petrichor?|The smell of rain on dry ground
+What is the philtrum?|The groove under your nose
+What is a borborygmus?|A rumbling stomach
+What is a zarf?|A holder for a hot cup
+What does it mean to absquatulate?|To leave in a hurry
+What is griffonage?|Messy handwriting
+What are collywobbles?|Butterflies in the stomach
+What is a mondegreen?|A misheard song lyric
+What is an interrobang?|A ? and a ! as one mark
+What is a lemniscate?|The infinity symbol
+What is an octothorpe?|The # sign
+What is a dewlap?|Loose skin under an animal's neck
+What does sesquipedalian mean?|Using very long words
+What is a gongoozler?|Someone who watches canal boats
+What is paresthesia?|Pins and needles
+What is a murmuration?|A huge flock of starlings
+What is apricity?|The warmth of the sun in winter
+What does it mean to pandiculate?|To stretch and yawn
+What is a lunula?|The pale crescent on a fingernail
+What is a ferrule?|The metal band on a pencil
+What is Kummerspeck, in German?|Weight gained from sad eating
+What does a vexillologist study?|Flags
+What is tsundoku, in Japanese?|Buying books and not reading them
+What is a nibling?|A niece or a nephew
+What is the vomer?|A bone inside your nose
+What is a quire?|A set of 24 or 25 sheets of paper
+What is fika, in Sweden?|A break for coffee and cake
+What is gigil, in the Philippines?|The urge to squeeze something cute
+What is komorebi, in Japanese?|Sunlight coming through leaves
+What is a pluviophile?|Someone who loves rain`) },
+{ id: "scotland", e: "🏴", n: "Scotland", d: "For this very trip", c: L(`
+What is the national animal of Scotland?|The unicorn
+What does Edinburgh's nickname Auld Reekie mean?|Old Smoky
+What is a munro?|A Scottish mountain over 3,000 feet
+In Scots, what does it mean to haver?|To talk nonsense
+What is a sporran?|The pouch worn with a kilt
+In Scots, what does "coorie in" mean?|To snuggle up
+What is cranachan?|A dessert of cream, oats and berries
+What are neeps and tatties?|Mashed swede and potatoes
+What is Edinburgh Castle built on?|An extinct volcano
+Sir Nils Olav of Edinburgh Zoo holds a Norwegian army rank. What is he?|A king penguin
+Who is the patron saint of Glasgow?|Saint Mungo
+What does the name Glasgow probably mean?|Dear green place
+What usually sits on the head of Glasgow's Duke of Wellington statue?|A traffic cone
+Which Scottish loch holds the most water?|Loch Ness
+What breed of dog was Greyfriars Bobby?|A Skye terrier
+In Scots, what is a stooshie?|A fuss
+In Scots, what does scunnered mean?|Fed up
+In Glasgow, what is "a piece"?|A sandwich
+In Scotland, what does "going for the messages" mean?|Doing the food shopping
+What is Scottish tablet?|A hard, crumbly kind of fudge
+What did the Scot John Logie Baird show the public in 1926?|Television
+What is a clootie dumpling boiled in?|A cloth
+In Scots, what is a bairn?|A child
+What is a "close" in Edinburgh's Old Town?|A narrow alley
+What kind of weather is dreich?|Dull, damp and grey
+What is a quaich?|A shallow cup with two handles
+What is Hogmanay?|New Year's Eve in Scotland
+What is the Stone of Destiny also called?|The Stone of Scone
+What does "ben" mean in Ben Nevis?|Mountain
+What does "inver" mean in a name like Inverness?|Mouth of a river
+What was Edinburgh's Nor Loch drained to make?|Princes Street Gardens
+In Scots, what are breeks?|Trousers
+In Scots, what is a bahookie?|Your bottom`) },
+{ id: "animals", e: "🦦", n: "Animals", d: "Pufflings and flamboyances", c: L(`
+How many hearts does an octopus have?|Three
+What is a group of flamingos called?|A flamboyance
+What is a baby puffin called?|A puffling
+What is a group of owls called?|A parliament
+Which animal has fingerprints almost like ours?|The koala
+What colour is a polar bear's skin?|Black
+Which bird can fly backwards?|The hummingbird
+What is a baby echidna called?|A puggle
+What shape are wombat droppings?|Cubes
+How do sea otters stay together while they sleep?|They hold hands
+What is a group of jellyfish called?|A smack
+Which bird has eyes bigger than its brain?|The ostrich
+What is a group of ferrets called?|A business
+What is a female donkey called?|A jenny
+What is a baby hedgehog called?|A hoglet
+What is a group of rhinos called?|A crash
+What is a group of giraffes called?|A tower
+What is a group of hippos called?|A bloat
+What is a group of porcupines called?|A prickle
+What is a group of lemurs called?|A conspiracy
+What is a group of zebras called?|A dazzle
+What is a group of pandas called?|An embarrassment
+How many bones does a shark have?|None
+What is a group of otters in the water called?|A raft
+What is a group of kangaroos called?|A mob
+What is a group of parrots called?|A pandemonium
+What is a baby alpaca called?|A cria
+What is a group of cats called?|A clowder
+What is a male swan called?|A cob
+What is a baby eel called?|An elver
+How many legs does a lobster have?|Ten
+What is a baby hare called?|A leveret
+How many eyes does a bee have?|Five
+What colour is an octopus's blood?|Blue`) },
+{ id: "world", e: "🌍", n: "World facts", d: "True, however it sounds", c: L(`
+What was the first product scanned with a barcode, in 1974?|A pack of chewing gum
+What does the D in D-Day stand for?|Day
+What colour is an aeroplane's black box?|Orange
+What was Google first called?|BackRub
+The name LEGO comes from Danish words meaning what?|Play well
+What did Nintendo sell when it began in 1889?|Playing cards
+On which planet is a day longer than a year?|Venus
+Which is the only letter in no US state name?|Q
+About how long did the shortest war in history last?|About 38 minutes
+Which country has the most time zones?|France
+In which country was Hawaiian pizza invented?|Canada
+To a botanist, what kind of fruit is a banana?|A berry
+What colour were most of the first farmed carrots?|Purple
+What was the tiny pocket in jeans made for?|A pocket watch
+What did SOS originally stand for?|Nothing at all
+What colour is a sunset on Mars?|Blue
+What was the first toy advertised on television?|Mr Potato Head
+What is the fear of the number 13 called?|Triskaidekaphobia
+Which food found in ancient tombs was still good to eat?|Honey
+Which country has the most islands?|Sweden
+Where is the smallest bone in your body?|In your ear
+In 1969, what was the first message sent on the ARPANET?|Lo
+How long does sunlight take to reach Earth?|About eight minutes
+Which planet spins on its side?|Uranus
+What is the hardest substance in your body?|Tooth enamel
+What is the largest desert on Earth?|Antarctica
+Which country's flag is not a rectangle?|Nepal
+How many dots are there on a pair of dice?|42
+What does karaoke mean in Japanese?|Empty orchestra
+What does tsunami mean in Japanese?|Harbour wave
+What was bubble wrap first meant to be?|Wallpaper
+What was Play-Doh first sold as?|Wallpaper cleaner
+What was the first thing sold on eBay?|A broken laser pointer
+What did the world's first webcam watch?|A coffee pot
+What is the first video on YouTube about?|A trip to the zoo`) },
+{ id: "nusantara", e: "🌴", n: "Nusantara", d: "Things we should know", c: L(`
+How many feathers are on each wing of the Garuda Pancasila?|17
+How many feathers are in the tail of the Garuda Pancasila?|8
+Roughly how many languages are spoken in Indonesia?|More than 700
+What does the old name Jayakarta mean?|Complete victory
+In Old Javanese, what did Nusantara mean?|The outer islands
+The name Indonesia comes from Greek words meaning what?|Indian islands
+Which Malay word gave English "to run amok"?|Amuk
+Which language gave English the word gong?|Javanese
+What do the people of Komodo call the Komodo dragon?|Ora
+Roughly how many active volcanoes does Indonesia have?|About 130
+The Wallace Line runs between Bali and which island?|Lombok
+In 1667 the Dutch got the Banda island of Run. What did they give up for it?|Manhattan
+Which city in India is Yogyakarta named after?|Ayodhya
+What did Bogor's Dutch name, Buitenzorg, mean?|Without a care
+The word dangdut copies the sound of what?|A drum
+The word becak comes from Hokkien words meaning what?|Horse cart
+Which real bird is the Garuda usually linked to?|The Javan hawk-eagle
+How many national flowers does Indonesia have?|Three
+Which spice made the Banda Islands famous?|Nutmeg
+What can a female Komodo dragon do without a male?|Lay eggs that hatch
+How many bell-shaped stupas ring the top of Borobudur?|72
+Which old poem does "Bhinneka Tunggal Ika" come from?|Sutasoma
+In what year did UNESCO list batik as heritage?|2009
+In what year did UNESCO list the angklung?|2010
+What does bakmi literally mean in Hokkien?|Meat noodles
+On which Indonesian island can you find a glacier?|Papua`) }
+];
+
+/* ================= DOODLE CHAIN: things to draw =================
+   A word or a few. Easy to picture, hard to draw is the fun part. */
+const doodle = [
+{ id: "easy", e: "✏️", n: "Easy things", d: "Cat, bicycle, umbrella", c: W(`Cat, Bicycle, Umbrella, Rainbow, Snowman, Guitar, Pizza, Rocket, Lighthouse, Elephant, Sunglasses, Camera, Tree house,
+Hot air balloon, Octopus, Birthday cake, Teapot, Robot, Sailing boat, Giraffe, Scissors, Ladder, Snail, Castle, Butterfly, Train, Mushroom, Penguin, Volcano,
+Ice cream cone, Kite, Alarm clock, Spider web, Backpack, Candle, Dinosaur`) },
+{ id: "trip", e: "🏴", n: "This trip", d: "Castles, kilts and rain", c: W(`Bagpipes, Kilt, Loch Ness monster, Highland cow, Edinburgh Castle, Haggis, Rainy day in Glasgow, Suitcase that won't close,
+Night bus, View from the train, Tartan scarf, Christmas market, Unicorn, Thistle, Shortbread, Ghost tour, Hill walk in the wind, Missed train, Too many layers,
+Group selfie, Souvenir shop, Fish and chips, Steep cobbled street, Seagull stealing chips, Hot chocolate, Frozen fingers, Map held upside down, Snoring roommate,
+Key box at the Airbnb, Full Scottish breakfast, Lost glove, Sunset in the afternoon`) },
+{ id: "nusantara", e: "🌴", n: "Nusantara", d: "Becak, komodo, gorengan", c: W(`Becak, Ondel-ondel, Wayang kulit, Komodo, Angkot, Nasi tumpeng, Kerupuk, Monas, Borobudur, Durian, Baju batik, Ojek online,
+Gerobak bakso, Layangan, Gorengan, Macet, Banjir, Es teh manis, Sambal, Sate, Pasar malam, Rumah gadang, Odong-odong, Kondangan, Mudik, Indomie telur, Cicak,
+Nyamuk, Tukang parkir, Warteg, Mati lampu, Hujan angin, Sandal jepit, Delman, Lomba makan kerupuk, Panjat pinang, Upacara bendera`) },
+{ id: "tricky", e: "🤯", n: "Tricky", d: "Feelings, moments, ideas", c: W(`Monday morning, Jet lag, Deadline, The Wi-Fi is down, Awkward silence, Last slice of pizza, Airport queue, Brain freeze, Déjà vu,
+Low battery, Group chat, Typo, Spoiler, Plot twist, Homesick, Overthinking, Food coma, Sunday evening blues, Inside joke, Bad haircut, Lost in translation,
+Autocorrect, Procrastination, Stage fright, Photobomb, Hiccups, Daydream, Snoozing the alarm, Free samples, Out of office, Unread messages, Small talk`) }
+];
+
+const games = { wolf, imp, kepo, deep, likely, tod, heads, dice, tween, fib, doodle };
 /* the version is a fingerprint of the cards themselves, so nobody has to remember to change it */
 let h = 5381; for (const ch of JSON.stringify([games, closers])) h = Math.imul(h, 33) ^ ch.codePointAt(0);
 root.NGENG_DECKS = { v: (h >>> 0).toString(36), games, closers };
