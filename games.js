@@ -395,7 +395,13 @@ function mergeIn(rst) {
 /* the table in the shared sheet: join a new one, or catch up with the one we're at */
 function syncIn() {
   const d = H.deal(), m = d && d.meta;
-  if (!m || typeof m.code !== "string" || !m.v) return;
+  if (!m || typeof m.code !== "string" || !m.v) {
+    /* A phone that still has yesterday's app open has dealt a round its own way. It can't read our tables and we can't
+       read its, so say who needs to reopen the app, and put the table from this phone back in the sheet. */
+    if (d && typeof d.at === "number" && now() - d.at < 10 * 60e3 && ui0.oldSeen !== d.at) { ui0.oldSeen = d.at; if (d.by && d.by !== H.me()) H.toast(`${nameOf(d.by)}’s app is an older version. Ask them to close it and open it again.`); }
+    if (d && cur && cur.mine && now() - cur.at < FRESH) push();
+    return;
+  }
   const n = m.n | 0, last = heardOf();
   if (m.code === last.code) {
     if (cur && cur.t.code === m.code) {
