@@ -34,7 +34,7 @@ function bboxFor(a, b, ratio) {
   const dLat = pad / 111320, mid = (a.lat + b.lat) / 2, dLon = pad / (111320 * Math.cos(mid * RAD));
   return { s: Math.min(a.lat, b.lat) - dLat, n: Math.max(a.lat, b.lat) + dLat, w: Math.min(a.lon, b.lon) - dLon, e: Math.max(a.lon, b.lon) + dLon, crow };
 }
-const bboxContains = (o, i) => o.s <= i.s && o.n >= i.n && o.w <= i.w && o.e >= i.e;
+const bboxContains = (o, i) => o.s <= i.s + 1e-4 && o.n >= i.n - 1e-4 && o.w <= i.w + 1e-4 && o.e >= i.e - 1e-4; /* to within about ten metres: the saved name of an area is rounded */
 
 function buildQuery(bb) {
   const f = x => x.toFixed(5);
@@ -53,6 +53,12 @@ nwr[amenity=place_of_worship][wikidata];
 nwr[man_made~"^(lighthouse|obelisk|tower)$"][name];
 nwr[amenity=fountain][name];
 node[natural=peak][name];
+nwr[building][architect];
+nwr[amenity~"^(theatre|townhall|library|arts_centre)$"][wikidata];
+nwr[man_made=bridge][name];
+nwr[amenity=marketplace];
+nwr[shop~"^(mall|department_store)$"][name];
+nwr[shop~"^(books|antiques|art|craft|gift|second_hand|music|chocolate|confectionery|tea|toys|games)$"][name];
 )->.p;
 .p out tags center qt;
 (
@@ -81,6 +87,8 @@ const BIG_HISTORIC = new Set(["castle", "fort", "fortress", "palace", "citywalls
 const SMALL_HISTORIC = new Set(["wayside_cross", "wayside_shrine", "boundary_stone", "milestone", "cannon", "tomb", "stone", "pillory", "street_lamp", "anchor", "bomb_crater", "razed", "cattle_crush"]);
 const WORSHIP = new Set(["cathedral", "church", "chapel", "mosque", "temple", "synagogue", "shrine", "castle", "palace", "monastery"]);
 const tidy = s => String(s || "").replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+const SHOPS = { books: "Bookshop", antiques: "Antiques shop", art: "Art shop", craft: "Craft shop", gift: "Gift shop", second_hand: "Second-hand shop", music: "Record shop", chocolate: "Chocolate shop", confectionery: "Sweet shop", tea: "Tea shop", toys: "Toy shop", games: "Games shop" };
+/* The five interests a walk mixes: vista (views), historic (history), arch (architecture), sight (landmarks), shop (shopping). */
 
 /* Gives a feature a weight between 0 and 1, a category and a short label. Returns null for things not worth a look. */
 function scorePoi(t) {
@@ -97,14 +105,20 @@ function scorePoi(t) {
     else if (h === "building" || h === "yes" || h === "house" || h === "heritage" || h === "district") { w = 0.5; kind = h === "district" ? "Historic quarter" : "Historic building"; }
     else w = 0.4;
   }
-  else if (t.heritage || t.listed_status) { w = 0.42; cat = "historic"; kind = t.listed_status ? "Listed building" : "Heritage site"; }
+  else if (t.heritage || t.listed_status) { w = 0.42; cat = "arch"; kind = t.listed_status ? "Listed building" : "Heritage site"; }
   else if (t.tourism === "attraction") { w = 0.6; cat = "sight"; kind = "Sight"; }
   else if (t.tourism === "museum" || t.tourism === "gallery") { w = 0.48; cat = "sight"; kind = tidy(t.tourism); }
   else if (t.tourism === "artwork") { w = named ? 0.3 : 0.12; cat = "sight"; kind = t.artwork_type ? tidy(t.artwork_type) : "Artwork"; }
-  else if (WORSHIP.has(t.building)) { w = 0.45; cat = "historic"; kind = tidy(t.building); }
-  else if (t.amenity === "place_of_worship") { w = 0.45; cat = "historic"; kind = tidy(t.religion ? (t.building && t.building !== "yes" ? t.building : "Place of worship") : "Place of worship"); }
+  else if (WORSHIP.has(t.building)) { w = 0.45; cat = "arch"; kind = tidy(t.building); }
+  else if (t.amenity === "place_of_worship") { w = 0.45; cat = "arch"; kind = tidy(t.religion ? (t.building && t.building !== "yes" ? t.building : "Place of worship") : "Place of worship"); }
   else if (t.man_made === "lighthouse" || t.man_made === "obelisk" || t.man_made === "tower") { w = t.man_made === "tower" ? 0.3 : 0.5; cat = "sight"; kind = tidy(t.man_made); }
   else if (t.amenity === "fountain") { w = 0.3; cat = "sight"; kind = "Fountain"; }
+  else if (t.man_made === "bridge") { w = 0.4; cat = "sight"; kind = "Bridge"; }
+  else if (t.building && t.building !== "no" && t.architect) { w = 0.4; cat = "arch"; kind = "Architecture"; }
+  else if (/^(theatre|townhall|library|arts_centre)$/.test(t.amenity || "")) { w = 0.38; cat = "arch"; kind = t.amenity === "townhall" ? "Town hall" : tidy(t.amenity); }
+  else if (t.amenity === "marketplace") { w = 0.5; cat = "shop"; kind = "Market"; }
+  else if (t.shop === "mall" || t.shop === "department_store") { w = 0.48; cat = "shop"; kind = t.shop === "mall" ? "Shopping centre" : "Department store"; }
+  else if (t.shop && SHOPS[t.shop]) { w = 0.3; cat = "shop"; kind = SHOPS[t.shop]; }
   else return null;
   if (t.wikipedia || t.wikidata) w += 0.2;
   if (t.heritage || t.listed_status || t.HE_ref || t["heritage:operator"]) w += /^(1|2|A|I|Grade I)$/i.test(String(t.listed_status || t.heritage || "")) ? 0.15 : 0.1;
@@ -218,7 +232,7 @@ function buildWorld(json, bb) {
   /* --- heat grid --- */
   const HC = 25, hx = Math.max(1, Math.ceil(Wm / HC)), hy = Math.max(1, Math.ceil(Hm / HC));
   const mk = () => new Float32Array(hx * hy);
-  const heatPoi = { vista: mk(), historic: mk() }, heatGreen = mk();
+  const heatPoi = { vista: mk(), historic: mk(), shop: mk() }, heatGreen = mk();
   function stamp(grid, la, lo, w, R) {
     const px = X(lo), py = Y(la), r = Math.ceil(R / HC);
     const cx = Math.floor(px / HC), cy = Math.floor(py / HC);
@@ -227,7 +241,7 @@ function buildWorld(json, bb) {
       const v = w * (1 - d / R) ** 2, k = y * hx + x; if (v > grid[k]) grid[k] = v;
     }
   }
-  for (const p of kept) stamp(p.cat === "vista" ? heatPoi.vista : heatPoi.historic, p.lat, p.lon, p.w, p.cat === "vista" ? 130 : p.big ? 110 : 80);
+  for (const p of kept) stamp(p.cat === "vista" ? heatPoi.vista : p.cat === "shop" ? heatPoi.shop : heatPoi.historic, p.lat, p.lon, p.w, p.cat === "vista" ? 130 : p.cat === "shop" ? 60 : p.big ? 110 : 80);
   function line(grid, g, w, R) {
     for (let i = 0; i < g.length; i++) {
       stamp(grid, g[i].lat, g[i].lon, w, R);
@@ -262,6 +276,7 @@ function buildWorld(json, bb) {
     const k = cy * hx + cx; let h = 0;
     if (prefs.vista && heatPoi.vista[k] > h) h = heatPoi.vista[k];
     if (prefs.historic && heatPoi.historic[k] > h) h = heatPoi.historic[k];
+    if (prefs.shop !== false && heatPoi.shop[k] > h) h = heatPoi.shop[k];
     if (prefs.green && heatGreen[k] > h) h = heatGreen[k];
     return h;
   }
@@ -280,6 +295,9 @@ function dijkstra(W, src, cost) {
 function trace(prev, src, dst) { const out = []; for (let v = dst; v !== -1; v = prev[v]) { out.push(v); if (v === src) break; } return out.reverse(); }
 function pathLen(W, nodes) { let L = 0; for (let i = 1; i < nodes.length; i++) L += hav(W.LAT[nodes[i - 1]], W.LON[nodes[i - 1]], W.LAT[nodes[i]], W.LON[nodes[i]]); return L; }
 
+/* is this kind of sight switched off? (the app keeps them all on; the switches stay for testing) */
+const prefOff = (s, prefs) => (s.cat === "vista" ? !prefs.vista : s.cat === "shop" ? prefs.shop === false : !prefs.historic);
+const CAT_BIT = { vista: 1, historic: 2, arch: 4, sight: 8, shop: 16 };
 /* Which sights does a path pass, in walking order? */
 function sightsAlong(W, nodes, prefs, stopIds) {
   const pts = [], cum = [0];
@@ -295,7 +313,7 @@ function sightsAlong(W, nodes, prefs, stopIds) {
   const out = [];
   for (const s of W.pois) {
     const isStop = stopIds && stopIds.has(s.id);
-    if (!isStop) { if (s.cat === "vista" ? !prefs.vista : !prefs.historic) continue; if (s.w < 0.28 || (!s.name && s.cat !== "vista")) continue; }
+    if (!isStop) { if (prefOff(s, prefs)) continue; if (s.w < 0.28 || (!s.name && s.cat !== "vista")) continue; }
     const reach = isStop ? 200 : s.cat === "vista" ? 60 : s.big ? 70 : 45;
     let bd = reach, at = -1; const a = Math.floor(s.lat / C), b = Math.floor(s.lon / (C * 1.7)), r = Math.ceil(reach / 60) + 1;
     for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { const bk = grid.get((a + i) + ":" + (b + j)); if (!bk) continue; for (const p of bk) { const d = hav(s.lat, s.lon, p[0], p[1]); if (d < bd) { bd = d; at = p[2]; } } }
@@ -307,7 +325,7 @@ function sightsAlong(W, nodes, prefs, stopIds) {
 
 /* The planner. from and to are {lat, lon}; ratio is how much longer than the shortest way we may walk. */
 function plan(W, from, to, opts) {
-  const prefs = Object.assign({ vista: true, historic: true, green: true }, opts && opts.prefs), ratio = (opts && opts.ratio) || 1.5;
+  const prefs = Object.assign({ vista: true, historic: true, green: true, shop: true }, opts && opts.prefs), ratio = (opts && opts.ratio) || 1.5;
   const A = W.nearest(from.lat, from.lon, 600); if (!A) return { error: "nostart" };
   const E2 = W.to.length, lenCost = W.len;
   const dA = dijkstra(W, A.i, lenCost);
@@ -327,11 +345,11 @@ function plan(W, from, to, opts) {
     sc[p] = W.len[p] * W.fac[p] * Math.max(0.3, 1 - pull * h);
   }
   const dB = dijkstra(W, b, lenCost);
-  const budget = Math.max(direct * ratio, direct + 250);
+  const budget = Math.max(direct * ratio, direct + 250), pen = ratio >= 1.9 ? 0.7 : 1.2; /* the long route spends its distance more freely */
   /* candidate stops: strong sights we can reach and still stay inside the budget */
   const cands = [];
   for (const s of W.pois) {
-    if (s.cat === "vista" ? !prefs.vista : !prefs.historic) continue;
+    if (prefOff(s, prefs)) continue;
     if (s.w < 0.45 || (!s.name && s.cat !== "vista")) continue;
     const n = W.nearest(s.lat, s.lon, s.big ? 220 : 130, i => dA.dist[i] < Infinity); if (!n) continue;
     const via = dA.dist[n.i] + dB.dist[n.i]; if (via > budget) continue;
@@ -339,8 +357,9 @@ function plan(W, from, to, opts) {
     cands.push({ s, node: n.i, via, val: s.w * s.w + (s.cat === "vista" ? 0.15 : 0) });
   }
   cands.sort((x, y) => y.val - x.val || x.via - y.via);
-  const pick = [];
-  for (const c of cands) { if (pick.length >= 12) break; if (pick.some(q => q.node === c.node || hav(q.s.lat, q.s.lon, c.s.lat, c.s.lon) < 140)) continue; pick.push(c); }
+  const pick = [], clash = c => pick.some(q => q === c || q.node === c.node || hav(q.s.lat, q.s.lon, c.s.lat, c.s.lon) < 140);
+  for (const cat of Object.keys(CAT_BIT)) { let n = 0; for (const c of cands) { if (n >= 2) break; if (c.s.cat !== cat || clash(c)) continue; pick.push(c); n++; } }
+  for (const c of cands) { if (pick.length >= 12) break; if (clash(c)) continue; pick.push(c); }
   const K = pick.length;
   let order = [];
   if (K) {
@@ -350,12 +369,13 @@ function plan(W, from, to, opts) {
     let bestScore = 0, bestMask = 0, bestLast = -1;
     const span = Math.max(direct, 600);
     for (let m = 1; m < FULL; m++) {
-      let val = 0, cnt = 0; for (let i = 0; i < K; i++) if (m >> i & 1) { val += pick[i].val; cnt++; }
+      let val = 0, cnt = 0, kinds = 0; for (let i = 0; i < K; i++) if (m >> i & 1) { val += pick[i].val; cnt++; kinds |= CAT_BIT[pick[i].s.cat] || 8; }
       if (cnt > 9) continue;
+      for (let k = kinds & (kinds - 1); k; k &= k - 1) val += 0.1; /* a little extra for each further kind of sight in the mix */
       for (let i = 0; i < K; i++) {
         if (!(m >> i & 1)) continue; const cur = dp[m * K + i]; if (cur === Infinity) continue;
         const total = cur + dB.dist[pick[i].node];
-        if (total <= budget * 0.94) { const score = val - 1.2 * (total - direct) / span; if (score > bestScore) { bestScore = score; bestMask = m; bestLast = i; } }
+        if (total <= budget * 0.94) { const score = val - pen * (total - direct) / span; if (score > bestScore) { bestScore = score; bestMask = m; bestLast = i; } }
         if (cur > budget) continue;
         for (let j = 0; j < K; j++) { if (m >> j & 1) continue; const nm = m | (1 << j), nd = cur + D[i][pick[j].node]; if (nd < dp[nm * K + j]) { dp[nm * K + j] = nd; par[nm * K + j] = i; } }
       }
@@ -483,11 +503,11 @@ async function overpass(q, ms, tries, onTry, onBytes) {
 }
 async function getWorld(bb, step) {
   const hit = worlds.find(w => bboxContains(w.bb, bb)); if (hit) { step("data", "Streets and sights are already on this phone", 50); return hit; }
-  const key = "https://walks.local/area?" + [bb.s, bb.w, bb.n, bb.e].map(x => x.toFixed(4)).join(",");
+  const key = "https://walks.local/area2?" + [bb.s, bb.w, bb.n, bb.e].map(x => x.toFixed(4)).join(",");
   let json = null, cache = null;
   try { cache = root.caches && await caches.open("ngeng-walk-areas");
     /* any saved area that covers this one will do, not only an exact match */
-    for (const k of cache ? await cache.keys() : []) { const v = (k.url.split("?")[1] || "").split(",").map(Number), kb = { s: v[0], w: v[1], n: v[2], e: v[3] };
+    for (const k of cache ? await cache.keys() : []) { if (k.url.indexOf("/area2?") < 0) { await cache.delete(k); continue; } const v = (k.url.split("?")[1] || "").split(",").map(Number), kb = { s: v[0], w: v[1], n: v[2], e: v[3] };
       if (v.length === 4 && bboxContains(kb, bb)) { const c = await cache.match(k); if (c) { json = await c.json(); bb = kb; step("data", "Found this area saved on the phone", 45); break; } } } } catch (e) {}
   if (!json) {
     json = await overpass(buildQuery(bb), 50000, 3, i => step("data", i ? "That server is busy, asking another one" : "Asking OpenStreetMap for the streets and sights around you", 12),
@@ -511,48 +531,72 @@ function nameNear(W, p) {
   for (const w of W.ways) if (w.n) for (const i of w.ix) { const dl = Math.abs(W.LAT[i] - p.lat); if (dl > 0.0006) continue; const d = hav(p.lat, p.lon, W.LAT[i], W.LON[i]); if (d < bd) { bd = d; best = w.n; } }
   return best;
 }
-async function job(m, post) {
+const RATIOS = [1, 1.25, 1.5, 2];
+/* Job 1: read the area once and plan four walks on it, all interests mixed: the shortest, and detours of about a quarter, a half and double. */
+async function findRoutes(m, post) {
   const step = (key, text, pct) => post({ id: m.id, type: "step", key, text, pct });
   try {
     const t0 = now(), W = await getWorld(m.bb, step), t1 = now();
-    step("graph", `Read ${W.N.toLocaleString("en-GB")} street corners and ${W.pois.length.toLocaleString("en-GB")} sights`, 60);
-    let res, t2;
-    if (m.given) { res = m.given; step("plan", "Keeping the route exactly as your friend made it", 66); t2 = now(); }
-    else {
-      step("plan", m.ratio <= 1.01 ? "Measuring the shortest way" : "Choosing the loveliest stops inside your detour", 66);
-      const r = plan(W, m.from, m.to, { ratio: m.ratio, prefs: m.prefs }); t2 = now();
+    step("graph", `Read ${W.N.toLocaleString("en-GB")} street corners and ${W.pois.length.toLocaleString("en-GB")} sights`, 58);
+    const slim = s => s.map(p => ({ id: p.id, lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6), cat: p.cat, kind: p.kind, name: p.name, wikipedia: p.wikipedia, wikidata: p.wikidata, facts: p.facts, at: Math.round(p.at), stop: p.stop, w: p.w }));
+    const line = c => c.map(x => [+x[0].toFixed(6), +x[1].toFixed(6)]);
+    const trim = all => { /* a street of small shops shouldn't flood the list: keep the six best, then at most thirty sights in all */
+      const extra = new Set(all.filter(s => s.cat === "shop" && !s.stop).sort((a, b) => b.w - a.w).slice(6)); let out = all.filter(s => !extra.has(s));
+      if (out.length > 30) { const keep = new Set(out.slice().sort((a, b) => (b.stop - a.stop) || (b.w - a.w)).slice(0, 30)); out = out.filter(s => keep.has(s)); } return out; };
+    const names = ["Measuring the shortest way", "Planning a small detour", "Planning a mid detour", "Planning the long route"], options = [];
+    let ends = null, last = -1;
+    for (let i = 0; i < RATIOS.length; i++) {
+      step("plan", names[i], 62 + i * 9);
+      const r = plan(W, m.from, m.to, { ratio: RATIOS[i] });
       if (r.error || !isFinite(r.direct.len)) { post({ id: m.id, type: "error", code: r.error || "nopath" }); return; }
-      const slim = s => s.map(p => ({ id: p.id, lat: +p.lat.toFixed(6), lon: +p.lon.toFixed(6), cat: p.cat, kind: p.kind, name: p.name, wikipedia: p.wikipedia, wikidata: p.wikidata, facts: p.facts, at: Math.round(p.at), stop: p.stop, w: p.w }));
-      const line = c => c.map(x => [+x[0].toFixed(6), +x[1].toFixed(6)]);
-      let sights = r.scenic.sights; if (sights.length > 30) { const keep = new Set(sights.slice().sort((a, b) => (b.stop - a.stop) || (b.w - a.w)).slice(0, 30)); sights = sights.filter(s => keep.has(s)); }
-      res = { ratio: m.ratio, same: r.scenic === r.direct || Math.abs(r.scenic.len - r.direct.len) < 15,
-        direct: { len: r.direct.len, coords: line(r.direct.coords), sights: r.direct.sights.length }, scenic: { len: r.scenic.len, coords: line(r.scenic.coords), sights: slim(sights) },
-        ends: { from: nameNear(W, m.from), to: nameNear(W, m.to) } };
+      if (!ends) ends = { from: nameNear(W, m.from), to: nameNear(W, m.to) };
+      const sights = trim(r.scenic.sights), o = { ratio: RATIOS[i], same: r.scenic === r.direct || Math.abs(r.scenic.len - r.direct.len) < 15,
+        direct: { len: r.direct.len, coords: line(r.direct.coords), sights: r.direct.sights.length }, scenic: { len: r.scenic.len, coords: line(r.scenic.coords), sights: slim(sights) }, ends, dup: -1 };
+      /* the planner may, rarely, come back shorter on a bigger allowance: then the two walks change places, so the names stay true */
+      if (last >= 0 && o.scenic.len < options[last].scenic.len - 15) { const p = options[last]; for (const k of ["same", "scenic"]) { const t = p[k]; p[k] = o[k]; o[k] = t; } }
+      /* a bigger allowance that finds nothing more gives the same walk again: say so instead of offering it twice */
+      if (last >= 0 && Math.abs(o.scenic.len - options[last].scenic.len) < 15 && o.scenic.sights.length === options[last].scenic.sights.length) o.dup = last; else last = i;
+      options.push(o);
     }
+    post({ id: m.id, type: "done", res: { options, stats: { corners: W.N, streets: W.M, sights: W.pois.length, dataMs: Math.round(t1 - t0), planMs: Math.round(now() - t1) } } });
+  } catch (e) { post({ id: m.id, type: "error", code: "net" }); }
+}
+/* Job 2: for the walk that was chosen (or one a friend shared), fetch the buildings and the wider map, and pack the walk's own map. */
+async function packWalk(m, post) {
+  const step = (key, text, pct) => post({ id: m.id, type: "step", key, text, pct });
+  try {
+    const t0 = now(), W = await getWorld(m.bb, step), t1 = now(), res = m.given;
     const route = res.scenic.coords, pb = packBox(W, m.bb);
     /* buildings only along the walk itself (within 200 m), so a long walk through a dense centre stays a small download */
     let bld = null, cx = null;
-    step("bld", "Fetching the buildings along your walk", 70);
+    step("bld", "Fetching the buildings along your walk", 60);
     try {
       const pts = []; let last = null;
       for (const c of route) if (!last || hav(last[0], last[1], c[0], c[1]) > 70) { pts.push(c[0].toFixed(5) + "," + c[1].toFixed(5)); last = c; }
       const end = route[route.length - 1]; pts.push(end[0].toFixed(5) + "," + end[1].toFixed(5));
-      bld = await overpass(`[out:json][timeout:40];way[building](around:200,${pts.join(",")});out ids geom qt;`, 45000, 2, null, got => step("bld", "Fetching the buildings along your walk · " + mb(got), 70 + 8 * (1 - Math.exp(-got / 2e6))));
-    } catch (e) { step("bld", "The buildings wouldn't download, so the map shows streets, parks and water", 78); }
+      bld = await overpass(`[out:json][timeout:40];way[building](around:200,${pts.join(",")});out ids geom qt;`, 45000, 2, null, got => step("bld", "Fetching the buildings along your walk · " + mb(got), 60 + 14 * (1 - Math.exp(-got / 2e6))));
+    } catch (e) { step("bld", "The buildings wouldn't download, so the map shows streets, parks and water", 74); }
     /* the surroundings are a separate, optional request: only main roads, parks and water, for the edges of the screen */
-    step("around", "Fetching the main roads, parks and water further out", 80);
+    step("around", "Fetching the main roads, parks and water further out", 76);
     try {
       const ob = aroundBox(pb), q = `(${ob.s.toFixed(4)},${ob.w.toFixed(4)},${ob.n.toFixed(4)},${ob.e.toFixed(4)})`, small = (ob.n - ob.s) * 111.32 < 9;
-      const ar = await overpass(`[out:json][timeout:40];(way[highway~"^(motorway|trunk|primary|secondary${small ? "|tertiary" : ""})$"]${q};way[waterway~"^(river|canal)$"]${q};way[natural=water]${q};way[leisure~"^(park|nature_reserve)$"]${q};);out tags geom qt;`, 45000, 2, null, got => step("around", "Fetching the main roads, parks and water further out · " + mb(got), 80 + 6 * (1 - Math.exp(-got / 2e6))));
+      const ar = await overpass(`[out:json][timeout:40];(way[highway~"^(motorway|trunk|primary|secondary${small ? "|tertiary" : ""})$"]${q};way[waterway~"^(river|canal)$"]${q};way[natural=water]${q};way[leisure~"^(park|nature_reserve)$"]${q};);out tags geom qt;`, 45000, 2, null, got => step("around", "Fetching the main roads, parks and water further out · " + mb(got), 76 + 9 * (1 - Math.exp(-got / 2e6))));
       cx = { bb: ob, elements: ar.elements };
-    } catch (e) { step("around", "The wider map wouldn't download. Your walk's own area is complete.", 86); }
+    } catch (e) { step("around", "The wider map wouldn't download. Your walk's own area is complete.", 85); }
     step("map", "Drawing your own map of the area to keep", 88);
-    const pack = makePack(W, pb, bld, cx), t3 = now();
-    res.stats = { corners: W.N, streets: W.M, sights: W.pois.length, dataMs: Math.round(t1 - t0), planMs: Math.round(t2 - t1), packMs: Math.round(t3 - t2), buildings: pack.bld.off.length - 1, bldOk: !!bld, around: pack.around ? pack.around.roads.off.length - 1 : 0 };
+    const pack = makePack(W, pb, bld, cx), t2 = now();
+    res.stats = { corners: W.N, streets: W.M, sights: W.pois.length, dataMs: Math.round(t1 - t0), packMs: Math.round(t2 - t1), buildings: pack.bld.off.length - 1, bldOk: !!bld, around: pack.around ? pack.around.roads.off.length - 1 : 0 };
     res.pack = pack; post({ id: m.id, type: "done", res });
   } catch (e) { post({ id: m.id, type: "error", code: "net" }); }
 }
+const job = (m, post) => (m.routes ? findRoutes(m, post) : packWalk(m, post));
 
+const cityOf = p => p.city || (/^(city|town|village)$/.test(p.type || "") || /^(city|town|village)$/.test(p.osm_value || "") ? p.name || "" : "") || p.town || p.village || "";
+/* which city is this spot in? Asked once per walk, only when neither end was searched by name. */
+async function reverseCity(lat, lon) {
+  try { const j = await fetchJson(PHOTON.replace(/api\/$/, "reverse") + "?lat=" + lat.toFixed(4) + "&lon=" + lon.toFixed(4), null, 8000), p = j.features && j.features[0] && j.features[0].properties, c = p && cityOf(p); if (c) return c; } catch (e) {}
+  try { const j = await fetchJson(NOMINATIM.replace(/search$/, "reverse") + "?format=jsonv2&zoom=10&lat=" + lat.toFixed(4) + "&lon=" + lon.toFixed(4), null, 8000), a = j.address || {}; return a.city || a.town || a.village || a.municipality || a.county || ""; } catch (e) { return ""; }
+}
 function placeLabel(p) { const a = [p.name, p.street && p.housenumber ? p.street + " " + p.housenumber : p.street, p.district, p.city || p.county, p.country].filter(Boolean); return [...new Set(a)].slice(0, 4).join(", "); }
 async function searchPlaces(text, near) {
   const m = text.match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
@@ -560,11 +604,11 @@ async function searchPlaces(text, near) {
   try {
     const u = PHOTON + "?limit=6&q=" + encodeURIComponent(text) + (near ? "&lat=" + near.lat.toFixed(3) + "&lon=" + near.lng.toFixed(3) : "");
     const j = await fetchJson(u, null, 9000);
-    const out = (j.features || []).map(f => ({ label: placeLabel(f.properties) || text, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], kind: f.properties.osm_value || "" }));
+    const out = (j.features || []).map(f => ({ label: placeLabel(f.properties) || text, lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0], kind: f.properties.osm_value || "", city: cityOf(f.properties) }));
     if (out.length) return out;
   } catch (e) {}
-  const j = await fetchJson(NOMINATIM + "?format=jsonv2&limit=5&q=" + encodeURIComponent(text), null, 9000);
-  return j.map(r => ({ label: r.display_name.split(", ").slice(0, 4).join(", "), lat: +r.lat, lon: +r.lon }));
+  const j = await fetchJson(NOMINATIM + "?format=jsonv2&addressdetails=1&limit=5&q=" + encodeURIComponent(text), null, 9000);
+  return j.map(r => { const a = r.address || {}; return { label: r.display_name.split(", ").slice(0, 4).join(", "), lat: +r.lat, lon: +r.lon, city: a.city || a.town || a.village || "" }; });
 }
 
 /* The short story of a place: Wikipedia by its OpenStreetMap tag, else through Wikidata, else the nearest article with a matching name. */
@@ -725,8 +769,8 @@ const km = m => m < 950 ? Math.max(10, Math.round(m / 10) * 10) + " m" : (m / 10
 const mins = m => { const t = Math.max(1, Math.round(m / WALK_MPM)); return t < 60 ? t + " min" : Math.floor(t / 60) + " h" + (t % 60 ? " " + t % 60 + " min" : ""); };
 const short = s => String(s || "").split(", ")[0];
 const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem("ngeng2-" + k)); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("ngeng2-" + k, JSON.stringify(v)); } catch (e) {} } };
-const LEVELS = [{ r: 1, n: "Straight there", s: "Shortest" }, { r: 1.25, n: "A little detour", s: "+25%" }, { r: 1.5, n: "Scenic", s: "+50%" }, { r: 2, n: "The long way round", s: "×2" }];
-const CATS = { vista: { g: "linear-gradient(135deg,#2F3D22,#4E5E33)", n: "View" }, historic: { g: "linear-gradient(135deg,#5A1822,#8A2E3A)", n: "Historic" }, sight: { g: "linear-gradient(135deg,#4E3628,#8E6B57)", n: "Sight" } };
+const LEVELS = [{ r: 1, n: "Shortest", c: "#4F7A94" }, { r: 1.25, n: "Small detour", c: "#566B34" }, { r: 1.5, n: "Mid detour", c: "#8A2E3A" }, { r: 2, n: "Long route", c: "#B5761F" }];
+const CATS = { vista: { g: "linear-gradient(135deg,#2F3D22,#4E5E33)", n: "View" }, historic: { g: "linear-gradient(135deg,#5A1822,#8A2E3A)", n: "History" }, arch: { g: "linear-gradient(135deg,#2E4756,#6C8FA3)", n: "Architecture" }, sight: { g: "linear-gradient(135deg,#4E3628,#8E6B57)", n: "Landmark" }, shop: { g: "linear-gradient(135deg,#7A4E17,#B5761F)", n: "Shopping" } };
 const SCRIPT = typeof document !== "undefined" && document.currentScript ? document.currentScript.src : "walks.js";
 /* a tiny drawing of the route for the list of saved walks */
 function thumb(coords) {
@@ -750,6 +794,15 @@ function endName(p, label, guess, places) {
 function autoName(w, places) {
   const e = (w.res && w.res.ends) || {}, a = endName(w.from || {}, w.fromLabel, e.from, places), b = endName(w.to || {}, w.toLabel, e.to, places);
   return a && b ? cap(a) + " to " + b : b ? "Walk to " + b : a ? "Walk from " + a : "A walk";
+}
+/* the city a walk is in: its folder of folders on the home list */
+const OTHER = "Other places";
+const tidyCity = t => cap(String(t || "").replace(/\s+/g, " ").trim().replace(/^city of /i, "").slice(0, 40));
+const cityKey = c => String(c || "").toLowerCase();
+/* a city we already know, spotted in a walk's place names ("…, Merchant City, Glasgow") */
+function guessCity(e, known) {
+  for (const lab of [e.toLabel, e.fromLabel]) { const parts = String(lab || "").split(","); for (let i = parts.length - 1; i >= 0; i--) { const c = known.get(parts[i].trim().toLowerCase()); if (c) return c; } }
+  return "";
 }
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const PUB = /^(pub|bar|biergarten|nightclub)$/;
@@ -794,7 +847,7 @@ function cleanBody(b) {
     res: { ratio: num(b.res.ratio) ? b.res.ratio : 1.5, same: !!b.res.same || dc.length < 2, ends: { from: str(ends.from, 80), to: str(ends.to, 80) },
       direct: { len: num(d.len) ? d.len : len, sights: num(d.sights) ? d.sights : 0, coords: dc }, scenic: { len, coords: sc, sights } } };
 }
-const indexOf = e => ({ name: e.name || "", folder: e.folder || "", note: e.note || "", by: e.by || "", created: e.created, len: Math.round(e.len), n: e.n, ratio: e.ratio, thumb: e.thumb || "", fromLabel: e.fromLabel, toLabel: e.toLabel });
+const indexOf = e => ({ name: e.name || "", folder: e.folder || "", city: e.city || "", note: e.note || "", by: e.by || "", created: e.created, len: Math.round(e.len), n: e.n, ratio: e.ratio, thumb: e.thumb || "", fromLabel: e.fromLabel, toLabel: e.toLabel });
 
 let worker = null, jobSeq = 0; const pending = new Map();
 function runJob(m, onStep) {
@@ -810,12 +863,12 @@ function runJob(m, onStep) {
 }
 
 let HOST = {};
-const UI = { host: null, closed: new Set(), map: null, el: null, mode: "", from: null, to: null, ratio: 1.5, prefs: { vista: true, historic: true, green: true }, walk: null, metas: [], busy: false, watch: null, following: false, locked: false, me: null, toast: t => {} };
+const UI = { host: null, map: null, el: null, mode: "", from: null, to: null, ratio: 1.5, pick: null, walk: null, metas: [], busy: false, watch: null, following: false, locked: false, me: null, toast: t => {} };
 
 function mount(el, host) {
   UI.el = el; HOST = UI.host = host || {}; if (HOST.toast) UI.toast = HOST.toast;
   const saved = store.get("walk", {});
-  if (saved.ratio) UI.ratio = saved.ratio; if (saved.prefs) Object.assign(UI.prefs, saved.prefs);
+  if (RATIOS.includes(saved.ratio)) UI.ratio = saved.ratio; /* the kind of walk picked last time is offered first */
   UI.from = saved.from || null; UI.to = saved.to || null;
   try { localStorage.removeItem("ngeng2-walk-last"); } catch (e) {}
   el.innerHTML = `
@@ -834,14 +887,19 @@ function mount(el, host) {
     </div>
    </div>
    <div class="wk-chips" id="wkStays" role="group" aria-label="Our own places" hidden></div>
-   <div class="wk-chips" id="wkLevels" role="group" aria-label="How far may we wander?">${LEVELS.map(l => `<button type="button" class="wk-chip" data-r="${l.r}"><b>${l.n}</b><span>${l.s}</span></button>`).join("")}</div>
-   <div class="wk-chips" id="wkPrefs" role="group" aria-label="Pull the route towards"><button type="button" class="wk-chip p" data-p="vista"><i style="background:${CATS.vista.g}"></i>Views</button><button type="button" class="wk-chip p" data-p="historic"><i style="background:${CATS.historic.g}"></i>Historic buildings</button><button type="button" class="wk-chip p" data-p="green"><i style="background:linear-gradient(135deg,#4E5E33,#6C8FA3)"></i>Parks and water</button></div>
-   <div class="wk-field"><label class="wk-sr" for="wkNote">What kind of walk is this?</label><input type="text" id="wkNote" maxlength="40" placeholder="What kind of walk? (optional)" enterkeyhint="done" list="wkFolders"><datalist id="wkFolders"></datalist></div>
-   <button class="wk-go" id="wkGo">Make and save the walk</button>
+   <p class="wk-mix">Four walks are planned at once: the shortest, and a small, a mid and a long detour. Each one mixes views, history, architecture, landmarks and shopping. You pick the one to keep.</p>
+   <div class="wk-field"><label class="wk-sr" for="wkNote">What kind of walk is this?</label><input type="text" id="wkNote" maxlength="40" placeholder="What kind of walk? (optional)" enterkeyhint="done" list="wkFolders"><datalist id="wkFolders"></datalist><datalist id="wkCities"></datalist></div>
+   <button class="wk-go" id="wkGo">Find four routes</button>
   </form>
   <div class="wk-prog" id="wkProg" hidden><div class="wk-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Making your walk"><i id="wkFill"></i></div><ol id="wkSteps"></ol></div>
   <p class="wk-status" id="wkStatus" role="status"></p>
  </div>
+ <div class="wk-bar" id="wkPickBar" hidden><button type="button" class="wk-bb" id="wkPickBack" aria-label="Back to change the start or the end">‹ Change</button><div class="wk-title" id="wkPickTitle"></div></div>
+ <section class="wk-pick" id="wkPick" aria-label="Choose your walk" hidden>
+  <div class="wk-opts" id="wkOpts" role="radiogroup" aria-label="Four ways to walk it"></div>
+  <div class="wk-pinfo" id="wkPickInfo"></div>
+  <button type="button" class="wk-go" id="wkPickSave">Save this walk</button>
+ </section>
  <div class="wk-call" id="wkCall" hidden></div>
  <section class="wk-sheet" id="wkSheet" data-state="hidden" aria-label="Your walk">
   <button type="button" class="wk-strip" id="wkStrip" aria-label="Make this card bigger or smaller"><i class="wk-grip" aria-hidden="true"></i><span class="wk-s1" id="wkS1"></span><span class="wk-s2" id="wkS2"></span><span class="wk-size" id="wkSize" aria-hidden="true"></span></button>
@@ -850,7 +908,7 @@ function mount(el, host) {
  <button type="button" class="wk-fab" id="wkMe" title="Show where I am" aria-label="Show where I am">◎</button>
  <div class="wk-home" id="wkHome"><div class="wk-home-in">
   <h2>Walks</h2>
-  <p class="wk-lede">Walks that bend towards the best views and old buildings. Make one while you have signal. It's then kept on this phone with its own map and stories, and opens at once anywhere. Share the good ones with the group from the ⋯ menu.</p>
+  <p class="wk-lede">Walks that bend towards views, history, fine buildings, landmarks and good shops. Make one while you have signal. It's then kept on this phone with its own map and stories, and opens at once anywhere. Share the good ones with the group from the ⋯ menu.</p>
   <button type="button" class="wk-go" id="wkHomeNew">＋ Make a new walk</button>
   <div id="wkHomeList"></div>
   <p class="wk-foot">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors. Place search by Photon, stories from Wikipedia. No Google, no API key.</p>
@@ -879,14 +937,15 @@ function mount(el, host) {
   UI.place = place; root.addEventListener("resize", () => { if (!el.closest("[hidden]")) place(); });
   if (root.ResizeObserver) { let lw = 0, lh = 0; new ResizeObserver(() => { const m = $("#wkMap"), w = m.clientWidth, h = m.clientHeight; if (w && h && (w !== lw || h !== lh)) { lw = w; lh = h; UI.map.invalidateSize({ animate: false }); if (UI.needFit && UI.fit && UI.mode === "view") { UI.needFit = false; UI.fit(); } } }).observe($("#wkMap")); }
   /* room the cards take, so a route is fitted into the part of the map you can actually see */
-  const pad = () => { const H = $("#wk").clientHeight; return phone() ? { paddingTopLeft: [26, (UI.mode === "plan" ? $("#wkTop").offsetHeight : 62) + 26], paddingBottomRight: [26, UI.mode === "view" ? 110 : 40] } : { paddingTopLeft: [460, 40], paddingBottomRight: [60, 40] }; };
+  const pad = () => { const H = $("#wk").clientHeight; return phone() ? { paddingTopLeft: [26, (UI.mode === "plan" ? $("#wkTop").offsetHeight : 62) + 26], paddingBottomRight: [26, UI.mode === "view" ? 110 : UI.mode === "pick" ? $("#wkPick").offsetHeight + 22 : 40] } : { paddingTopLeft: [460, 40], paddingBottomRight: [60, 40] }; };
 
-  /* ---- the three screens ---- */
+  /* ---- the four screens: home, plan, pick, view ---- */
   function setMode(mode) {
     UI.mode = mode; $("#wk").dataset.mode = mode;
-    $("#wkHome").hidden = mode !== "home"; $("#wkTop").hidden = mode !== "plan"; $("#wkBar").hidden = mode !== "view";
+    $("#wkHome").hidden = mode !== "home"; $("#wkTop").hidden = mode !== "plan"; $("#wkBar").hidden = mode !== "view"; $("#wkPickBar").hidden = $("#wkPick").hidden = mode !== "pick";
     if (mode !== "view") { if (paper) { UI.map.removeLayer(paper); paper = null; } UI.layers.clearLayers(); marks = []; cum = null; UI.walk = null; store.set("walk-open", null); call(-1); sheet("hidden"); UI.map.setMaxBounds(null); UI.map.setMinZoom(3); follow(false); }
     if (mode === "plan") { if (!UI.map.hasLayer(liveTiles)) liveTiles.addTo(UI.map); drawPins(); status(""); stayChips(); if (UI.from || UI.to) setTimeout(() => { const a = UI.from || UI.to, b = UI.to || UI.from; UI.map.fitBounds([[a.lat, a.lon], [b.lat, b.lon]], Object.assign({ maxZoom: 15, animate: false }, pad())); }, 0); }
+    else if (mode === "pick") { if (!UI.map.hasLayer(liveTiles)) liveTiles.addTo(UI.map); }
     else if (UI.map.hasLayer(liveTiles)) UI.map.removeLayer(liveTiles);
     if (mode === "home") home();
     UI.map.invalidateSize({ animate: false });
@@ -909,27 +968,63 @@ function mount(el, host) {
     if (!c && p.addr) { status("Finding it on the map…"); const l = await searchPlaces(p.addr, null).catch(() => []); status(""); if (l[0]) { c = l[0]; store.set("stay-" + p.key, { lat: c.lat, lon: c.lon }); } }
     if (!c) { UI.toast("Couldn't place it on the map. Search its street instead."); return; }
     const k = lastField || (!UI.from ? "from" : "to"); lastField = null;
-    setPlace(k, { label: cap(p.name), lat: c.lat, lon: c.lon, kind: "home" });
+    setPlace(k, { label: cap(p.name), lat: c.lat, lon: c.lon, kind: "home", city: p.city || c.city || "" });
   }
+/* every city the app has heard of: the ones walks are filed under, and the ones we are staying in */
+  const knownCities = list => { const m = new Map(); for (const p of places()) if (p.city) m.set(cityKey(p.city), tidyCity(p.city)); for (const e of list || []) if (e.city) m.set(cityKey(e.city), tidyCity(e.city)); return m; };
   function entries() {
     const g0 = group(), G = new Map((g0 ? g0.list() : []).map(g => [g.id, g])), out = [];
-    for (const m of UI.metas) { const g = G.get(m.id); out.push(Object.assign({}, m, g ? { name: g.name || m.name, folder: g.folder || m.folder, note: g.note || m.note, by: g.by || m.by } : null, { local: true, shared: !!g })); G.delete(m.id); }
+    for (const m of UI.metas) { const g = G.get(m.id); out.push(Object.assign({}, m, g ? { name: g.name || m.name, folder: g.folder || m.folder, city: g.city || m.city, note: g.note || m.note, by: g.by || m.by } : null, { local: true, shared: !!g })); G.delete(m.id); }
     for (const g of G.values()) if (g && g.created && g.len) out.push(Object.assign({}, g, { local: false, shared: true }));
     out.sort((a, b) => a.created - b.created);
     const names = []; for (const e of out) { e.name = e.name || autoName(e); e.folder = e.folder || autoFolder(e, names); if (!names.includes(e.folder)) names.push(e.folder); }
+    const known = knownCities(out); for (const e of out) e.city = tidyCity(e.city) || guessCity(e, known);
     return out.reverse();
   }
   const folders = () => [...new Set((UI.entries || entries()).map(e => e.folder))];
+  /* which folders are open. Only a tap is remembered; until then the city of the newest walk is open and the others closed. */
+  const drawn = new Map();
   function home() {
-    const es = UI.entries = entries(), by = new Map(); for (const e of es) { if (!by.has(e.folder)) by.set(e.folder, []); by.get(e.folder).push(e); }
-    $("#wkFolders").innerHTML = [...by.keys()].map(f => `<option value="${esc(f)}">`).join("");
+    const es = UI.entries = entries(), by = new Map();
+    for (const e of es) { const c = e.city || OTHER; if (!by.has(c)) by.set(c, new Map()); const f = by.get(c); if (!f.has(e.folder)) f.set(e.folder, []); f.get(e.folder).push(e); }
+    $("#wkFolders").innerHTML = folders().map(f => `<option value="${esc(f)}">`).join("");
+    $("#wkCities").innerHTML = [...knownCities(es).values()].map(c => `<option value="${esc(c)}">`).join("");
+    const fold = store.get("walk-fold", {}); drawn.clear();
+    const openIf = (k, d) => { const v = fold[k] == null ? d : !!fold[k]; drawn.set(k, v); return v ? "open" : ""; };
+    const count = n => `${n} ${n === 1 ? "walk" : "walks"}`;
     const card = e => { const w = who(e.by), line = e.local ? (e.shared ? "Shared with the group" : "Only on this phone") + (w ? " · by " + esc(w) : "") : (w ? "From " + esc(w) : "From the group") + " · tap to save it on this phone";
       return `<li class="${e.local ? "" : "remote"}"><button type="button" class="wk-cardbtn" data-open="${esc(e.id)}"><svg viewBox="0 0 64 64" aria-hidden="true"><polyline points="${esc(e.thumb || "")}" fill="none" stroke="#FFFCF8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><polyline points="${esc(e.thumb || "")}" fill="none" stroke="${e.local ? "#8A2E3A" : "#6C8FA3"}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="wk-li"><b>${esc(e.name)}</b><span>${km(e.len)} · ${mins(e.len)} · ${e.n} ${e.n === 1 ? "sight" : "sights"}</span><span>${line}</span></span></button><button type="button" class="wk-del" data-menu="${esc(e.id)}" aria-label="Rename, move, share or delete this walk">⋯</button></li>`; };
-    $("#wkHomeList").innerHTML = es.length ? [...by].map(([f, l]) => `<details class="wk-folder" data-f="${esc(f)}" ${UI.closed.has(f) ? "" : "open"}><summary><b>${esc(f)}</b><span>${l.length} ${l.length === 1 ? "walk" : "walks"}</span></summary><ol class="wk-cards">${l.map(card).join("")}</ol></details>`).join("")
+    $("#wkHomeList").innerHTML = es.length ? [...by].map(([c, fs], ci) => { const ck = cityKey(c); let n = 0; for (const l of fs.values()) n += l.length;
+      return `<details class="wk-city" data-k="${esc("c:" + ck)}" ${openIf("c:" + ck, ci === 0)}><summary><b>${esc(c)}</b><span>${count(n)}</span></summary>${[...fs].map(([f, l]) => { const fk = "f:" + ck + "/" + folderKey(f);
+        return `<details class="wk-folder" data-k="${esc(fk)}" ${openIf(fk, true)}><summary><b>${esc(f)}</b><span>${count(l.length)}</span></summary><ol class="wk-cards">${l.map(card).join("")}</ol></details>`; }).join("")}</details>`; }).join("")
       : `<div class="wk-empty"><b>No walks yet</b><span>Your walks, and the ones your friends share, will wait here. Make the first one while you have a connection.</span></div>`;
   }
-  UI.home = () => { if (UI.mode === "home") home(); };
-  $("#wkHomeList").addEventListener("toggle", e => { const d = e.target; if (d.dataset && d.dataset.f != null) { if (d.open) UI.closed.delete(d.dataset.f); else UI.closed.add(d.dataset.f); } }, true);
+  $("#wkHomeList").addEventListener("toggle", e => { const d = e.target, k = d.dataset && d.dataset.k; if (!k || !drawn.has(k) || drawn.get(k) === d.open) return;
+    drawn.set(k, d.open); const old = store.get("walk-fold", {}), f = {}; for (const x of drawn.keys()) if (x === k) f[x] = d.open ? 1 : 0; else if (old[x] != null) f[x] = old[x]; store.set("walk-fold", f); }, true);
+  /* a new name joins a city we already have when the two differ only by the word City ("Glasgow City", "Glasgow") */
+  const joinCity = c => { c = tidyCity(c); if (!c) return ""; const K = knownCities(UI.entries || entries()), k = cityKey(c); return K.get(k) || K.get(k.replace(/ city$/, "")) || K.get(k + " city") || c; };
+  /* which city is a walk in? Our own place tells us; else a city name in its labels; else the map is asked once. */
+  async function cityFor(w) {
+    for (const q of places()) if (q.city && q.lat != null && [w.from, w.to].some(p => p && hav(p.lat, p.lon, q.lat, q.lon) < 90)) return tidyCity(q.city);
+    const c = guessCity(w, knownCities(UI.entries || entries())); if (c) return c;
+    return navigator.onLine === false || !w.from ? "" : joinCity(await reverseCity(w.from.lat, w.from.lon));
+  }
+  /* walks saved before cities existed are placed once, quietly; a walk of mine that is shared tells the group its city too */
+  const told = new Set();
+  function tellCities() {
+    const g = group(); if (!g) return;
+    for (const sh of g.list()) { if (!sh || sh.city || told.has(sh.id) || (sh.by && sh.by !== myId())) continue; const m = UI.metas.find(x => x.id === sh.id); if (!m || !m.city) continue;
+      told.add(sh.id); Promise.resolve(g.setIndex(sh.id, Object.assign(indexOf(Object.assign({}, m, sh)), { city: m.city }))).catch(() => {}); }
+  }
+  async function fillCities() {
+    let changed = false;
+    const day = Math.floor(Date.now() / 864e5), tried = store.get("walk-citytry", {}), next = {};
+    for (const m of UI.metas) if (!m.city) { if (tried[m.id] === day) { next[m.id] = day; continue; } const w = await DB.get(m.id).catch(() => null); if (!w || !w.from) continue;
+      const c = await cityFor(Object.assign({}, w, { fromLabel: m.fromLabel, toLabel: m.toLabel })).catch(() => ""); if (!c) { if (navigator.onLine !== false) next[m.id] = day; continue; } /* nothing found: ask again tomorrow at the earliest */
+      m.city = w.city = c; await DB.put(w, m).catch(() => {}); changed = true; }
+    store.set("walk-citytry", next); tellCities(); if (changed && UI.mode === "home") home();
+  }
+  UI.home = () => { tellCities(); if (UI.mode === "home") home(); };
   async function thumbs() { for (const m of UI.metas) if (!m.thumb) { const w = await DB.get(m.id).catch(() => null); if (!w) continue; m.thumb = thumb(w.res.scenic.coords); DB.put(w, m).catch(() => {}); } if (UI.mode === "home") home(); }
   const entry = id => (UI.entries || []).find(e => e.id === id);
   async function openEntry(e) {
@@ -945,9 +1040,9 @@ function mount(el, host) {
 
   /* ---- the little menu of a walk, and a box to type a new name or folder ---- */
   const dlg = $("#wkDlg");
-  function ask(title, hint, value, list) {
+  function ask(title, hint, value, list) { /* list: the id of a list of suggestions */
     return new Promise(res => {
-      dlg.innerHTML = `<form method="dialog" class="wk-ask"><h3>${esc(title)}</h3><p>${esc(hint)}</p><input type="text" id="wkAsk" maxlength="60" value="${esc(value || "")}" ${list ? 'list="wkFolders"' : ""} autocomplete="off"><div class="wk-dbtns"><button type="button" class="wk-bb" data-x="no">Cancel</button><button type="submit" class="wk-bb new">Save</button></div></form>`;
+      dlg.innerHTML = `<form method="dialog" class="wk-ask"><h3>${esc(title)}</h3><p>${esc(hint)}</p><input type="text" id="wkAsk" maxlength="60" value="${esc(value || "")}" ${list ? `list="${list}"` : ""} autocomplete="off"><div class="wk-dbtns"><button type="button" class="wk-bb" data-x="no">Cancel</button><button type="submit" class="wk-bb new">Save</button></div></form>`;
       const done = v => { dlg.close(); res(v); };
       dlg.querySelector("form").addEventListener("submit", ev => { ev.preventDefault(); done(tidyName(dlg.querySelector("#wkAsk").value)); });
       dlg.querySelector("[data-x]").addEventListener("click", () => done(null));
@@ -973,15 +1068,16 @@ function mount(el, host) {
   }
   function menu(e) {
     if (!e) return; const w = who(e.by);
-    dlg.innerHTML = `<div class="wk-menu"><h3>${esc(e.name)}</h3><p>${esc(e.folder)}${w ? " · by " + esc(w) : ""}${e.note ? " · “" + esc(e.note) + "”" : ""}</p>
-<button type="button" data-a="rename">Rename</button><button type="button" data-a="folder">Move to another folder</button><button type="button" data-a="note">${e.note ? "Change the note" : "Add a note"}</button>
+    dlg.innerHTML = `<div class="wk-menu"><h3>${esc(e.name)}</h3><p>${esc((e.city ? e.city + " · " : "") + e.folder)}${w ? " · by " + esc(w) : ""}${e.note ? " · “" + esc(e.note) + "”" : ""}</p>
+<button type="button" data-a="rename">Rename</button><button type="button" data-a="folder">Move to another folder</button><button type="button" data-a="city">Move to another city</button><button type="button" data-a="note">${e.note ? "Change the note" : "Add a note"}</button>
 ${e.local ? (e.shared ? (!e.by || e.by === myId() ? `<button type="button" data-a="unshare">Stop sharing with the group</button>` : "") : `<button type="button" data-a="share">Share with the group</button>`) : `<button type="button" data-a="save">Save it on this phone</button>`}
 ${e.local ? `<button type="button" data-a="del" class="bad">Delete from this phone</button>` : ""}<button type="button" data-a="close" class="wk-bb">Close</button></div>`;
     dlg.oncancel = null; if (!dlg.open) dlg.showModal();
     dlg.querySelector(".wk-menu").addEventListener("click", async ev => {
       const b = ev.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a;
       if (a === "rename") { const v = await ask("Rename this walk", "The name everyone sees.", e.name); if (v) edit(e, { name: v }); }
-      else if (a === "folder") { const v = await ask("Move to a folder", "Pick one you have, or type a new one.", e.folder, true); if (v) edit(e, { folder: autoFolder({ note: v }, folders()) }); }
+      else if (a === "folder") { const v = await ask("Move to a folder", "Pick one you have, or type a new one.", e.folder, "wkFolders"); if (v) edit(e, { folder: autoFolder({ note: v }, folders()) }); }
+      else if (a === "city") { const v = await ask("Which city is this walk in?", "Pick one you have, or type its name.", e.city || "", "wkCities"); if (v) edit(e, { city: joinCity(v) }); }
       else if (a === "note") { const v = await ask("What kind of walk is this?", "A few words, such as: after the pub, morning coffee run. The walk moves to the folder that fits.", e.note || ""); if (v != null) edit(e, v ? { note: v, folder: autoFolder({ note: v }, folders()) } : { note: "" }); }
       else { dlg.close();
         if (a === "share") share(e);
@@ -996,14 +1092,7 @@ ${e.local ? `<button type="button" data-a="del" class="bad">Delete from this pho
   $("#wkBarNew").addEventListener("click", () => setMode("plan"));
 
   /* ---- planner: start, end, options ---- */
-  const paint = () => {
-    el.querySelectorAll("#wkLevels .wk-chip").forEach(b => b.setAttribute("aria-pressed", +b.dataset.r === UI.ratio));
-    el.querySelectorAll("#wkPrefs .wk-chip").forEach(b => b.setAttribute("aria-pressed", !!UI.prefs[b.dataset.p]));
-  };
-  const save = () => store.set("walk", { from: UI.from, to: UI.to, ratio: UI.ratio, prefs: UI.prefs });
-  $("#wkLevels").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (!b) return; UI.ratio = +b.dataset.r; paint(); save(); });
-  $("#wkPrefs").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (!b) return; UI.prefs[b.dataset.p] = !UI.prefs[b.dataset.p]; paint(); save(); });
-  paint();
+  const save = () => store.set("walk", { from: UI.from, to: UI.to, ratio: UI.ratio });
   $("#wkStays").addEventListener("click", e => { const b = e.target.closest("[data-stay]"); if (b) useStay(b.dataset.stay); });
   function drawPins(a, b) {
     UI.pins.clearLayers(); a = a || UI.from; b = b || UI.to;
@@ -1012,7 +1101,7 @@ ${e.local ? `<button type="button" data-a="del" class="bad">Delete from this pho
   }
   function setPlace(k, p, quiet) {
     UI[k] = p; $(k === "from" ? "#wkFrom" : "#wkTo").value = p ? p.label : ""; drawPins(); save();
-    if (p && !quiet) { if (UI.from && UI.to) UI.map.fitBounds([[UI.from.lat, UI.from.lon], [UI.to.lat, UI.to.lon]], Object.assign({ maxZoom: 16 }, pad())); else UI.map.setView([p.lat, p.lon], Math.max(UI.map.getZoom(), 15)); }
+    if (p && !quiet) { if (UI.from && UI.to) UI.map.fitBounds([[UI.from.lat, UI.from.lon], [UI.to.lat, UI.to.lon]], Object.assign({ maxZoom: 16, animate: false }, pad())); else UI.map.setView([p.lat, p.lon], Math.max(UI.map.getZoom(), 15), { animate: false }); }
   }
   if (UI.from) $("#wkFrom").value = UI.from.label; if (UI.to) $("#wkTo").value = UI.to.label;
   const status = t => { $("#wkStatus").textContent = t || ""; };
@@ -1071,7 +1160,8 @@ ${e.local ? `<button type="button" data-a="del" class="bad">Delete from this pho
     const walk = Object.assign({ from: msg.from, to: msg.to, ratio: msg.ratio, res, pack }, info);
     if (!walk.name) walk.name = autoName(walk, places());
     if (!walk.folder) walk.folder = autoFolder(walk, folders());
-    const meta = { id: walk.id, created: walk.created, fromLabel: walk.fromLabel, toLabel: walk.toLabel, name: walk.name, folder: walk.folder, note: walk.note || "", by: walk.by || "", len: res.scenic.len, n: sights.length, ratio: walk.ratio, bytes: packBytes(walk), thumb: thumb(res.scenic.coords) };
+    walk.city = joinCity(walk.city) || await cityFor(walk).catch(() => "");
+    const meta = { id: walk.id, created: walk.created, fromLabel: walk.fromLabel, toLabel: walk.toLabel, name: walk.name, folder: walk.folder, city: walk.city, note: walk.note || "", by: walk.by || "", len: res.scenic.len, n: sights.length, ratio: walk.ratio, bytes: packBytes(walk), thumb: thumb(res.scenic.coords) };
     let kept = true; try { await DB.put(walk, meta); } catch (e) { kept = false; }
     try { if (kept && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
     if (kept) UI.metas = [meta, ...UI.metas.filter(m => m.id !== meta.id)]; else UI.toast("Couldn't save it on this phone (storage is full or blocked). It stays open until you leave.");
@@ -1083,32 +1173,82 @@ ${e.local ? `<button type="button" data-a="del" class="bad">Delete from this pho
       prog.start(); prog.step("find", `Fetching “${e.name}” from the group`, 6);
       const raw = await g.body(e.id); if (!raw) throw { code: "gone" };
       const body = cleanBody(raw); if (!body) throw { code: "broken" };
-      await build({ from: body.from, to: body.to, ratio: body.ratio, prefs: {}, bb: body.bb, given: body.res }, { id: e.id, created: e.created, fromLabel: body.fromLabel, toLabel: body.toLabel, name: e.name, folder: e.folder, note: e.note || "", by: e.by || "" });
+      await build({ from: body.from, to: body.to, ratio: body.ratio, bb: body.bb, given: body.res }, { id: e.id, created: e.created, fromLabel: body.fromLabel, toLabel: body.toLabel, name: e.name, folder: e.folder, city: e.city || "", note: e.note || "", by: e.by || "" });
       ok = true;
     } catch (x) { prog.end(); setMode("home"); UI.toast(x && x.code === "gone" ? "That walk is no longer shared" : x && x.code === "broken" ? "That shared walk is damaged and can't be opened" : navigator.onLine === false ? "You're offline. Saving a friend's walk needs a connection." : "Couldn't fetch that walk just now. Try again in a moment."); }
     finally { UI.busy = false; }
   }
+  const badRoute = e => { const c = e && e.code; return c === "old" ? "The app has just been updated. Close it, open it again, and ask once more." : c === "nostart" || c === "noend" || c === "nopath" ? "I couldn't find footpaths joining those two places. Try pins a little closer to a street."
+    : navigator.onLine === false ? "You're offline. Making a new walk needs a connection. Your saved walks still open." : "The open map servers are busy just now. Wait a minute and try again."; };
+  /* step one: read the area once and plan all four walks on it */
   async function go() {
     if (UI.busy) return; UI.busy = true; status(""); let ok = false, started = false;
     try {
       const to = await needTo(); if (!to) { UI.toast("Where are we going? Type a place in To"); $("#wkTo").focus(); return; }
       let from = await needFrom(); if (!from && !$("#wkFrom").value.trim()) from = await locate();
       if (!from) { status("I need a start. Search one, tap the map, or allow your location."); return; }
-      const bb = bboxFor(from, to, UI.ratio);
+      const bb = bboxFor(from, to, 2);
       if (bb.crow > MAX_CROW) { status(`That's ${km(bb.crow)} as the crow flies, a bit far for a walk. I plan walks up to ${MAX_CROW / 1000} km.`); return; }
       if (bb.crow < 30) { status("Start and end are the same spot. Pick somewhere to go."); return; }
       prog.start(); started = true;
       prog.step("find", `${short(from.label)} to ${short(to.label)}, ${km(bb.crow)} apart as the crow flies`, 9);
-      const note = tidyNote($("#wkNote").value);
-      await build({ from: { lat: from.lat, lon: from.lon, kind: from.kind || "" }, to: { lat: to.lat, lon: to.lon, kind: to.kind || "" }, ratio: UI.ratio, prefs: UI.prefs, bb },
-        { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), created: Date.now(), fromLabel: from.label, toLabel: to.label, note, by: myId() });
-      $("#wkNote").value = ""; ok = true;
-    } catch (e) {
-      const c = e && e.code;
-      status(c === "nostart" || c === "noend" || c === "nopath" ? "I couldn't find footpaths joining those two places. Try pins a little closer to a street."
-        : navigator.onLine === false ? "You're offline. Making a new walk needs a connection. Your saved walks still open." : "The open map servers are busy just now. Wait a minute and try again.");
-    } finally { UI.busy = false; if (started && !ok) prog.end(); }
+      const msg = { routes: true, from: { lat: from.lat, lon: from.lon, kind: from.kind || "" }, to: { lat: to.lat, lon: to.lon, kind: to.kind || "" }, bb }, onStep = s => prog.step(s.key, s.text, s.pct);
+      let res; try { res = await runJob(msg, onStep); } catch (e) { if (e && e.code === "worker") res = await runJob(msg, onStep); else throw e; }
+      if (!res || !Array.isArray(res.options) || res.options.length !== RATIOS.length) throw { code: "old" };
+      prog.set(100); prog.end(); ok = true;
+      showPick({ from, to, bb, note: tidyNote($("#wkNote").value), options: res.options, sel: -1 });
+    } catch (e) { status(badRoute(e)); }
+    finally { UI.busy = false; if (started && !ok) prog.end(); }
   }
+  /* step two: the four walks on the live map, side by side, to choose from */
+  const kindsOf = l => { const c = {}; for (const p of l) c[p.cat] = (c[p.cat] || 0) + 1; return Object.keys(CATS).filter(k => c[k]).map(k => `<span><i style="background:${CATS[k].g}"></i>${c[k]} ${CATS[k].n}</span>`).join(""); };
+  function showPick(P) {
+    UI.pick = P; setMode("pick"); const O = P.options;
+    if (!(P.sel >= 0)) { let i = Math.max(0, RATIOS.indexOf(UI.ratio)); while (O[i].dup >= 0) i = O[i].dup; P.sel = i; }
+    const real = O.filter(x => x.dup < 0).length;
+    $("#wkPickTitle").innerHTML = `<b>${esc(cap(short(P.from.label)))} to ${esc(short(P.to.label))}</b><span>${real > 1 ? "Tap one to see it, then save it" : "Only one way worth walking here"}</span>`;
+    $("#wkOpts").innerHTML = O.map((x, i) => `<button type="button" class="wk-opt" role="radio" data-o="${i}" style="--c:${LEVELS[i].c}" aria-checked="false" ${x.dup >= 0 ? "disabled" : ""}><b>${LEVELS[i].n}</b>${x.dup >= 0 ? `<span class="n">Nothing more to see than the ${LEVELS[x.dup].n.toLowerCase()}</span>` : `<span class="d">${km(x.scenic.len)}</span><span>${mins(x.scenic.len)}</span><span>${x.scenic.sights.length} ${x.scenic.sights.length === 1 ? "sight" : "sights"}</span>`}</button>`).join("");
+    drawPins(P.from, P.to); choose(P.sel, true);
+  }
+  function choose(i, fit) {
+    const P = UI.pick; if (!P || UI.mode !== "pick" || !P.options[i] || P.options[i].dup >= 0) return; P.sel = i;
+    const O = P.options, x = O[i], all = L.latLngBounds([]); UI.layers.clearLayers(); UI.map.closePopup();
+    O.forEach((o, k) => { if (o.dup >= 0) return; all.extend(L.polyline(o.scenic.coords).getBounds()); if (k === i) return;
+      L.polyline(o.scenic.coords, { color: "#FFFCF8", weight: 7.5, opacity: .7, interactive: false }).addTo(UI.layers);
+      L.polyline(o.scenic.coords, { color: LEVELS[k].c, weight: 4.5, opacity: .85, interactive: false }).addTo(UI.layers);
+      L.polyline(o.scenic.coords, { color: "#000", weight: 26, opacity: 0, bubblingMouseEvents: false }).addTo(UI.layers).on("click", () => choose(k)); }); /* a wide, unseen line, so a finger can pick a walk on the map */
+    L.polyline(x.scenic.coords, { color: "#FFFCF8", weight: 11, opacity: .95, interactive: false }).addTo(UI.layers);
+    L.polyline(x.scenic.coords, { color: LEVELS[i].c, weight: 6, opacity: 1, interactive: false }).addTo(UI.layers);
+    x.scenic.sights.forEach((p, n) => L.marker([p.lat, p.lon], { icon: L.divIcon({ className: "", html: `<span class="wk-num sm" style="background:${CATS[p.cat].g}">${n + 1}</span>`, iconSize: [22, 22], iconAnchor: [11, 11] }), title: p.name || p.kind }).addTo(UI.layers)
+      .bindPopup(`<div class="wk-pop s"><b>${esc(p.name || p.kind)}</b><span>${esc(p.name ? p.kind : CATS[p.cat].n)}</span></div>`, { closeButton: false, autoPan: false, offset: [0, -6] }));
+    el.querySelectorAll("#wkOpts .wk-opt").forEach((b, k) => b.setAttribute("aria-checked", k === i));
+    const extra = x.scenic.len - O[0].scenic.len, top = x.scenic.sights.filter(p => p.name).sort((a, b) => b.w - a.w).slice(0, 3).map(p => p.name), more = x.scenic.sights.length - top.length;
+    $("#wkPickInfo").innerHTML = `<div class="wk-kinds">${kindsOf(x.scenic.sights) || "<span>No mapped sights on this one</span>"}</div><p>${i === 0 || extra < 15 ? "The direct way, as short as it gets." : `${km(extra)} and about ${mins(extra)} more than the shortest.`}${top.length ? ` Passes ${esc(top.join(", "))}${more > 0 ? ` and ${more} more` : ""}.` : ""}</p>`;
+    $("#wkPickSave").textContent = "Save the " + LEVELS[i].n.toLowerCase();
+    $("#wk").style.setProperty("--pickh", $("#wkPick").offsetHeight + "px");
+    if (fit && all.isValid()) { const fitAll = () => { if (UI.mode === "pick") { UI.map.invalidateSize({ animate: false }); UI.map.fitBounds(all, Object.assign({ animate: false, maxZoom: 17 }, pad())); } };
+      fitAll(); if (UI.map._animatingZoom) UI.map.once("zoomend", () => setTimeout(fitAll, 0)); /* a pinch still settling would undo the fit, so fit once more after it */ }
+  }
+  $("#wkOpts").addEventListener("click", e => { const b = e.target.closest("[data-o]"); if (b && !b.disabled) choose(+b.dataset.o); });
+  $("#wkPickBack").addEventListener("click", () => { UI.pick = null; setMode("plan"); });
+  /* step three: fetch the buildings, the wider map and the stories for the chosen walk only, and keep it */
+  async function savePick() {
+    const P = UI.pick; if (!P || UI.busy) return; UI.busy = true; let ok = false;
+    const i = P.sel, o = P.options[i], from = P.from, to = P.to;
+    setMode("plan"); prog.start(); prog.step("find", `Keeping the ${LEVELS[i].n.toLowerCase()}: ${km(o.scenic.len)}, about ${mins(o.scenic.len)}`, 8);
+    try {
+      /* the map to keep reaches a little past the chosen walk, not across everything that was searched */
+      let lo = 90, hi = -90, we = 180, ea = -180; for (const c of o.scenic.coords) { if (c[0] < lo) lo = c[0]; if (c[0] > hi) hi = c[0]; if (c[1] < we) we = c[1]; if (c[1] > ea) ea = c[1]; }
+      const t = bboxFor(from, to, o.ratio), dLat = 300 / 111320, dLon = 300 / (111320 * Math.cos((lo + hi) / 2 * RAD)), B = P.bb;
+      const bb = { s: Math.max(B.s, Math.min(t.s, lo - dLat)), n: Math.min(B.n, Math.max(t.n, hi + dLat)), w: Math.max(B.w, Math.min(t.w, we - dLon)), e: Math.min(B.e, Math.max(t.e, ea + dLon)) };
+      UI.ratio = o.ratio; save();
+      await build({ from: { lat: from.lat, lon: from.lon, kind: from.kind || "" }, to: { lat: to.lat, lon: to.lon, kind: to.kind || "" }, ratio: o.ratio, bb, given: { ratio: o.ratio, same: o.same, ends: o.ends, direct: o.direct, scenic: o.scenic } },
+        { id: "w" + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), created: Date.now(), fromLabel: from.label, toLabel: to.label, note: P.note, by: myId(), city: tidyCity(from.city || to.city) });
+      $("#wkNote").value = ""; UI.pick = null; ok = true;
+    } catch (e) { prog.end(); UI.busy = false; showPick(P); UI.toast(navigator.onLine === false ? "You're offline. Saving the walk needs a connection." : "Couldn't save it just now. The four walks are still here, so try again in a moment."); }
+    finally { UI.busy = false; }
+  }
+  $("#wkPickSave").addEventListener("click", savePick);
   $("#wkForm").addEventListener("submit", e => { e.preventDefault(); go(); });
 
   /* ---- the walk card: small (mini), half, or full ---- */
@@ -1262,12 +1402,13 @@ ${e.local ? `<button type="button" data-a="del" class="bad">Delete from this pho
     const id = store.get("walk-open", null), w = id && UI.metas.some(m => m.id === id) ? await DB.get(id) : null;
     if (w) open(w); else setMode("home");
     if (UI.metas.some(m => !m.thumb)) thumbs();
+    if (UI.metas.some(m => !m.city)) fillCities(); else tellCities();
   })();
 }
 function shown() { if (UI.place) { UI.place(); setTimeout(UI.place, 60); if (UI.resume) UI.resume(); } }
 function hidden() { if (UI.pause) UI.pause(); }
 function groupChanged() { if (UI.home) UI.home(); }
 
-root.Walks = { mount, shown, hidden, groupChanged, naming: { autoName, autoFolder, shareBody, cleanBody }, engine, job, paperLayer, ui: UI };
+root.Walks = { mount, shown, hidden, groupChanged, naming: { autoName, autoFolder, shareBody, cleanBody }, scorePoi, engine, job, paperLayer, ui: UI };
 if (typeof document === "undefined" && typeof root.importScripts === "function") root.onmessage = e => job(e.data, m => root.postMessage(m));
 })(typeof window !== "undefined" ? window : typeof self !== "undefined" ? self : globalThis);

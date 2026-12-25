@@ -34,14 +34,15 @@ Everything about the Scotland trip lives here, under its own row of tabs.
 - **Archive**: the earlier city, travel and stay votes and the first draft plans.
 
 ### Walks
-Search where you're going and it finds a way on foot that passes the best views and historic buildings without wandering too far. A walk has two lives:
+Search where you're going and it plans four ways there on foot, from the shortest to a long wander, each mixing views, history, architecture, landmarks and shopping. You pick the one you like. A walk has two lives:
 
-Walks opens on a list of your **saved walks**, with one big **＋ Make a new walk** button. An open walk always shows **‹ Walks** and **＋ New** at the top.
+Walks opens on a list of your **saved walks**, gathered into a folder per city (each one folds away), with one big **＋ Make a new walk** button. An open walk always shows **‹ Walks** and **＋ New** at the top.
 
 **1. Making it (online, takes a little while, done once).**
 - Search a start and an end on the live OpenStreetMap, or tap the map.
-- Pick how far you may wander: straight there, a little detour (up to 25% longer), scenic (50%) or the long way round (twice as long). Pick what pulls the route: views, historic buildings, parks and water.
-- A loading bar and a short running list say what is happening. It downloads the streets and sights, chooses the route, fetches the buildings along it, then (as a separate, optional request) the main roads, parks and water further out, and collects each sight's story and photo.
+- One button, **Find four routes**, reads the area once and plans four walks on it: the **shortest**, a **small detour** (up to 1.25 times the shortest, in distance and so in time), a **mid detour** (up to 1.5 times) and a **long route** (up to twice). There is nothing to set: every walk mixes all five interests, views, history, architecture, landmarks and shopping.
+- The four are drawn together on the live map, each in its own colour, with distance, time and number of sights side by side. Tap one (its button or its line) to see its sights and how they split between the five interests. When a bigger allowance finds nothing more to see, that walk is greyed out instead of offered twice.
+- **Save** keeps the one you picked. Only then does the app fetch the buildings along it, then (as a separate, optional request) the main roads, parks and water further out, and each sight's story and photo. A loading bar and a short running list say what is happening throughout.
 
 **2. Using it (saved on the phone, instant, works with no signal).**
 - Every walk is saved with everything inside it: the route, the sights, their stories and photos, a detailed map of its own area and a simpler one (main roads, parks, water) around that.
@@ -51,7 +52,7 @@ Walks opens on a list of your **saved walks**, with one big **＋ Make a new wal
 - **Start walking** (or ◎) keeps you in the middle of the map, and the strip says how far is left and which sight comes next. Drag the map and it stops following; ◎ brings it back. **GPX** exports the route.
 
 **3. Sharing it with the group.**
-- Everyone makes their own walks. A walk names itself from the places at each end ("Start Square to Castle Square"; our own stay shows as "our Airbnb" once the passcode has unlocked it) and files itself into a folder: from the note you typed ("after the pub"), from a pub start in the evening, or from the day and time ("Thursday night walk"). These are plain rules in `walks.js`, not an AI service. The ⋯ menu renames, moves, adds a note, shares or deletes.
+- Everyone makes their own walks. A walk names itself from the places at each end ("Start Square to Castle Square"; our own stay shows as "our Airbnb" once the passcode has unlocked it) and files itself into a folder: from the note you typed ("after the pub"), from a pub start in the evening, or from the day and time ("Thursday night walk"). Folders sit inside the walk's **city**, which comes from the place search (or, for a dropped pin or your own position, from one lookup when the walk is saved). Walks saved before cities existed are placed once, in the background. These are plain rules in `walks.js`, not an AI service. The ⋯ menu renames, moves to another folder or city, adds a note, shares or deletes.
 - **Share with the group** puts the route and its sights (a few thousand characters, no map, photos or stories) in the shared sheet. Friends see it in the same folder with the maker's name; tapping it makes their phone fetch its own map and stories for exactly that route, after which it works offline for them too.
 - In the planner, **⌂ Our Airbnb** fills a start or end in one tap once the passcode has unlocked the stays. Its place on the map is looked up from the unlocked address the first time and remembered on that phone only; it is never in this repository.
 - A walk that arrives from the group is checked and trimmed before it is used, and only its maker can stop sharing it.
@@ -59,12 +60,12 @@ Walks opens on a list of your **saved walks**, with one big **＋ Make a new wal
 
 No Google and no API key. Everything comes from OpenStreetMap:
 - place search: [Photon](https://photon.komoot.io) (Nominatim as a fallback);
-- streets, viewpoints, historic and heritage places, parks, water and buildings: the [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API);
+- streets, viewpoints, historic and heritage places, architects' buildings, theatres and town halls, bridges, markets, department stores and a short list of browsable shops (books, antiques, art, craft, gifts, records, sweets, tea, toys), parks, water and buildings: the [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API);
 - the planner's live map: [Leaflet](https://leafletjs.com) (in `vendor/`) with OpenStreetMap tiles. These tiles are only viewed, never stored: the tile servers' rules forbid bulk downloads. The saved map is built from the map *data* instead, which the ODbL licence lets us keep with credit.
 
 The route is worked out on the phone (`walks.js`). The method follows [orofarne/scenic-routing-mcp](https://github.com/orofarne/scenic-routing-mcp), which needs its own server; this is the same idea in the browser:
 1. every street gets a cost: its length, times how pleasant that kind of street is, with a discount where a "heat" map of sights, parks and water is warm, so the shortest-path search drifts through lovely places;
-2. the strongest sights that fit in the detour budget are chosen and put in the best order (an exact search over up to 12 candidates), and the route is made to pass them.
+2. the strongest sights that fit in the detour budget are chosen and put in the best order (an exact search over up to 12 candidates, the best two of each interest first so a walk stays mixed), and the route is made to pass them. This runs four times on the same street data, once per budget.
 
 Built to be light on a phone: the planning runs in a background worker, saved walks live in the phone's own database (IndexedDB, typically 0.2 to 1 MB each), and a map tile takes a few milliseconds to draw. Location tracking pauses when the app is not on screen. Walks are planned up to 6 km as the crow flies. The public map servers are shared and free, so please don't hammer them.
 

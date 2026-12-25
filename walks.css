@@ -39,6 +39,22 @@ body.in-walks{overflow:hidden}
 .wk-chip.p[aria-pressed=true]{background:var(--g-card);color:var(--ink);border-color:#B49A84;box-shadow:inset 0 0 0 1px #B49A84}
 .wk-go,.wk-act{border:0;border-radius:14px;min-height:48px;padding:10px 16px;cursor:pointer;background:var(--g-main);color:#fff;font:700 16px Figtree,sans-serif;box-shadow:0 8px 18px -10px rgba(78,54,40,.8)}
 .wk-go:disabled{opacity:.6}
+.wk-mix{margin:0;font-size:13.5px;line-height:1.4;color:var(--ink2)}
+/* choosing between the four walks */
+.wk-pick{position:absolute;z-index:4;left:16px;top:76px;width:410px;display:grid;gap:10px;padding:12px;background:var(--g-card);border:1px solid var(--line);border-radius:20px;box-shadow:0 10px 30px -12px rgba(43,31,24,.55)}
+.wk-opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.wk-opt{display:grid;gap:1px;align-content:start;justify-items:start;text-align:left;border:1px solid var(--line);border-top:5px solid var(--c);background:var(--g-soft);color:var(--ink);border-radius:12px;padding:6px 7px 8px;min-height:92px;cursor:pointer;font:inherit}
+.wk-opt b{font:700 13px/1.15 Figtree,sans-serif;min-height:30px}
+.wk-opt span{font-size:12px;color:var(--ink2);white-space:nowrap}
+.wk-opt span.d{font:700 14px Figtree,sans-serif;color:var(--ink)}
+.wk-opt span.n{white-space:normal;font-size:11.5px;line-height:1.25}
+.wk-opt[aria-checked=true]{background:#FFFCF8;border-color:var(--c);box-shadow:inset 0 0 0 1.5px var(--c),0 8px 16px -10px rgba(43,31,24,.7)}
+.wk-opt:disabled{opacity:.55;cursor:default}
+.wk-pinfo{display:grid;gap:6px}
+.wk-pinfo p{margin:0;font-size:13.5px;line-height:1.4;color:var(--ink2);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.wk-kinds{display:flex;flex-wrap:wrap;gap:4px 12px;font:600 13px Figtree,sans-serif;color:var(--ink)}
+.wk-kinds span{display:inline-flex;align-items:center;gap:5px}
+.wk-kinds i{width:10px;height:10px;border-radius:50%}
 .wk-status{margin:0;font-size:14px;color:var(--red);font-weight:600}.wk-status:empty{display:none}
 
 /* ---- progress ---- */
@@ -54,7 +70,7 @@ body.in-walks{overflow:hidden}
 
 /* ---- top bar of a saved walk ---- */
 .wk-bar{position:absolute;z-index:4;left:16px;top:16px;width:410px;display:flex;align-items:center;gap:8px;padding:6px;background:var(--g-card);border:1px solid var(--line);border-radius:999px;box-shadow:0 10px 26px -12px rgba(43,31,24,.55)}
-.wk-bar[hidden],.wk-top[hidden],.wk-home[hidden],.wk-call[hidden]{display:none}
+.wk-bar[hidden],.wk-top[hidden],.wk-home[hidden],.wk-call[hidden],.wk-pick[hidden]{display:none}
 .wk-bb{flex:none;border:1px solid var(--line);background:var(--g-soft);color:var(--ink);border-radius:999px;min-height:42px;padding:6px 14px;cursor:pointer;font:700 14.5px Figtree,sans-serif;white-space:nowrap;text-transform:none;letter-spacing:0}
 .wk-bb.new{background:var(--g-main);color:#fff;border-color:#6B4E3D}
 .wk-title{flex:1;min-width:0;display:grid;text-align:center;line-height:1.2}
@@ -77,6 +93,15 @@ body.in-walks{overflow:hidden}
 .wk-empty{display:grid;gap:4px;padding:22px 16px;border:1.5px dashed #C9B19C;border-radius:18px;text-align:center;color:var(--ink2);font-size:14.5px}
 .wk-empty b{color:var(--ink);font-size:16px}
 
+/* a city holds its folders */
+.wk-city{border:0;border-top:1px solid var(--line)}
+.wk-city>summary{display:flex;align-items:baseline;gap:10px;cursor:pointer;padding:12px 2px 8px;list-style:none;min-height:48px}
+.wk-city>summary::-webkit-details-marker{display:none}
+.wk-city>summary::before{content:"▸";color:var(--red);font-size:17px}
+.wk-city[open]>summary::before{content:"▾"}
+.wk-city>summary>b{font:800 25px Gabarito,Figtree,sans-serif;color:var(--ink)}
+.wk-city>summary>span{font-size:13px;color:var(--ink2)}
+.wk-city>.wk-folder{margin:0 0 6px 6px;padding-left:12px;border-left:2px solid var(--line)}
 .wk-folder{border:0}
 .wk-folder summary{display:flex;align-items:baseline;gap:8px;cursor:pointer;padding:8px 2px;list-style:none;min-height:40px}
 .wk-folder summary::-webkit-details-marker{display:none}
@@ -139,6 +164,7 @@ body.in-walks{overflow:hidden}
 .wk-pin{width:30px;height:30px;font-size:15px}
 .wk-pin.a{background:var(--g-palm)}.wk-pin.b{background:linear-gradient(135deg,#2B1F18,#5A4033)}
 .wk-num{width:28px;height:28px;flex:none}
+.wk-num.sm{width:22px;height:22px;font-size:11px;border-width:1.5px}
 .wk-list .wk-num{border:0;box-shadow:none}
 .wk-on .wk-num{transform:scale(1.35);box-shadow:0 0 0 4px rgba(255,252,248,.9),0 4px 10px rgba(43,31,24,.5)}
 .wk-me{display:block;width:22px;height:22px;border-radius:50%;background:#2F6FDB;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,111,219,.25)}
@@ -165,9 +191,10 @@ body.in-walks{overflow:hidden}
 /* ---- map furniture ---- */
 .wk-fab{position:absolute;z-index:3;right:14px;bottom:118px;width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--g-card);color:var(--ink);font-size:22px;cursor:pointer;box-shadow:0 6px 16px -6px rgba(43,31,24,.6)}
 .wk-fab[aria-pressed=true]{background:var(--g-main);color:#fff}
-.wk[data-mode=home] .wk-fab{display:none}
+.wk[data-mode=home] .wk-fab,.wk[data-mode=pick] .wk-fab{display:none}
 .wk-act.dark{flex:none;justify-self:start}
 .wk-pop{display:flex;gap:6px}
+.wk-pop.s{display:grid;gap:1px;font-size:13px}.wk-pop.s span{color:var(--ink2);font-size:12px}
 .wk-pop .wk-chip{min-height:38px}
 .wk .leaflet-container{font:13px Figtree,system-ui,sans-serif;background:#EADBCB}
 .wk .leaflet-popup-content-wrapper{border-radius:16px;background:var(--card);box-shadow:0 10px 24px -10px rgba(43,31,24,.6)}
@@ -202,7 +229,10 @@ body.in-walks{overflow:hidden}
  .wk[data-sheet=mini] .leaflet-bottom{bottom:var(--mini)}
  .wk[data-sheet=half] .leaflet-bottom{bottom:var(--half)}
  .wk[data-call] .leaflet-bottom{display:none}
+ .wk-pick{left:0;right:0;top:auto;bottom:0;width:auto;border-radius:20px 20px 0 0;border-width:1px 0 0;box-shadow:0 -10px 30px -14px rgba(43,31,24,.6)}
+ .wk[data-mode=pick] .leaflet-bottom{bottom:var(--pickh,270px)}
  .wk .leaflet-control-zoom{display:none}
 }
 @media(max-height:560px) and (max-width:860px){ .wk{--half:230px} }
+@media(max-height:720px) and (max-width:860px){ .wk-pick{gap:8px;padding:10px 12px} .wk-opt{min-height:0;padding:5px 7px 6px} .wk-pinfo p{-webkit-line-clamp:2} .wk-pick .wk-go{min-height:44px} }
 @media (prefers-reduced-motion:reduce){.wk-sheet,.wk-track i{transition:none}#wkSteps li::before{animation:none}}
