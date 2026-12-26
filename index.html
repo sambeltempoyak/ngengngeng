@@ -1146,7 +1146,7 @@ setSync("off");
    sw.js keeps one complete copy of the app and names it by its content. This page asks for that name when it opens, whenever it comes
    back on screen and every few minutes while it is open. A different name means a new release is already saved on the phone, and the
    page reloads into it at a moment when nobody is in the middle of something. Nobody has to close, reopen or reinstall anything. */
-function selfUpdate(source){const sw=navigator.serviceWorker;let mine="",next="",asked=0,touched=0,woke=Date.now();
+function selfUpdate(source){const sw=navigator.serviceWorker;let mine="",next="",asked=0,touched=0,woke=Date.now(),sure=0,swapped=false,stale=false;const had=!!sw.controller;
  const ask=()=>{asked=Date.now();if(sw.controller)sw.controller.postMessage("release?")};
  const typing=()=>{const a=document.activeElement;return !!(a&&a.matches("input,textarea,select"))||$$("input:not([type=checkbox]):not([type=radio]),textarea").some(i=>i.value!==i.defaultValue&&i.getClientRects().length)};
  const shown=id=>{const e=document.getElementById(id);return !!e&&!e.hidden};
@@ -1162,15 +1162,22 @@ function selfUpdate(source){const sw=navigator.serviceWorker;let mine="",next=""
   location.reload()};
  sw.addEventListener("message",async e=>{const rel=e.data&&e.data.release;if(!rel)return;
   if(!mine){mine=rel;
+   /* this page was opened by an older sw.js, which may have mixed old and new files (yesterday's cards in today's app): start again from the complete copy */
+   if(had&&swapped)stale=true;
    /* opened on a slow line, this page may be older than the copy saved since: compare it with its own source */
-   try{const t=await (await fetch("index.html")).text();if(!t.includes(source))next=rel}catch(e){}}
-  else next=rel===mine?"":rel;
+   try{const t=await (await fetch("index.html")).text();if(!t.includes(source))stale=true}catch(e){}}
+  next=rel!==mine||stale?rel:"";
+  if(e.data.checked&&rel===mine&&!next)sure=Date.now();
   tryNow()});
- sw.addEventListener("controllerchange",ask);if(sw.startMessages)sw.startMessages();
+ sw.addEventListener("controllerchange",()=>{if(!mine)swapped=true;ask()});if(sw.startMessages)sw.startMessages();
  ["pointerdown","touchmove","keydown","wheel"].forEach(t=>addEventListener(t,()=>{touched=Date.now()},{passive:true,capture:true}));
  let reg=null;const look=()=>{if(reg)reg.update().catch(()=>{});ask()};
  const back=()=>{if(document.hidden)return;woke=Date.now();tryNow();if(Date.now()-asked>15000)look()};
  document.addEventListener("visibilitychange",back);addEventListener("pageshow",e=>{if(e.persisted)back()});addEventListener("online",look);
+ /* for Games, when another phone holds other cards: is this phone the newest there is? Reloads if not. tapped: the person asked for it */
+ window.Release={check:tapped=>new Promise(ok=>{const t0=Date.now(),tm=setInterval(()=>{
+   if(next&&(tapped||!typing())){clearInterval(tm);let been=false;try{been=sessionStorage.getItem("ngeng-up")===next;sessionStorage.setItem("ngeng-up",next)}catch(e){been=true}if(tapped||!been)location.reload();else ok("unknown")}
+   else if(sure>=t0){clearInterval(tm);ok("latest")}else if(Date.now()-t0>15000){clearInterval(tm);ok("unknown")}},200);look()})};
  setInterval(()=>{if(document.hidden)return;tryNow();if(Date.now()-asked>3e5)look()},5000);
  ask();addEventListener("load",()=>sw.register("sw.js",{updateViaCache:"none"}).then(r=>{reg=r}).catch(()=>{}));
  try{if(sessionStorage.getItem("ngeng-up-new")){sessionStorage.removeItem("ngeng-up-new");toast("Updated to the newest version")}}catch(e){}}

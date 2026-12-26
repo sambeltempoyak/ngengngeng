@@ -233,18 +233,24 @@ function headsWords(t, playerIdx, turnNo) {
 }
 /* The words for one turn, given what the group has already had today (`shown`: the word keys in the order they came up).
    A word comes up at most twice in a day. New words go first; then the ones seen once, longest ago first. When the
-   chosen themes can't fill the turn any more, the other themes help out; those words are marked `extra`. */
+   chosen themes can't fill the turn any more, the other themes help out; those words are marked `extra`.
+   `before` says when a word last came up on an earlier day (0: not that we know, higher: more recently). Each theme gives its
+   unknown words first and those of last night last, so tonight doesn't open with yesterday's songs. */
 const WORD_CAP = 2, TURN_MAX = 60;
-function headsTurn(t, playerIdx, turnNo, shown, count = TURN_MAX) {
+function headsTurn(t, playerIdx, turnNo, shown, count = TURN_MAX, before = () => 0) {
   const times = new Map(), last = new Map(); (shown || []).forEach((h, i) => { times.set(h, (times.get(h) || 0) + 1); last.set(h, i); });
   const first = turnStart(t, playerIdx, turnNo), took = new Set(), out = [];
   const take = (L, start, extra) => {
-    const again = [], round = L.length * Math.max(...L.map(l => l.length));
-    for (let i = 0; i < round && out.length < count; i++) {
+    const again = [], fresh = [], round = L.length * Math.max(...L.map(l => l.length));
+    for (let i = 0; i < round; i++) {
       const c = i < start.length ? start[i] : slot(L, first + i), n = times.get(c.h) || 0;
       if (took.has(c.h)) continue; took.add(c.h);
-      if (!n) out.push(extra ? { ...c, extra: true } : c); else if (n < WORD_CAP) again.push(c);
+      if (!n) fresh.push(c); else if (n < WORD_CAP) again.push(c);
     }
+    const lane = new Map(); /* the themes keep taking turns; only the order inside a theme changes */
+    for (const c of fresh) { if (!lane.has(c.th)) lane.set(c.th, []); lane.get(c.th).push({ c, b: before(c) }); }
+    for (const l of lane.values()) l.sort((a, b) => a.b - b.b);
+    for (const { th } of fresh) { if (out.length >= count) break; const { c } = lane.get(th).shift(); out.push(extra ? { ...c, extra: true } : c); }
     again.sort((a, b) => last.get(a.h) - last.get(b.h)); /* only needed once the new words have run out */
     for (const c of again) if (out.length < count) out.push(extra ? { ...c, extra: true } : c);
   };
@@ -611,12 +617,17 @@ function markSeen(g, texts, key) {
 const DAY_ENDS = 6, WEEK = 7 * 864e5, TURNS_KEPT = 120;
 const dayStart = (at = now()) => { const d = new Date(at - DAY_ENDS * 36e5); d.setHours(DAY_ENDS, 0, 0, 0); return +d; };
 const myWords = () => { const w = store.get("words", null); return w && w.id && Array.isArray(w.t) ? w : { id: "w-" + Math.random().toString(36).slice(2, 8), at: 0, t: [] }; };
-/* the keys of all words shown since the day began, in the order they came up */
-function shownToday() {
-  const mine = myWords(), from = dayStart(), turns = [];
-  const add = r => { for (const x of Array.isArray(r.t) ? r.t : []) if (Array.isArray(x) && x[0] >= from && typeof x[1] === "string") turns.push(x); };
+/* the keys of all words shown in a stretch of time (today, unless told otherwise), in the order they came up */
+function shownToday(from = dayStart(), to = Infinity) {
+  const mine = myWords(), turns = [];
+  const add = r => { for (const x of Array.isArray(r.t) ? r.t : []) if (Array.isArray(x) && x[0] >= from && x[0] < to && typeof x[1] === "string") turns.push(x); };
   add(mine); for (const r of H.log() || []) if (r && typeof r.id === "string" && r.id.slice(0, 2) === "w-" && r.id !== mine.id) add(r);
   return turns.sort((a, b) => a[0] - b[0]).flatMap(x => x[1].match(/[0-9a-z]+(?=[+.-])/g) || []);
+}
+/* when a word last came up before today: first what the group's phones wrote down this week, else what this phone itself has ever shown */
+function shownBefore() {
+  const week = new Map(shownToday(0, dayStart()).map((h, i) => [h, i + 1])), s = seenAll(), mine = s.g.heads || {};
+  return c => week.has(c.h) ? 1 + week.get(c.h) : (mine[E.hashOf(c.x)] || 0) / (s.n + 1);
 }
 /* write down the turn that is being played, after every word: a phone that dies halfway still remembers */
 function noteWords() {
@@ -881,6 +892,22 @@ const SHOW = ["imp", "likely", "heads", "tod", "kepo", "deep", "wolf"], QUIET = 
 const KIND = { irl: { n: "IRL games", e: "🗣️", d: "Out loud, together in the room. One phone or everyone’s." },
   phone: { n: "Phone games", e: "🤫", d: "For when you have to be quiet. Every move happens on your own phone, so nobody says a word." } };
 const kindNow = () => store.get("kind", "irl") === "phone" ? "phone" : "irl";
+/* the table in the sheet was dealt with other cards than this phone has. Either phone can be the old one, so look for a newer
+   release first: if there is one the app reloads into it, and if there isn't, it's the other phone that has to catch up. */
+function staleCard(r, who) {
+  const c = ui0.rel || (ui0.rel = { at: 0, res: "" });
+  if (now() - c.at > 60e3) lookNewer();
+  const note = (b, s, btn) => `<div class="card gl-note"><b>${b}</b><span class="muted">${s}</span>${btn ? `<button class="btn" data-a="reload">${btn}</button>` : ""}</div>`;
+  if (c.res === "latest") return r.by && r.by === H.me() ? note("Your last table was dealt with older cards", "This phone is up to date. Start a new game below.")
+    : note(`${who}’s phone has older cards`, `Yours is up to date. Ask ${who} to close the app fully and open it again, or start a new game from your phone.`);
+  if (c.res === "unknown") return note(`${who} started a game with different cards`, "Couldn’t check for a newer version just now.", "Try again");
+  return note(`${who} started a game with different cards`, "Checking that this phone has the newest ones…");
+}
+function lookNewer(tapped) {
+  const c = ui0.rel || (ui0.rel = { at: 0, res: "" }); c.at = now(); if (tapped) c.res = "";
+  if (!root.Release) { if (tapped) location.reload(); else c.res = "unknown"; return; }
+  clearTimeout(c.t); root.Release.check(tapped).then(res => { c.at = now(); if (c.res !== res) { c.res = res; render(); } c.t = setTimeout(() => { if (onGames) render(); }, 61e3); }); /* and once a minute while the card is on screen */
+}
 function liveCard() {
   const art = id => `<span class="gart" aria-hidden="true">${H.art[id] || ""}</span>`;
   const nw = newer();
@@ -890,7 +917,7 @@ function liveCard() {
   }
   const r = remoteTable(); if (!r) return "";
   const who = esc(nameOf(r.by));
-  if (r.stale) return `<div class="card gl-note"><b>${who} started a game with newer cards</b><span class="muted">Reload to get them, then you can join.</span><button class="btn" data-a="reload">Reload the app</button></div>`;
+  if (r.stale) return staleCard(r, who);
   if (r.unread) return r.one ? "" : `<div class="card gl-note"><b>${who} started a game</b><span class="muted">This phone doesn’t know everyone at that table yet. Give it a moment, or type the table code.</span></div>`;
   const g = game(r.t.game);
   return `<button class="gl-live ${g.c}" data-a="joinLive">${art(r.t.game)}<span class="gl-txt"><span class="gl-k">${who}’s table is on</span><b>${esc(g.n)}</b><span>${esc(E.themeLabel(r.t))} · ${r.t.ids.length} playing${r.one ? " · one phone" : ""}</span></span><span class="gb sm">Join</span></button>`;
@@ -913,7 +940,7 @@ function homeHTML() {
   <div class="gz-grid">${tiles}</div>${ph && !QUIET.length ? `<div class="card gl-note"><b>The phone games haven’t arrived on this phone yet</b><span class="muted">Close the app and open it again.</span><button class="btn" data-a="reload">Reload</button></div>` : ""}${ph && !H.synced() ? `<div class="card gl-note"><b>Phone games need the group connection</b><span class="muted">Each move travels through the shared sheet, so every phone has to be signed in with the group passcode.</span><button class="btn" data-a="gate">Sign in</button></div>` : ""}${tonightHTML()}</div>`;
 }
 ACT.kind = v => { store.set("kind", v === "phone" ? "phone" : "irl"); render(); };
-ACT.reload = () => location.reload();
+ACT.reload = () => { if (remoteTable()) { lookNewer(true); render(); } else location.reload(); };
 ACT.gate = () => H.gate();
 /* straight to a friend's table this phone knows and hasn't opened yet; otherwise the screen to type a code */
 ACT.join = () => newer() ? ACT.joinLive() : go(cur && ui0.invite === cur.t.code ? "table" : "join");
@@ -1303,7 +1330,7 @@ ACT.huGo = id => {
 };
 function huTick() {
   if (!HU) return;
-  if (HU.state === "ready") { const n = 3 - Math.floor((now() - HU.t0) / 1000); if (n <= 0) { HU.words = E.headsTurn(cur.t, ...HU.turn, shownToday()); HU.state = "run"; HU.at = now(); HU.end = HU.at + HU.secs * 1000; noteWords(); huDraw(); } else if (n !== HU.n) { HU.n = n; huDraw(); } }
+  if (HU.state === "ready") { const n = 3 - Math.floor((now() - HU.t0) / 1000); if (n <= 0) { HU.words = E.headsTurn(cur.t, ...HU.turn, shownToday(), undefined, shownBefore()); HU.state = "run"; HU.at = now(); HU.end = HU.at + HU.secs * 1000; noteWords(); huDraw(); } else if (n !== HU.n) { HU.n = n; huDraw(); } }
   else if (HU.state === "run") { const left = Math.max(0, Math.ceil((HU.end - now()) / 1000)), el = document.getElementById("huT"); if (el) { el.textContent = left; el.classList.toggle("hot", left <= 5); } if (!left) huStop(); }
 }
 function huMark(ok) {

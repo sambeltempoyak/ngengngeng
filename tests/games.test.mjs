@@ -608,3 +608,20 @@ test("phone games: late words fill in, and nobody's row can break the table", ()
   const junk = { ejak: { s0: 5, k0: {}, fv: "9.9", f0: ["x"], v0: null, c0: 7, g0: "50", x0: [], 0: "LL", 1: [0, 9], go0: "", rv0: 0 }, fathin: null, thania: "nope", stranger: { 0: [1, 1] } };
   for (const g of E.PHONE) assert.doesNotThrow(() => (g === "dice" ? E.diceGame : g === "tween" ? E.tweenGame : g === "fib" ? E.fibGame : E.doodleGame)(mk(g), junk), g);
 });
+
+test("Heads up: tonight doesn't open with last night's songs, and themes still take turns", () => {
+  const song = D.games.heads.findIndex(t => t.id === "song"), film = D.games.heads.findIndex(t => t.id === "film");
+  const one = E.makeTable({ game: "heads", ids: CREW, opts: { ...E.DEF.heads }, themes: [song], seed: 5 }, R0);
+  const plain = E.headsTurn(one, 0, 0, []), last = new Map(plain.map((c, i) => [c.h, i + 1]));
+  const before = c => last.get(c.h) || 0;
+  assert.deepEqual(E.headsTurn(one, 0, 0, [], undefined, () => 0), plain);
+  const tonight = E.headsTurn(one, 0, 0, [], undefined, before);
+  assert.equal(tonight.length, plain.length);
+  assert.ok(tonight.every(c => !last.has(c.h)), "a song from last night came up while new ones were left");
+  const all = E.pool("heads", [song]).length, whole = E.headsTurn(one, 0, 0, [], all, before);
+  assert.equal(new Set(whole.map(c => c.h)).size, all);
+  assert.deepEqual(whole.slice(-plain.length).map(c => c.h), plain.map(c => c.h)); // last night's come at the very end, oldest first
+  const two = E.makeTable({ game: "heads", ids: CREW, opts: { ...E.DEF.heads }, themes: [song, film], seed: 5 }, R0);
+  const mix = E.headsTurn(two, 0, 0, [], 40, c => c.th === film ? 1 : 0); // every film was seen before, no song was
+  assert.ok(Math.abs(mix.filter(c => c.th === film).length - 20) <= 6, "the songs crowded out the films");
+});

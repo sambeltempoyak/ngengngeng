@@ -3,7 +3,7 @@
    mixes two releases. When a page asks "release?", the copy is compared with the site; if anything changed, the whole set is fetched and
    swapped in, and the pages are told (selfUpdate in index.html reloads them at a quiet moment). Nothing needs bumping for a normal release.
    Bump VERSION only when the lists below or this file's way of saving things change. */
-const VERSION = "v8.0";
+const VERSION = "v8.1";
 const SHELL = "ngeng-shell-" + VERSION, MEDIA = "ngeng-media-v1", FONTS = "ngeng-fonts-v1";
 const RELEASE = ["index.html", "games.js", "games.css", "decks.js", "walks.js", "walks.css"];
 const EXTRA = ["manifest.webmanifest", "vendor/qr/nano.js", "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css",
@@ -23,7 +23,8 @@ async function savedName() {
   const c = await caches.open(SHELL), list = await Promise.all(RELEASE.map(u => c.match(SCOPE + u)));
   return list.every(Boolean) ? nameOf(list) : "";
 }
-const tell = release => self.clients.matchAll().then(cs => cs.forEach(c => c.postMessage({ release })));
+/* checked: this name has just been compared with the site, so a page that carries it is up to date */
+const tell = release => self.clients.matchAll().then(cs => cs.forEach(c => c.postMessage({ release, checked: true })));
 let looking = null;
 const look = () => looking || (looking = (async () => {
   const list = await fetchRelease(), name = await nameOf(list);
