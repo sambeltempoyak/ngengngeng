@@ -17,7 +17,7 @@ const some = (a, n) => E.shuffled(a, rnd).slice(0, n);
 const cardsOf = t => t.c || (t.truth ? [...t.truth, ...t.dare] : t.l ? t.l.flat() : []);
 
 test("every theme is complete and big enough", () => {
-  const need = { imp: 24, likely: 28, kepo: 12, heads: 36 };
+  const need = { imp: 24, likely: 28, kepo: 12, heads: 140 };
   for (const [g, themes] of Object.entries(D.games)) {
     assert.equal(new Set(themes.map(t => t.id)).size, themes.length, g + ": theme ids repeat");
     for (const t of themes) {
@@ -252,12 +252,13 @@ test("heads up: no word comes up more than twice in a day, over any rounds, them
 });
 
 test("heads up: when a theme is used up, the other themes help out, and the oldest words come back first", () => {
-  const animals = 1, ids = CREW.slice(0, 2), t = E.makeTable({ game: "heads", ids, opts: {}, themes: [animals], seed: 9 }, R0), size = D.games.heads[animals].c.length;
-  const once = E.headsTurn(t, 0, 0, []).filter(w => w.th === animals).map(w => w.h);
-  assert.equal(once.length, size); assert.equal(E.headsLeft(t, []), size * 2); assert.equal(E.headsLeft(t, once), size);
-  assert.deepEqual(E.headsTurn(t, 1, 0, once).filter(w => !w.extra).map(w => w.h), once);
-  const twice = E.headsTurn(t, 1, 1, once.concat(once));
-  assert.ok(twice.length === 60 && twice.every(w => w.extra && w.th !== animals)); assert.equal(E.headsLeft(t, once.concat(once)), 0);
+  const animals = 1, ids = CREW.slice(0, 2), t = E.makeTable({ game: "heads", ids, opts: {}, themes: [animals], seed: 9 }, R0);
+  const all = E.pool("heads", [animals]).map(E.wordKey), size = all.length; assert.ok(size > 100);
+  assert.equal(E.headsLeft(t, []), size * 2); assert.equal(E.headsLeft(t, all), size); assert.equal(E.headsLeft(t, all.concat(all)), 0);
+  const again = E.headsTurn(t, 1, 0, all); /* every word has been seen once */
+  assert.deepEqual(again.map(w => w.h), all.slice(0, again.length)); assert.ok(again.every(w => !w.extra));
+  const end = E.headsTurn(t, 1, 1, all.concat(all.slice(5))); /* five words are left */
+  assert.deepEqual(end.slice(0, 5).map(w => w.h), all.slice(0, 5)); assert.equal(end.length, 60); assert.ok(end.slice(5).every(w => w.extra && w.th !== animals));
 });
 
 test("names fill in, and never the person whose turn it is", () => {
