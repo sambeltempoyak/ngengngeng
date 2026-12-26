@@ -30,7 +30,7 @@ Everything about the Scotland trip lives here, under its own row of tabs.
   - Cards with a photo, a short reason to go and a "More" panel with pros and cons, tagged for architecture, shopping and photo spots.
   - Food is halal or vegetarian only.
   - The day-by-day timeline builds itself: places with the most ♥ go in first, fitted around our tickets, Christmas closures, opening hours and daylight, then put in the shortest walking order.
-- **Kitty**: Splitwise-style expenses, balances and the fewest payments that settle everything. Someone can also settle another person's balance, either to be paid back later or as a treat.
+- **Kitty**: Splitwise-style expenses, balances and the fewest payments that settle everything. Someone can also settle another person's balance, either just settled (the payer's name and the amount show only to the people in it) or to be paid back later. This is politeness, not security: the shared sheet holds the full record.
 - **Archive**: the earlier city, travel and stay votes and the first draft plans.
 
 ### Walks
