@@ -113,6 +113,7 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
  <input style="width:100%;margin-top:12px" type="text" id="gatePass" placeholder="Group passcode" autocomplete="off">
  <div class="row" id="gateCrew" style="margin:14px 0"></div>
  <form id="gateForm" style="display:grid;gap:10px"><input type="text" id="gateName" placeholder="Your name" maxlength="24"><button class="btn">Come in</button></form>
+ <div class="row small" id="gateVer" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line);justify-content:space-between" role="status" hidden><span></span><button type="button" class="chip" hidden></button></div>
 </div></div>
 
 <main>
@@ -531,7 +532,7 @@ function delDoc(col,id){if(db)db.doc(col+"/"+id).delete().catch(fail);else{const
 function fail(e){const c=e&&e.code;toast(c==="permission_denied"||c==="invalid_argument"?"You can look but not vote yet: ask Ejak to invite you as an editor":c==="quota_exceeded"?"Storage is full":"Couldn't save, try again")}
 
 /* ---------- sign-in ---------- */
-function gate(){$("#gateCrew").innerHTML=people().map(p=>`<button class="chip" data-me="${esc(p.id)}">${dot(p.id,24)} ${esc(p.n)}</button>`).join("");$("#gatePass").value=ls.get("pass","");$("#gate").hidden=false}
+function gate(){$("#gateCrew").innerHTML=people().map(p=>`<button class="chip" data-me="${esc(p.id)}">${dot(p.id,24)} ${esc(p.n)}</button>`).join("");$("#gatePass").value=ls.get("pass","");$("#gate").hidden=false;if(window.Release)window.Release.panel()}
 function gatePass(){const pw=$("#gatePass").value.trim()||ls.get("pass","");if(!pw){toast("Type the group passcode first — ask Ejak if you don't have it");$("#gatePass").focus();return null}ls.set("pass",pw);unlock(pw,true);setTimeout(trySheet,50);return pw}
 $("#gateCrew").addEventListener("click",e=>{const b=e.target.closest("[data-me]");if(!b)return;if(!gatePass())return;setMe(b.dataset.me)});
 $("#gateForm").addEventListener("submit",e=>{e.preventDefault();const n=$("#gateName").value.trim();if(!n){if(me)$("#gate").hidden=true;return}if(!gatePass())return;const hit=people().find(p=>p.n.toLowerCase()===n.toLowerCase());const id=hit?hit.id:slug(n);if(!hit){S.crew[id]={name:n.slice(0,24),at:Date.now()};if(db)db.doc("crew/"+id).set(S.crew[id]).catch(fail)}setMe(id)});
@@ -1146,6 +1147,9 @@ setSync("off");
    sw.js keeps one complete copy of the app and names it by its content. This page asks for that name when it opens, whenever it comes
    back on screen and every few minutes while it is open. A different name means a new release is already saved on the phone, and the
    page reloads into it at a moment when nobody is in the middle of something. Nobody has to close, reopen or reinstall anything. */
+/* a release's name comes from its content, like its id: the same name on two phones means the same app, and every release gets a new one without anybody choosing it */
+const SNACKS=["Klepon","Onde-onde","Bakwan","Cireng","Martabak","Serabi","Lemper","Risoles","Pempek","Batagor","Siomay","Cilok","Dadar gulung","Lumpia","Pastel","Putu ayu","Nagasari","Lapis legit","Getuk","Wingko","Bakpia","Rempeyek","Kerupuk","Tempe mendoan","Pisang goreng","Es cendol","Es teler","Rujak","Gado-gado","Ketoprak","Seblak","Combro"];
+const releaseName=id=>{const n=parseInt(id.slice(0,8),16);return SNACKS[n%32]+" "+(1+Math.floor(n/32)%999)};
 function selfUpdate(source){const sw=navigator.serviceWorker;let mine="",next="",asked=0,touched=0,woke=Date.now(),sure=0,swapped=false,stale=false;const had=!!sw.controller;
  const ask=()=>{asked=Date.now();if(sw.controller)sw.controller.postMessage("release?")};
  const typing=()=>{const a=document.activeElement;return !!(a&&a.matches("input,textarea,select"))||$$("input:not([type=checkbox]):not([type=radio]),textarea").some(i=>i.value!==i.defaultValue&&i.getClientRects().length)};
@@ -1168,18 +1172,28 @@ function selfUpdate(source){const sw=navigator.serviceWorker;let mine="",next=""
    try{const t=await (await fetch("index.html")).text();if(!t.includes(source))stale=true}catch(e){}}
   next=rel!==mine||stale?rel:"";
   if(e.data.checked&&rel===mine&&!next)sure=Date.now();
-  tryNow()});
+  paint();tryNow()});
  sw.addEventListener("controllerchange",()=>{if(!mine)swapped=true;ask()});if(sw.startMessages)sw.startMessages();
  ["pointerdown","touchmove","keydown","wheel"].forEach(t=>addEventListener(t,()=>{touched=Date.now()},{passive:true,capture:true}));
  let reg=null;const look=()=>{if(reg)reg.update().catch(()=>{});ask()};
  const back=()=>{if(document.hidden)return;woke=Date.now();tryNow();if(Date.now()-asked>15000)look()};
  document.addEventListener("visibilitychange",back);addEventListener("pageshow",e=>{if(e.persisted)back()});addEventListener("online",look);
+ /* the line under "Who's this?": which version this phone has, and whether it's the newest */
+ let since=0,tick=0;
+ const paint=()=>{const el=$("#gateVer");if($("#gate").hidden){clearInterval(tick);return}
+  const b=el.querySelector("button"),late=Date.now()-since>12000,name=stale?"Older version":mine?"Version: "+releaseName(mine):"Version";let say,act="";
+  if(next){say="a newer one is ready";act="Update now"}else if(mine&&sure>=since)say="the newest ✓";else if(late){say="couldn't check just now";act="Check again"}else say="checking…";
+  if(next||late||sure>=since)clearInterval(tick);
+  const t=name+" · "+say;if(el.firstElementChild.textContent!==t)el.firstElementChild.textContent=t;b.textContent=act;b.hidden=!act;el.hidden=false};
+ const panel=()=>{since=Date.now();clearInterval(tick);tick=setInterval(paint,1000);look();paint()};
+ $("#gateVer").addEventListener("click",e=>{if(!e.target.closest("button"))return;if(next){try{sessionStorage.setItem("ngeng-up",next);sessionStorage.setItem("ngeng-up-new","1")}catch(x){}location.reload()}else panel()});
  /* for Games, when another phone holds other cards: is this phone the newest there is? Reloads if not. tapped: the person asked for it */
- window.Release={check:tapped=>new Promise(ok=>{const t0=Date.now(),tm=setInterval(()=>{
+ window.Release={panel,check:tapped=>new Promise(ok=>{const t0=Date.now(),tm=setInterval(()=>{
    if(next&&(tapped||!typing())){clearInterval(tm);let been=false;try{been=sessionStorage.getItem("ngeng-up")===next;sessionStorage.setItem("ngeng-up",next)}catch(e){been=true}if(tapped||!been)location.reload();else ok("unknown")}
    else if(sure>=t0){clearInterval(tm);ok("latest")}else if(Date.now()-t0>15000){clearInterval(tm);ok("unknown")}},200);look()})};
  setInterval(()=>{if(document.hidden)return;tryNow();if(Date.now()-asked>3e5)look()},5000);
  ask();addEventListener("load",()=>sw.register("sw.js",{updateViaCache:"none"}).then(r=>{reg=r}).catch(()=>{}));
+ if(!$("#gate").hidden)panel();
  try{if(sessionStorage.getItem("ngeng-up-new")){sessionStorage.removeItem("ngeng-up-new");toast("Updated to the newest version")}}catch(e){}}
 
 /* ---------- installable app (PWA) ---------- */
