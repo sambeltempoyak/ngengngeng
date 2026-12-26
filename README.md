@@ -42,7 +42,7 @@ Walks opens on a list of your **saved walks**, gathered into a folder per city (
 
 **1. Making it (online, takes a little while, done once).**
 - Search a start and an end on the live OpenStreetMap, or tap the map.
-- One button, **Find four routes**, reads the area once and plans four walks on it: the **shortest**, a **small detour** (up to 1.25 times the shortest, in distance and so in time), a **mid detour** (up to 1.5 times) and a **long route** (up to twice). There is nothing to set: every walk mixes all five interests, views, history, architecture, landmarks and shopping.
+- One button, **Find four routes**, reads the area once and plans four walks on it: the **shortest**, a **small detour** (up to 1.25 times the shortest, in distance and so in time), a **mid detour** (up to 1.5 times) and a **long route** (up to twice). There is nothing to set: every walk mixes all five interests, views, history, architecture, landmarks and shopping. Songs and words from the past week come after the ones the group hasn't had, so a new night doesn't open with last night's.
 - The four are drawn together on the live map, each in its own colour, with distance, time and number of sights side by side. Tap one (its button or its line) to see its sights and how they split between the five interests. When a bigger allowance finds nothing more to see, that walk is greyed out instead of offered twice.
 - **Save** keeps the one you picked. Only then does the app fetch the buildings along it, then (as a separate, optional request) the main roads, parks and water further out, and each sight's story and photo. A loading bar and a short running list say what is happening throughout.
 
