@@ -11,6 +11,8 @@ It's a real app (a PWA). Open https://sambeltempoyak.github.io/ngengngeng/ on yo
 
 Once installed it opens full screen and keeps working with no signal: the pages, your tickets file and the booked-stay photos are saved on the phone (`sw.js`). Shared things (kitty, votes, games) sync again when you're back online.
 
+**Updates arrive by themselves.** Nobody has to close, reopen or reinstall the app. Whenever it opens, comes back on screen, or has been open for five minutes, it checks the site for a new release, saves the whole of it, and reloads into it at a quiet moment: never while someone is typing, playing, planning or following a walk, or while something is still being sent to the shared sheet. On the Transport tab it waits until the app is next opened, in case a ticket is being shown. Releases are recognised by the content of the files, so there is no version number to bump (`selfUpdate` in `index.html`, `sw.js`).
+
 ## What it does
 The app has three parts: **Trips**, **Walks** and **Games**.
 
@@ -30,7 +32,7 @@ Everything about the Scotland trip lives here, under its own row of tabs.
   - Cards with a photo, a short reason to go and a "More" panel with pros and cons, tagged for architecture, shopping and photo spots.
   - Food is halal or vegetarian only.
   - The day-by-day timeline builds itself: places with the most ♥ go in first, fitted around our tickets, Christmas closures, opening hours and daylight, then put in the shortest walking order.
-- **Kitty**: Splitwise-style expenses, balances and the fewest payments that settle everything.
+- **Kitty**: Splitwise-style expenses, balances and the fewest payments that settle everything. Someone can also settle another person's balance, either just settled (the payer's name and the amount show only to the people in it) or to be paid back later. This is politeness, not security: the shared sheet holds the full record.
 - **Archive**: the earlier city, travel and stay votes and the first draft plans.
 
 ### Walks
