@@ -11,6 +11,8 @@ It's a real app (a PWA). Open https://sambeltempoyak.github.io/ngengngeng/ on yo
 
 Once installed it opens full screen and keeps working with no signal: the pages, your tickets file and the booked-stay photos are saved on the phone (`sw.js`). Shared things (kitty, votes, games) sync again when you're back online.
 
+**Updates arrive by themselves.** Nobody has to close, reopen or reinstall the app. Whenever it opens, comes back on screen, or has been open for five minutes, it checks the site for a new release, saves the whole of it, and reloads into it at a quiet moment: never while someone is typing, playing, planning or following a walk, or while something is still being sent to the shared sheet. On the Transport tab it waits until the app is next opened, in case a ticket is being shown. Releases are recognised by the content of the files, so there is no version number to bump (`selfUpdate` in `index.html`, `sw.js`).
+
 ## What it does
 The app has three parts: **Trips**, **Walks** and **Games**.
 
