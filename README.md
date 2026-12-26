@@ -72,7 +72,7 @@ Built to be light on a phone: the planning runs in a background worker, saved wa
 ### Games
 The Games screen has two halves.
 
-- **IRL games**, out loud and together in one room: Impostor, Who's most likely, Heads up, Truth or dare, Kepo, Not strangers and Werewolf. About 2,640 cards in 93 themes, from Food and Films to London life, Nusantara and Scotland.
+- **IRL games**, out loud and together in one room: Impostor, Who's most likely, Heads up, Truth or dare, Kepo, Not strangers and Werewolf. About 3,050 cards in 93 themes, from Food and Films to London life, Nusantara and Scotland.
 - **Phone games**, for when you have to be quiet (a late train, a sleeping flat): Liar's dice, In between, Fib or fact and Doodle chain. Every bid, clue, guess and vote happens on your own phone. Nothing is said out loud and nothing makes a sound. Two to six players (three or more for Fib or fact and Doodle chain).
 
 **How a round starts**
@@ -90,7 +90,7 @@ The Games screen has two halves.
 **The games**
 - **Impostor**: hold to see your word, clues in a set order with a timer, point and vote, one last guess for the impostor, scores for the night. The impostor can get a close word, only the theme, or nothing.
 - **Who's most likely**: the card says who reads it. Tap who got the most fingers and the end shows who collected the most.
-- **Heads up**: phone on your forehead. Nod for "got it", look up for "pass" (buttons work too). Or act the word out.
+- **Heads up**: phone on your forehead. Nod for "got it", look up for "pass" (buttons work too). Or act the word out. "Songs to hum" has 444 songs, about half Indonesian and half international, with the singer above the title. A word comes up at most twice in a day (a day ends at six in the morning), whichever phone it was on: each phone writes the words of its turns in its own row of the shared sheet (`games/w-…`), which also records what was guessed. When a theme is used up, the other themes help out.
 - **Truth or dare**: choose before you see the card. One swap each, and chickening out is counted. Five themes are about each other (First impressions, Favourite things, How well do you know, If they were, The two of you): every card names a friend, and everybody comes up once each time round.
 - **Kepo**: everyone answers the same questions in secret, then the answers come up without names and you guess who wrote what.
 - **Not strangers**: three levels of questions and a last card for everyone.

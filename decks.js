@@ -4,6 +4,7 @@
    Adding to it
    - One card per line. Word pairs are written "One|Other"; the two should be close enough to argue about.
    - {a} and {b} become the names of other people at the table, so a card can be about someone who is really there.
+   - In Heads up a word can carry a small line above it: "Title|Singer". The songs use it, so two songs with one name can't be mixed up.
    - The phone games (near the end of this file) have their own shapes: In between is "One end|Other end", Fib or fact is
      "Question|True answer" and has to be true, Doodle chain is a list of things to draw. Liar's dice has no cards.
    - A new theme needs id, e (emoji), n (name), d (a few words about what's inside), and its cards. Add it to the END of its
@@ -2079,7 +2080,451 @@ const heads = [
 { id: "sport", g: "Anyone can play", e: "⚽", n: "Sport and hobbies", d: "Sumo, knitting, darts", c: W(`Badminton, Football, Sumo wrestling, Yoga, Fishing, Boxing, Ballet, Skateboarding, Surfing, Weightlifting, Basketball, Karate, Bowling, Archery, Golf, Fencing, Synchronised swimming, Tug of war, Knitting, Gardening, Birdwatching, Chess, Karaoke, Photography, Camping, Rock climbing, Table tennis, Rowing, Gymnastics, Horse riding, Painting, Baking, Cycling, Darts, Volleyball, Hula hoop, Skipping rope, Video games, Reading, Origami`) },
 { id: "mood", g: "Anyone can play", e: "😱", n: "Feelings", d: "Smug, homesick, mager", c: W(`Jealous, Embarrassed, Homesick, Terrified, In love, Bored, Suspicious, Proud, Sleepy, Furious, Shy, Confused, Hungry, Guilty, Excited, Grumpy, Relieved, Disgusted, Nostalgic, Nervous, Lonely, Surprised, Smug, Heartbroken, Awkward, Dizzy, Impatient, Brave, Freezing, Ticklish, Dramatic, Baper, Mager, Gemas, Kepo, Galau, Starstruck, Seasick, Relaxed, Hopeful`) },
 { id: "film", g: "Pop", e: "🎬", n: "Films and series", d: "Shrek, AADC, Bridgerton", c: W(`Titanic, Frozen, Spider-Man, Mamma Mia!, Shrek, Harry Potter, Twilight, Home Alone, The Lion King, Barbie, Avengers, Toy Story, Parasite, Jaws, Jurassic Park, Finding Nemo, The Matrix, Star Wars, Paddington, Squid Game, Stranger Things, Friends, Mr Bean, Ada Apa dengan Cinta?, Laskar Pelangi, The Raid, Pengabdi Setan, Inception, Mission: Impossible, Dune, Ratatouille, The Grinch, Elf, Pirates of the Caribbean, Kung Fu Panda, Inside Out, Wicked, Love Actually, Bridgerton, Crash Landing on You, James Bond, E.T.`) },
-{ id: "song", g: "Pop", e: "🎤", n: "Songs to hum", d: "ABBA, Adele, Kopi Dangdut", c: W(`Bohemian Rhapsody, Despacito, Dancing Queen, Happy Birthday, Jingle Bells, Let It Go, Shape of You, Rolling in the Deep, Yellow, Gangnam Style, Dynamite, All I Want for Christmas Is You, Last Christmas, Hey Jude, Billie Jean, Shake It Off, Someone Like You, Bad Guy, Baby Shark, My Heart Will Go On, We Will Rock You, Uptown Funk, As It Was, APT., Indonesia Raya, Kopi Dangdut, Bengawan Solo, Balonku, Naik Delman, Pelangi-Pelangi, Sewu Kuto, I Will Always Love You, Wonderwall, YMCA, Macarena, Auld Lang Syne, Waka Waka, Fix You, Viva la Vida, Potong Bebek Angsa`) },
+{ id: "song", g: "Pop", e: "🎤", n: "Songs to hum", d: "ABBA, Tulus, BTS, Didi Kempot", c: L(`
+Kopi Dangdut|Fahmi Shahab
+Bengawan Solo|Gesang
+Sewu Kuto|Didi Kempot
+Stasiun Balapan|Didi Kempot
+Pamer Bojo|Didi Kempot
+Cidro|Didi Kempot
+Layang Kangen|Didi Kempot
+Kartonyono Medot Janji|Denny Caknan
+Los Dol|Denny Caknan
+Ojo Dibandingke|Farel Prayoga
+Nemen|NDX AKA
+Rungkad|Happy Asmara
+Mendung Tanpo Udan|Ndarboy Genk
+Jaran Goyang|Nella Kharisma
+Sayang|Via Vallen
+Meraih Bintang|Via Vallen
+Lagi Syantik|Siti Badriah
+Alamat Palsu|Ayu Ting Ting
+Sambalado|Ayu Ting Ting
+Goyang Dumang|Cita Citata
+Sakitnya Tuh di Sini|Cita Citata
+Bang Jono|Zaskia Gotik
+Iwak Peyek|Trio Macan
+Goyang Nasi Padang|Duo Anggrek
+Seperti Mati Lampu|Nassar
+Begadang|Rhoma Irama
+Darah Muda|Rhoma Irama
+Terajana|Rhoma Irama
+Dan|Sheila on 7
+Kita|Sheila on 7
+Sephia|Sheila on 7
+Sahabat Sejati|Sheila on 7
+Sebuah Kisah Klasik|Sheila on 7
+Seberapa Pantas|Sheila on 7
+Melompat Lebih Tinggi|Sheila on 7
+Hari Bersamanya|Sheila on 7
+Ada Apa Denganmu|Peterpan
+Mungkin Nanti|Peterpan
+Bintang di Surga|Peterpan
+Semua Tentang Kita|Peterpan
+Kukatakan dengan Indah|Peterpan
+Yang Terdalam|Peterpan
+Separuh Aku|NOAH
+Kangen|Dewa 19
+Separuh Nafas|Dewa 19
+Risalah Hati|Dewa 19
+Pupus|Dewa 19
+Roman Picisan|Dewa 19
+Kamulah Satu-Satunya|Dewa 19
+Arjuna Mencari Cinta|Dewa 19
+Kasih Tak Sampai|Padi
+Begitu Indah|Padi
+Menanti Sebuah Jawaban|Padi
+Demi Waktu|Ungu
+Cinta dalam Hati|Ungu
+Andai Ku Tahu|Ungu
+Laskar Pelangi|Nidji
+Hapus Aku|Nidji
+Disco Lazy Time|Nidji
+Hampa|Ari Lasso
+Mengejar Matahari|Ari Lasso
+Ruang Rindu|Letto
+Sebelum Cahaya|Letto
+Cinta Ini Membunuhku|D'Masiv
+Jangan Menyerah|D'Masiv
+Sempurna|Andra and The BackBone
+Kenangan Terindah|Samsons
+Akhirnya Ku Menemukanmu|Naff
+Manusia Bodoh|Ada Band
+Haruskah Ku Mati|Ada Band
+Jujur|Radja
+Yolanda|Kangen Band
+Saat Terakhir|ST12
+P.U.S.P.A.|ST12
+Cari Jodoh|Wali
+Baik-Baik Sayang|Wali
+Asal Kau Bahagia|Armada
+Pergi Pagi Pulang Pagi|Armada
+Suara (Ku Berharap)|Hijau Daun
+I Love U Bibeh|The Changcuters
+Racun Dunia|The Changcuters
+Ingatlah Hari Ini|Project Pop
+Bukan Superstar|Project Pop
+Selamat Ulang Tahun|Jamrud
+Pelangi di Matamu|Jamrud
+Terlalu Manis|Slank
+Ku Tak Bisa|Slank
+Bento|Iwan Fals
+Kemesraan|Iwan Fals
+Kisah Kasih di Sekolah|Chrisye
+Anak Sekolah|Chrisye
+Seperti yang Kau Minta|Chrisye
+Lilin-Lilin Kecil|Chrisye
+Rumah Kita|God Bless
+Yogyakarta|KLa Project
+Cantik|Kahitna
+Cerita Cinta|Kahitna
+Januari|Glenn Fredly
+Kasih Putih|Glenn Fredly
+Dia|Maliq & D'Essentials
+Untitled|Maliq & D'Essentials
+Dekat di Hati|RAN
+Serba Salah|Raisa
+Mantan Terindah|Raisa
+Tetap dalam Jiwa|Isyana Sarasvati
+Terima Kasih Cinta|Afgan
+Jodoh Pasti Bertemu|Afgan
+Ayat-Ayat Cinta|Rossa
+Tegar|Rossa
+Cinta Sejati|Bunga Citra Lestari
+Cinta Pertama (Sunny)|Bunga Citra Lestari
+Matahariku|Agnez Mo
+Tak Ada Logika|Agnez Mo
+Menghitung Hari|Krisdayanti
+Sang Dewi|Titi DJ
+Kaulah Segalanya|Ruth Sahanaya
+Ada Apa dengan Cinta?|Melly Goeslaw & Eric
+Bunda|Potret
+Teman Tapi Mesra|Ratu
+Seandainya|Vierra
+Rasa Ini|Vierra
+Lumpuhkan Ingatanku|Geisha
+Hujan|Utopia
+11 Januari|GIGI
+Hati-Hati di Jalan|Tulus
+Monokrom|Tulus
+Sepatu|Tulus
+Gajah|Tulus
+Akad|Payung Teduh
+Zona Nyaman|Fourtwnty
+Mangu|Fourtwnty
+Cinta dan Rahasia|Yura Yunita & Glenn Fredly
+Dunia Tipu-Tipu|Yura Yunita
+Bertaut|Nadin Amizah
+Rehat|Kunto Aji
+Evaluasi|Hindia
+Rumah ke Rumah|Hindia
+Tarot|.Feast
+Sampai Jadi Debu|Banda Neira
+Cinta Melulu|Efek Rumah Kaca
+Satu Bulan|Bernadya
+Gala Bunga Matahari|Sal Priadi
+Penjaga Hati|Nadhif Basalamah
+Kota Ini Tak Sama Tanpamu|Nadhif Basalamah
+Sial|Mahalini
+Sisa Rasa|Mahalini
+Melawan Restu|Mahalini
+Pesan Terakhir|Lyodra
+Merasa Indah|Tiara Andini
+Tak Segampang Itu|Anggi Marito
+Komang|Raim Laode
+Lantas|Juicy Luicy
+Tampar|Juicy Luicy
+Kesempurnaan Cinta|Rizky Febian
+Surat Cinta untuk Starla|Virgoun
+Bukti|Virgoun
+Celengan Rindu|Fiersa Besari
+Runtuh|Feby Putri & Fiersa Besari
+Serana|For Revenge
+Sedia Aku Sebelum Hujan|Idgitaf
+Jiwa yang Bersedih|Ghea Indrawari
+Cinta Luar Biasa|Andmesh
+Hanya Rindu|Andmesh
+Tak Ingin Usai|Keisya Levronka
+To the Bone|Pamungkas
+Monolog|Pamungkas
+Every Summertime|NIKI
+You'll Be in My Heart|Phil Collins, later NIKI
+I Love You 3000|Stephanie Poetri
+Ya Sudahlah|Bondan Prakoso & Fade2Black
+Kita Selamanya|Bondan Prakoso & Fade2Black
+Online|Saykoji
+Fortune Cookie yang Mencinta|JKT48
+Heavy Rotation|JKT48
+Dilema|Cherrybelle
+I Heart You|SM*SH
+Kamu|Coboy Junior
+Welcome to My Paradise|Steven & Coconuttreez
+Posesif|Naif
+Air dan Api|Naif
+Garuda di Dadaku|Netral
+Bendera|Cokelat
+I Will Fly|Ten2Five
+Bintang Kehidupan|Nike Ardilla
+Burung Camar|Vina Panduwinata
+Kolam Susu|Koes Plus
+Bujangan|Koes Plus
+Berita kepada Kawan|Ebiet G. Ade
+Negeri di Awan|Katon Bagaskara
+Tenda Biru|Desy Ratnasari
+Libur Tlah Tiba|Tasya
+Diobok-Obok|Joshua Suherman
+Andai Aku Besar Nanti|Sherina
+Lihatlah Lebih Dekat|Sherina
+Abang Tukang Bakso|Melisa
+Tabola Bale|Silet Open Up
+Stecu Stecu|Faris Adam
+Garam & Madu|Tenxi, Jemsii & Naykilla
+Isabella|Search
+Gerimis Mengundang|Slam
+Suci dalam Debu|Iklim
+Cindai|Siti Nurhaliza
+Indonesia Raya|National anthem
+Hari Merdeka|National song
+Tanah Airku|National song
+Halo-Halo Bandung|National song
+Balonku|Lagu anak
+Naik Delman|Lagu anak
+Pelangi-Pelangi|Lagu anak
+Potong Bebek Angsa|Lagu anak
+Cicak di Dinding|Lagu anak
+Bintang Kecil|Lagu anak
+Naik-Naik ke Puncak Gunung|Lagu anak
+Burung Kakaktua|Lagu anak
+Topi Saya Bundar|Lagu anak
+Kasih Ibu|Lagu anak
+Di Sini Senang, Di Sana Senang|Lagu anak
+Nina Bobo|Lagu anak
+Ampar-Ampar Pisang|Folk song, Kalimantan
+Rasa Sayange|Folk song, Maluku
+Apuse|Folk song, Papua
+Yamko Rambe Yamko|Folk song, Papua
+Gundul-Gundul Pacul|Folk song, Central Java
+Suwe Ora Jamu|Folk song, Java
+Manuk Dadali|Folk song, West Java
+Kampuang Nan Jauh di Mato|Folk song, West Sumatra
+Si Patokaan|Folk song, North Sulawesi
+Bohemian Rhapsody|Queen
+We Will Rock You|Queen
+Don't Stop Me Now|Queen
+We Are the Champions|Queen
+Dancing Queen|ABBA
+Mamma Mia|ABBA
+Gimme! Gimme! Gimme!|ABBA
+Money, Money, Money|ABBA
+Hey Jude|The Beatles
+Let It Be|The Beatles
+Yesterday|The Beatles
+Here Comes the Sun|The Beatles
+Imagine|John Lennon
+Billie Jean|Michael Jackson
+Beat It|Michael Jackson
+Thriller|Michael Jackson
+Heal the World|Michael Jackson
+I Will Always Love You|Whitney Houston
+I Wanna Dance with Somebody|Whitney Houston
+My Heart Will Go On|Celine Dion
+All I Want for Christmas Is You|Mariah Carey
+Hero|Mariah Carey
+I Want It That Way|Backstreet Boys
+As Long as You Love Me|Backstreet Boys
+Everybody (Backstreet's Back)|Backstreet Boys
+Bye Bye Bye|NSYNC
+My Love|Westlife
+Swear It Again|Westlife
+Uptown Girl|Billy Joel, later Westlife
+Wannabe|Spice Girls
+...Baby One More Time|Britney Spears
+Oops!... I Did It Again|Britney Spears
+Toxic|Britney Spears
+Barbie Girl|Aqua
+Macarena|Los del Río
+Livin' la Vida Loca|Ricky Martin
+Waka Waka|Shakira
+Hips Don't Lie|Shakira
+YMCA|Village People
+Stayin' Alive|Bee Gees
+How Deep Is Your Love|Bee Gees
+I Will Survive|Gloria Gaynor
+September|Earth, Wind & Fire
+Africa|Toto
+Take On Me|a-ha
+Don't Stop Believin'|Journey
+Livin' on a Prayer|Bon Jovi
+It's My Life|Bon Jovi
+Hotel California|Eagles
+Sweet Child o' Mine|Guns N' Roses
+Smells Like Teen Spirit|Nirvana
+Wonderwall|Oasis
+Don't Look Back in Anger|Oasis
+Yellow|Coldplay
+Fix You|Coldplay
+Viva la Vida|Coldplay
+The Scientist|Coldplay
+A Sky Full of Stars|Coldplay
+Paradise|Coldplay
+Something Just Like This|The Chainsmokers & Coldplay
+Closer|The Chainsmokers & Halsey
+Rolling in the Deep|Adele
+Someone Like You|Adele
+Hello|Adele
+Easy on Me|Adele
+Set Fire to the Rain|Adele
+Skyfall|Adele
+Shape of You|Ed Sheeran
+Perfect|Ed Sheeran
+Thinking Out Loud|Ed Sheeran
+Photograph|Ed Sheeran
+Shake It Off|Taylor Swift
+Love Story|Taylor Swift
+Blank Space|Taylor Swift
+You Belong with Me|Taylor Swift
+Cruel Summer|Taylor Swift
+Anti-Hero|Taylor Swift
+The Fate of Ophelia|Taylor Swift
+Just the Way You Are|Bruno Mars
+Grenade|Bruno Mars
+Marry You|Bruno Mars
+When I Was Your Man|Bruno Mars
+The Lazy Song|Bruno Mars
+Uptown Funk|Mark Ronson & Bruno Mars
+Die With A Smile|Lady Gaga & Bruno Mars
+APT.|ROSÉ & Bruno Mars
+Sugar|Maroon 5
+Moves Like Jagger|Maroon 5
+Memories|Maroon 5
+Firework|Katy Perry
+Roar|Katy Perry
+Hot N Cold|Katy Perry
+Poker Face|Lady Gaga
+Bad Romance|Lady Gaga
+Shallow|Lady Gaga & Bradley Cooper
+Umbrella|Rihanna
+Diamonds|Rihanna
+Halo|Beyoncé
+Single Ladies|Beyoncé
+Crazy in Love|Beyoncé
+Party in the U.S.A.|Miley Cyrus
+Wrecking Ball|Miley Cyrus
+Flowers|Miley Cyrus
+Baby|Justin Bieber
+Sorry|Justin Bieber
+Love Yourself|Justin Bieber
+Stay|The Kid LAROI & Justin Bieber
+What Makes You Beautiful|One Direction
+Story of My Life|One Direction
+Night Changes|One Direction
+As It Was|Harry Styles
+Watermelon Sugar|Harry Styles
+Bad Guy|Billie Eilish
+Birds of a Feather|Billie Eilish
+What Was I Made For?|Billie Eilish
+Drivers License|Olivia Rodrigo
+Good 4 U|Olivia Rodrigo
+Thank U, Next|Ariana Grande
+7 Rings|Ariana Grande
+We Can't Be Friends|Ariana Grande
+New Rules|Dua Lipa
+Levitating|Dua Lipa
+Espresso|Sabrina Carpenter
+Please Please Please|Sabrina Carpenter
+Blinding Lights|The Weeknd
+Save Your Tears|The Weeknd
+Pink Pony Club|Chappell Roan
+Call Me Maybe|Carly Rae Jepsen
+Gangnam Style|PSY
+Dynamite|BTS
+Butter|BTS
+How You Like That|BLACKPINK
+Pink Venom|BLACKPINK
+Super Shy|NewJeans
+Golden|HUNTR/X, KPop Demon Hunters
+Sorry, Sorry|Super Junior
+Nobody|Wonder Girls
+Gee|Girls' Generation
+Cupid|FIFTY FIFTY
+Total Eclipse of the Heart|Bonnie Tyler
+Take Me Home, Country Roads|John Denver
+Can't Help Falling in Love|Elvis Presley
+My Way|Frank Sinatra
+Fly Me to the Moon|Frank Sinatra
+What a Wonderful World|Louis Armstrong
+Three Little Birds|Bob Marley
+Don't Worry, Be Happy|Bobby McFerrin
+Careless Whisper|George Michael
+Last Christmas|Wham!
+Never Gonna Give You Up|Rick Astley
+Girls Just Want to Have Fun|Cyndi Lauper
+Eye of the Tiger|Survivor
+The Final Countdown|Europe
+Sweet Caroline|Neil Diamond
+Mr. Brightside|The Killers
+Unwritten|Natasha Bedingfield
+Complicated|Avril Lavigne
+Girlfriend|Avril Lavigne
+In the End|Linkin Park
+Numb|Linkin Park
+Boulevard of Broken Dreams|Green Day
+Welcome to the Black Parade|My Chemical Romance
+Creep|Radiohead
+Zombie|The Cranberries
+I'm Yours|Jason Mraz
+Counting Stars|OneRepublic
+Believer|Imagine Dragons
+Radioactive|Imagine Dragons
+Someone You Loved|Lewis Capaldi
+Let Her Go|Passenger
+All of Me|John Legend
+Stay with Me|Sam Smith
+Happy|Pharrell Williams
+I Gotta Feeling|Black Eyed Peas
+Where Is the Love?|Black Eyed Peas
+A Thousand Years|Christina Perri
+A Thousand Miles|Vanessa Carlton
+Despacito|Luis Fonsi & Daddy Yankee
+Havana|Camila Cabello
+Señorita|Shawn Mendes & Camila Cabello
+See You Again|Wiz Khalifa & Charlie Puth
+Attention|Charlie Puth
+Dance Monkey|Tones and I
+Paint My Love|Michael Learns to Rock
+25 Minutes|Michael Learns to Rock
+(Everything I Do) I Do It for You|Bryan Adams
+Pretty Boy|M2M
+One Love|Blue
+Kokoro no Tomo|Mayumi Itsuwa
+Kuch Kuch Hota Hai|Bollywood film song
+Let It Go|Frozen
+Do You Want to Build a Snowman?|Frozen
+A Whole New World|Aladdin
+Hakuna Matata|The Lion King
+Under the Sea|The Little Mermaid
+How Far I'll Go|Moana
+We Don't Talk About Bruno|Encanto
+You've Got a Friend in Me|Toy Story
+Defying Gravity|Wicked
+A Million Dreams|The Greatest Showman
+City of Stars|La La Land
+Do-Re-Mi|The Sound of Music
+Summer Nights|Grease
+Angels|Robbie Williams
+Valerie|Amy Winehouse & Mark Ronson
+I'm Gonna Be (500 Miles)|The Proclaimers
+You'll Never Walk Alone|Gerry & The Pacemakers
+Baby Shark|Pinkfong
+Happy Birthday|Everybody, once a year
+Twinkle Twinkle Little Star|Nursery rhyme
+London Bridge Is Falling Down|Nursery rhyme
+Jingle Bells|Christmas song
+Silent Night|Christmas carol
+We Wish You a Merry Christmas|Christmas carol
+Feliz Navidad|José Feliciano
+Santa Tell Me|Ariana Grande
+Auld Lang Syne|Traditional, Scotland`) },
 { id: "star", g: "Pop", e: "🌟", n: "Famous people", d: "Beyoncé, Habibie, Ramsay", c: W(`Albert Einstein, Beyoncé, Cristiano Ronaldo, Taylor Swift, Charlie Chaplin, Leonardo da Vinci, Cleopatra, David Beckham, Michael Jackson, Lady Gaga, Elvis Presley, William Shakespeare, The Rock, Jackie Chan, Lionel Messi, Adele, King Charles, Queen Elizabeth, B. J. Habibie, Kartini, Soekarno, Raisa, Agnez Mo, Iko Uwais, Raditya Dika, Najwa Shihab, Rhoma Irama, Gordon Ramsay, Oprah Winfrey, Frida Kahlo, Pablo Picasso, Harry Styles, Rihanna, Usain Bolt, Serena Williams, Marilyn Monroe, Emma Watson, Keanu Reeves, Zaha Hadid, Bruce Lee, Vincent van Gogh, Nelson Mandela`) },
 { id: "hero", g: "Pop", e: "🦸", n: "Characters", d: "Yoda, Doraemon, Dracula", c: W(`Superman, Cinderella, Batman, Pikachu, Mickey Mouse, Snow White, Dracula, Frankenstein's monster, Sherlock Holmes, Peter Pan, Doraemon, SpongeBob, Winnie-the-Pooh, Hello Kitty, Super Mario, Darth Vader, Elsa, The Hulk, Wonder Woman, Naruto, Robin Hood, Pinocchio, Gollum, Yoda, The Joker, Gatotkaca, Malin Kundang, Si Kancil, Sonic, Aladdin, Rapunzel, Captain America, Bugs Bunny, The Little Mermaid, Zombie, Wednesday Addams, Homer Simpson, Tooth fairy, Totoro, Willy Wonka`) },
 { id: "world", g: "Pop", e: "🌍", n: "Places", d: "Egypt, Venice, the Moon", c: W(`Paris, Egypt, Japan, New York, Antarctica, Venice, Bali, Australia, The Great Wall of China, Mount Everest, The Moon, Brazil, Dubai, Eiffel Tower, Statue of Liberty, Taj Mahal, Niagara Falls, Amsterdam, Hawaii, Sahara Desert, Mexico, Iceland, India, Leaning Tower of Pisa, Hollywood, Istanbul, Hong Kong, Switzerland, Borobudur, Jakarta, Yogyakarta, Singapore, Stonehenge, Machu Picchu, Las Vegas, Bermuda Triangle, North Pole, Amazon rainforest, Spain, Scotland`) },
