@@ -383,7 +383,7 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
 .settle li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
 </style>
 <div class="band"><div class="wrap" style="display:grid;gap:16px">
- <div><h2>Kitty</h2><p class="muted" style="max-width:70ch">Like Splitwise: log who paid and who it was for, and the app works out who owes whom. When someone pays someone back, record it and the balances update.</p></div>
+ <div><h2>Kitty</h2><p class="muted" style="max-width:70ch">Like Splitwise: log who paid and who it was for, and the app works out who owes whom. When someone pays someone back, record it and the balances update. You can also settle a balance for someone else.</p></div>
  <div class="kg">
   <div style="display:grid;gap:16px;align-content:start">
    <form class="card" id="exF" style="display:grid;gap:10px"><h3>Add an expense</h3>
@@ -394,6 +394,8 @@ input[type=text],input[type=number],textarea,select{border:1px solid var(--line)
     <button class="btn">Add expense</button></form>
    <form class="card" id="payF" style="display:grid;gap:10px"><h3>Record a payment</h3>
     <div class="row"><select id="payFrom" style="width:auto;flex:1"></select><span>paid</span><select id="payTo" style="width:auto;flex:1"></select></div>
+    <label class="row small">To settle <select id="payFor" style="width:auto;flex:1"></select></label>
+    <div id="payHow" hidden><div class="row"><button type="button" class="chip" data-treat="0"></button><button type="button" class="chip" data-treat="1">It's a treat</button></div><div class="small muted" id="payNote" style="margin-top:6px"></div></div>
     <div class="row"><input type="number" id="payAmt" placeholder="Amount £" step="0.01" min="0" inputmode="decimal" style="flex:1"><button class="btn">Record</button></div></form>
    <div class="card"><div class="row" style="justify-content:space-between"><h3>Activity</h3><select id="exFilter" style="width:auto"></select></div><div id="exList" style="margin-top:8px"></div></div>
   </div>
@@ -601,10 +603,14 @@ $$("[data-pc]").forEach(b=>b.addEventListener("click",()=>{pc=b.dataset.pc;ls.se
 $("#days").addEventListener("click",e=>{const b=e.target.closest("[data-like]");if(b){const s=new Set(mine().likes||[]);s.has(b.dataset.like)?s.delete(b.dataset.like):s.add(b.dataset.like);saveMine({likes:[...s]});return}const d=e.target.closest("[data-delit]");if(d)delDoc("itin",d.dataset.delit)});
 $("#addIt").addEventListener("submit",e=>{e.preventDefault();const t=$("#itText").value.trim();if(!t)return;addDoc("itin",{city:pc,day:+$("#itDay").value,time:$("#itTime").value.trim().slice(0,5),text:t.slice(0,80)});$("#itText").value="";$("#itTime").value=""});
 /* ---------- kitty (splitwise-style) ---------- */
-let exFor=null,exMode="eq",exFilter="all";
+let exFor=null,exMode="eq",exFilter="all",payTreat=false;
+/* A payment moves money from `by` to `to`. When someone settles another person's balance there are two cases:
+   a loan is {by: payer, to, for: debtor}: the debtor now owes the payer instead;
+   a treat is {by: debtor, to, via: payer}: the debtor's balance is cleared and the payer's stays as it was.
+   `for` and `via` are only labels, so balances() needs neither, and a phone on an older version still gets the sums right. */
 const r2=n=>Math.round(n*100)/100;
 function ledger(){const out=[];for(const x of S.expenses){if(typeof x.amt!=="number"||!(x.amt>0))continue;
-  if(x.kind==="pay"){if(x.by&&x.to)out.push({id:x.id,kind:"pay",amt:x.amt,by:x.by,to:x.to,who:x.who,at:x.at||0});continue}
+  if(x.kind==="pay"){if(x.by&&x.to)out.push({id:x.id,kind:"pay",amt:x.amt,by:x.by,to:x.to,for:typeof x.for==="string"?x.for:"",via:typeof x.via==="string"?x.via:"",who:x.who,at:x.at||0});continue}
   let split=null;if(x.split&&typeof x.split==="object"){split={};for(const [k,v] of Object.entries(x.split))if(typeof v==="number"&&v>0)split[k]=v}
   else if(Array.isArray(x.for)&&x.for.length){split={};x.for.forEach(k=>split[k]=x.amt/x.for.length)}
   if(!split||!Object.keys(split).length)continue;out.push({id:x.id,kind:"exp",what:String(x.what||"Expense"),amt:x.amt,by:x.by||x.who,split,who:x.who,at:x.at||0})}
@@ -612,10 +618,17 @@ function ledger(){const out=[];for(const x of S.expenses){if(typeof x.amt!=="num
 function balances(L){const b={};people().forEach(p=>b[p.id]=0);for(const x of L){if(x.kind==="pay"){b[x.by]=(b[x.by]||0)+x.amt;b[x.to]=(b[x.to]||0)-x.amt}else{b[x.by]=(b[x.by]||0)+x.amt;for(const [k,v] of Object.entries(x.split))b[k]=(b[k]||0)-v}}return b}
 function simplify(b){const cr=Object.entries(b).filter(([,v])=>v>.009).map(([w,v])=>[w,v]).sort((a,c)=>c[1]-a[1]),dr=Object.entries(b).filter(([,v])=>v<-.009).map(([w,v])=>[w,-v]).sort((a,c)=>c[1]-a[1]),out=[];
  while(cr.length&&dr.length){const a=cr[0],d=dr[0],m=Math.min(a[1],d[1]);out.push({from:d[0],to:a[0],amt:r2(m)});a[1]-=m;d[1]-=m;if(a[1]<.01)cr.shift();if(d[1]<.01)dr.shift()}return out}
+function renderPayFor(ppl){const f=$("#payFrom").value,t=$("#payTo").value,was=$("#payFor").value,others=ppl.filter(p=>p.id!==f&&p.id!==t);
+ $("#payFor").innerHTML=`<option value="">${esc(P(f).n)}'s own balance</option>`+others.map(p=>`<option value="${esc(p.id)}">${esc(p.n)}'s balance</option>`).join("");
+ const d=others.some(p=>p.id===was)?was:"";$("#payFor").value=d;$("#payHow").hidden=!d;if(!d){payTreat=false;return}
+ const F=P(f).n,B=P(d).n;$$("[data-treat]").forEach(b=>b.setAttribute("aria-pressed",(b.dataset.treat==="1")===payTreat));
+ $("[data-treat='0']").textContent=`${B} pays it back`;
+ $("#payNote").textContent=payTreat?`${B}'s balance is settled by this amount. ${F} doesn't get it back.`:`${B} now owes this to ${F} instead of ${P(t).n}.`}
 function renderKitty(){const ppl=people(),opt=(sel)=>ppl.map(p=>`<option value="${esc(p.id)}"${p.id===sel?" selected":""}>${esc(p.n)}</option>`).join("");
  if(!exFor)exFor=new Set(CREW.map(p=>p.id));
  const keep=(id,v)=>{const e=$(id);return e&&e.value?e.value:v};
  $("#exBy").innerHTML=opt(keep("#exBy",me));$("#payFrom").innerHTML=opt(keep("#payFrom",me));$("#payTo").innerHTML=opt(keep("#payTo",ppl.find(p=>p.id!==me)?.id));if($("#payTo").value===$("#payFrom").value){const o=ppl.find(p=>p.id!==$("#payFrom").value);if(o)$("#payTo").value=o.id}
+ renderPayFor(ppl);
  $$("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===exMode));
  if(exMode==="eq"){const amt=parseFloat($("#exAmt").value)||0;$("#exFor").innerHTML=`<div class="row">${ppl.map(p=>`<button type="button" class="chip" data-f="${esc(p.id)}" aria-pressed="${exFor.has(p.id)}">${esc(p.n)}</button>`).join("")}</div><div class="small muted" style="margin-top:6px">${exFor.size?`${gbp(r2(amt/exFor.size))} each, ${exFor.size} people`:"Pick who shares it"}</div>`}
  else if(!$("#exFor .split")){$("#exFor").innerHTML=`<div class="split">${ppl.map(p=>`<label><span>${esc(p.n)}</span><input type="number" step="0.01" min="0" data-share="${esc(p.id)}" placeholder="£0"></label>`).join("")}<div class="small muted" id="exLeft"></div></div>`}
@@ -623,10 +636,10 @@ function renderKitty(){const ppl=people(),opt=(sel)=>ppl.map(p=>`<option value="
  const spent=L.filter(x=>x.kind==="exp").reduce((a,x)=>a+x.amt,0);$("#exTotal").textContent=gbp(r2(spent));
  const myShare=L.filter(x=>x.kind==="exp").reduce((a,x)=>a+(x.split[me]||0),0);$("#exMine").textContent=me?`Your share so far: ${gbp(r2(myShare))}`:"";
  $("#bal").innerHTML=Object.entries(b).map(([w,v])=>{const pct=Math.abs(v)/mx*50;return `<div class="b">${dot(w)}<span>${esc(P(w).n)}</span><span class="half" aria-hidden="true"><i style="${v>=0?`left:50%;width:${pct}%;background:linear-gradient(90deg,#4E5E33,#72774E)`:`right:50%;width:${pct}%;background:linear-gradient(90deg,#8A2E3A,#A0485A)`}"></i></span><b style="color:${v>=0?"var(--ok)":"var(--red)"}">${Math.abs(v)<.01?"settled":(v>0?"gets ":"owes ")+gbp(r2(Math.abs(v)))}</b></div>`}).join("");
- const st=simplify(b);$("#settle").innerHTML=st.map((t,i)=>`<li>${dot(t.from,24)} <span><b>${esc(P(t.from).n)}</b> pays <b>${esc(P(t.to).n)}</b></span> ${dot(t.to,24)} <b>${gbp(t.amt)}</b> <button class="chip" data-st="${i}" style="margin-left:auto">Mark paid</button></li>`).join("")||`<li class="muted">All square. Nobody owes anything.</li>`;S._st=st;
+ const st=simplify(b);$("#settle").innerHTML=st.map((t,i)=>`<li>${dot(t.from,24)} <span><b>${esc(P(t.from).n)}</b> pays <b>${esc(P(t.to).n)}</b></span> ${dot(t.to,24)} <b>${gbp(t.amt)}</b> <span class="row" style="margin-left:auto"><button class="chip" data-st="${i}">Mark paid</button><button class="chip" data-cover="${i}">Someone else paid</button></span></li>`).join("")||`<li class="muted">All square. Nobody owes anything.</li>`;S._st=st;
  $("#exFilter").innerHTML=`<option value="all">Everyone</option>`+ppl.map(p=>`<option value="${esc(p.id)}"${exFilter===p.id?" selected":""}>${esc(p.n)}</option>`).join("");
- const F=L.filter(x=>exFilter==="all"||x.by===exFilter||x.to===exFilter||(x.split&&x.split[exFilter]));
- $("#exList").innerHTML=F.map(x=>x.kind==="pay"?`<div class="ex">${dot(x.by)}<div><b>${esc(P(x.by).n)}</b> paid <b>${esc(P(x.to).n)}</b><div class="sub">Payment</div></div><b>${gbp(x.amt)}</b>${x.who===me?`<button class="del" data-delx="${esc(x.id)}" aria-label="Delete">✕</button>`:"<span></span>"}</div>`
+ const F=L.filter(x=>exFilter==="all"||x.by===exFilter||x.to===exFilter||x.for===exFilter||x.via===exFilter||(x.split&&x.split[exFilter]));
+ $("#exList").innerHTML=F.map(x=>x.kind==="pay"?`<div class="ex">${dot(x.via||x.by)}<div><b>${esc(P(x.via||x.by).n)}</b> paid <b>${esc(P(x.to).n)}</b><div class="sub">${x.via?`Settled for ${esc(P(x.by).n)} · a treat`:x.for?`Settled for ${esc(P(x.for).n)}, who pays ${esc(P(x.by).n)} back`:"Payment"}</div></div><b>${gbp(x.amt)}</b>${x.who===me?`<button class="del" data-delx="${esc(x.id)}" aria-label="Delete">✕</button>`:"<span></span>"}</div>`
   :`<div class="ex">${dot(x.by)}<div><b>${esc(x.what)}</b><div class="sub">${esc(P(x.by).n)} paid · split ${Object.keys(x.split).length} ways${me&&x.split[me]?` · your share ${gbp(r2(x.split[me]))}`:""}</div></div><b>${gbp(x.amt)}</b>${x.who===me?`<button class="del" data-delx="${esc(x.id)}" aria-label="Delete">✕</button>`:"<span></span>"}</div>`).join("")||`<p class="muted">Nothing logged yet.</p>`}
 $("#exFor").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(!b)return;exFor.has(b.dataset.f)?exFor.delete(b.dataset.f):exFor.add(b.dataset.f);renderKitty()});
 $("#exFor").addEventListener("input",()=>{const amt=parseFloat($("#exAmt").value)||0,t=$$("[data-share]").reduce((a,i)=>a+(parseFloat(i.value)||0),0),el=$("#exLeft");if(el)el.textContent=Math.abs(amt-t)<.01?"Adds up ✓":`${gbp(r2(amt-t))} left to assign`});
@@ -637,8 +650,16 @@ $("#exF").addEventListener("submit",e=>{e.preventDefault();const a=r2(parseFloat
  let split={};if(exMode==="eq"){if(!exFor.size)return toast("Pick who shares it");const ids=[...exFor],each=Math.floor(a/ids.length*100)/100;ids.forEach((k,i)=>split[k]=i===0?r2(a-each*(ids.length-1)):each)}
  else{$$("[data-share]").forEach(i=>{const v=parseFloat(i.value);if(v>0)split[i.dataset.share]=r2(v)});const t=Object.values(split).reduce((x,y)=>x+y,0);if(Math.abs(t-a)>.01)return toast(`Shares add up to ${gbp(r2(t))}, not ${gbp(a)}`)}
  addDoc("expenses",{kind:"exp",what:w.slice(0,60),amt:a,by,split});$("#exWhat").value="";$("#exAmt").value="";$("#exFor").innerHTML="";toast("Added")});
-$("#payF").addEventListener("submit",e=>{e.preventDefault();const a=r2(parseFloat($("#payAmt").value)),f=$("#payFrom").value,t=$("#payTo").value;if(!(a>0)||f===t)return toast("Pick two different people and an amount");addDoc("expenses",{kind:"pay",amt:a,by:f,to:t});$("#payAmt").value="";toast("Payment recorded")});
-$("#settle").addEventListener("click",e=>{const b=e.target.closest("[data-st]");if(!b)return;const t=S._st[+b.dataset.st];if(t)addDoc("expenses",{kind:"pay",amt:t.amt,by:t.from,to:t.to});toast("Marked as paid")});
+$("#payF").addEventListener("submit",e=>{e.preventDefault();const a=r2(parseFloat($("#payAmt").value)),f=$("#payFrom").value,t=$("#payTo").value;if(!(a>0)||f===t)return toast("Pick two different people and an amount");if(!me)return gate();
+ const d=$("#payFor").value;addDoc("expenses",!d?{kind:"pay",amt:a,by:f,to:t}:payTreat?{kind:"pay",amt:a,by:d,to:t,via:f}:{kind:"pay",amt:a,by:f,to:t,for:d});
+ $("#payAmt").value="";$("#payFor").value="";payTreat=false;renderKitty();toast(d?`Settled for ${P(d).n}`:"Payment recorded")});
+["#payFrom","#payTo","#payFor"].forEach(q=>$(q).addEventListener("change",renderKitty));
+$$("[data-treat]").forEach(b=>b.addEventListener("click",()=>{payTreat=b.dataset.treat==="1";renderKitty()}));
+$("#settle").addEventListener("click",e=>{const c=e.target.closest("[data-cover]");if(c){const t=S._st[+c.dataset.cover];if(!t)return;
+  const ppl=people(),o=ppl.find(p=>p.id===me&&p.id!==t.from&&p.id!==t.to)||ppl.find(p=>p.id!==t.from&&p.id!==t.to);if(!o)return;
+  $("#payFrom").value=o.id;$("#payTo").value=t.to;payTreat=false;renderKitty();$("#payFor").value=t.from;renderKitty();$("#payAmt").value=t.amt;
+  $("#payF").scrollIntoView({behavior:"smooth",block:"center"});return}
+ const b=e.target.closest("[data-st]");if(!b)return;const t=S._st[+b.dataset.st];if(t)addDoc("expenses",{kind:"pay",amt:t.amt,by:t.from,to:t.to});toast("Marked as paid")});
 $("#exList").addEventListener("click",e=>{const b=e.target.closest("[data-delx]");if(b)delDoc("expenses",b.dataset.delx)});
 
 /* ---------- games ----------
