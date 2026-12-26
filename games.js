@@ -140,7 +140,8 @@ function book(g, ti, part) {
 function pool(g, themes, part) {
   const k = `${g}|${themes.join(".")}|${part}`; if (pools.has(k)) return pools.get(k);
   const bs = themes.map(ti => book(g, ti, part)), seen = new Set(), out = [];
-  for (let i = 0, more = true; more; i++) { more = false; bs.forEach((b, j) => { if (i >= b.length) return; more = true; const x = b[i], key = x.toLowerCase(); if (!seen.has(key)) { seen.add(key); out.push({ x, th: themes[j] }); } }); }
+  for (let i = 0, more = true; more; i++) { more = false; bs.forEach((b, j) => { if (i >= b.length) return; more = true; const x = b[i], key = x.toLowerCase(); if (seen.has(key)) return; seen.add(key);
+    const cut = g === "heads" ? x.indexOf("|") : -1; out.push(cut < 0 ? { x, th: themes[j] } : { x: x.slice(0, cut), by: x.slice(cut + 1), th: themes[j] }); }); }
   if (pools.size > 80) pools.clear(); pools.set(k, out); return out;
 }
 const at = (P, i) => P[(i % P.length + P.length) % P.length];
@@ -213,12 +214,49 @@ function kepoPot(t, who) {
   qs.forEach((q, qi) => t.ids.forEach(id => all.push({ qi, id })));
   return shuffled(all, rngOf(t.key + "|pot")).filter(p => inn.has(p.id));
 }
-/* Heads up: the words for one turn. Every player's every turn gets its own stretch of the line, so turns don't share words
-   until the themes run out. A turn that needs more than its stretch simply carries on into the next one. */
-function headsWords(t, playerIdx, turnNo, count = TURN_WORDS) {
-  const d = decksOf(t), first = d.s + (playerIdx + t.ids.length * turnNo) * TURN_WORDS, out = [];
-  for (let j = 0; j < count; j++) out.push(at(d.P, first + j));
+/* Heads up: the words for one turn. Each chosen theme is a line of its own, and the themes take turns giving a word, so a
+   long theme (the songs) never crowds out a short one. Every player's every turn gets its own stretch, shuffled by the
+   seed, and turns don't share words until a theme runs out. */
+const lanes = new Map();
+function lanesOf(themes) {
+  const k = themes.join("."); if (lanes.has(k)) return lanes.get(k);
+  const P = pool("heads", themes), v = themes.map(ti => P.filter(c => c.th === ti).map(c => ({ ...c, h: wordKey(c) }))).filter(l => l.length);
+  if (lanes.size > 40) lanes.clear(); lanes.set(k, v); return v;
+}
+/* how a word is remembered: a short print of the word and the line above it, so the drink Espresso isn't the song */
+const wordKey = c => hashOf(c.by ? c.x + "|" + c.by : c.x);
+const slot = (L, i) => { const l = L[i % L.length]; return l[Math.floor(i / L.length) % l.length]; };
+const turnStart = (t, playerIdx, turnNo) => (t.seed + playerIdx + t.ids.length * turnNo) * TURN_WORDS;
+function headsWords(t, playerIdx, turnNo) {
+  const L = lanesOf(t.themes), first = turnStart(t, playerIdx, turnNo);
+  return shuffled(Array.from({ length: TURN_WORDS }, (_, j) => slot(L, first + j)), rngOf(`${t.key}|heads|${playerIdx}|${turnNo}`));
+}
+/* The words for one turn, given what the group has already had today (`shown`: the word keys in the order they came up).
+   A word comes up at most twice in a day. New words go first; then the ones seen once, longest ago first. When the
+   chosen themes can't fill the turn any more, the other themes help out; those words are marked `extra`. */
+const WORD_CAP = 2, TURN_MAX = 60;
+function headsTurn(t, playerIdx, turnNo, shown, count = TURN_MAX) {
+  const times = new Map(), last = new Map(); (shown || []).forEach((h, i) => { times.set(h, (times.get(h) || 0) + 1); last.set(h, i); });
+  const first = turnStart(t, playerIdx, turnNo), took = new Set(), out = [];
+  const take = (L, start, extra) => {
+    const again = [], round = L.length * Math.max(...L.map(l => l.length));
+    for (let i = 0; i < round && out.length < count; i++) {
+      const c = i < start.length ? start[i] : slot(L, first + i), n = times.get(c.h) || 0;
+      if (took.has(c.h)) continue; took.add(c.h);
+      if (!n) out.push(extra ? { ...c, extra: true } : c); else if (n < WORD_CAP) again.push(c);
+    }
+    again.sort((a, b) => last.get(a.h) - last.get(b.h)); /* only needed once the new words have run out */
+    for (const c of again) if (out.length < count) out.push(extra ? { ...c, extra: true } : c);
+  };
+  take(lanesOf(t.themes), headsWords(t, playerIdx, turnNo), false);
+  const rest = allThemes("heads").filter(i => !t.themes.includes(i));
+  if (out.length < count && rest.length) take(lanesOf(rest), [], true);
   return out;
+}
+/* how many times the chosen themes can still give a word today */
+function headsLeft(t, shown) {
+  const times = new Map(); (shown || []).forEach(h => times.set(h, (times.get(h) || 0) + 1));
+  return lanesOf(t.themes).flat().reduce((n, c) => n + Math.max(0, WORD_CAP - (times.get(c.h) || 0)), 0);
 }
 /* who a card is about. Each time round the table everybody is {a} once, and never on their own turn; the next time round
    they get a different friend. So over a few rounds everyone has asked about everyone, and nobody is left out. */
@@ -449,7 +487,7 @@ function doodleSee(c, s) {
 }
 
 const Engine = { ORDER, PHONE, VER, SEEDS, OPTS, DEF, LEN, MINP, MAXP, TURN_WORDS, rngOf, shuffled, hashOf, choose, rankThemes, unrankThemes, packOpts, unpackOpts, optRadix,
-  makeRoster, makeTable, encode, decode, fmtCode, MAPS, bumped, mergeState, pool, turnOrder, turnOf, impDeal, wolfDeal, plan, nextTable, spare, kepoPot, headsWords, aboutOf, fill, preview, pickSeed, themeLabel, impPoints, themesOf,
+  makeRoster, makeTable, encode, decode, fmtCode, MAPS, bumped, mergeState, pool, turnOrder, turnOf, impDeal, wolfDeal, plan, nextTable, spare, kepoPot, headsWords, headsTurn, headsLeft, wordKey, WORD_CAP, aboutOf, fill, preview, pickSeed, themeLabel, impPoints, themesOf,
   text, DICE, diceRoll, diceHits, diceBeats, diceGame, TWEEN_BANDS, tweenPts, tweenTarget, tweenGame, sameAnswer, fibTidy, fibGame, INK_MAX, packInk, unpackInk, inkOk, doodleGame, doodleSee };
 if (typeof module !== "undefined" && module.exports) module.exports = Engine;
 root.NGENG_ENGINE = Engine;
@@ -564,6 +602,41 @@ function markSeen(g, texts, key) {
   const s = seenAll(); s.g[g] = s.g[g] || {};
   for (const x of texts) if (x) s.g[g][E.hashOf(x)] = ++s.n;
   store.set("seen", s);
+}
+/* ---------- the words Heads up has shown today ----------
+   Every phone keeps a record of its own turns: when, and each word with + (got it), - (passed) or . (time ran out on it).
+   It lives in the shared sheet as "games/w-<a number for this phone>", one row per phone, so no phone ever writes over
+   another. Together the rows say which words the group has had today, whoever held the phone. A game night runs past
+   midnight, so a day ends at six in the morning. A week of turns is kept: it shows which songs people know. */
+const DAY_ENDS = 6, WEEK = 7 * 864e5, TURNS_KEPT = 120;
+const dayStart = (at = now()) => { const d = new Date(at - DAY_ENDS * 36e5); d.setHours(DAY_ENDS, 0, 0, 0); return +d; };
+const myWords = () => { const w = store.get("words", null); return w && w.id && Array.isArray(w.t) ? w : { id: "w-" + Math.random().toString(36).slice(2, 8), at: 0, t: [] }; };
+/* the keys of all words shown since the day began, in the order they came up */
+function shownToday() {
+  const mine = myWords(), from = dayStart(), turns = [];
+  const add = r => { for (const x of Array.isArray(r.t) ? r.t : []) if (Array.isArray(x) && x[0] >= from && typeof x[1] === "string") turns.push(x); };
+  add(mine); for (const r of H.log() || []) if (r && typeof r.id === "string" && r.id.slice(0, 2) === "w-" && r.id !== mine.id) add(r);
+  return turns.sort((a, b) => a[0] - b[0]).flatMap(x => x[1].match(/[0-9a-z]+(?=[+.-])/g) || []);
+}
+/* write down the turn that is being played, after every word: a phone that dies halfway still remembers */
+function noteWords() {
+  if (!HU || !HU.at) return;
+  const w = myWords(), t = w.t.filter(x => x[0] !== HU.at && x[0] > now() - WEEK).slice(1 - TURNS_KEPT);
+  const on = HU.words[HU.k] && !HU.flash ? [HU.words[HU.k].h + "."] : [];
+  t.push([HU.at, HU.log.concat(on).join("")]);
+  store.set("words", { id: w.id, at: now(), t });
+}
+/* bring this phone's row in the sheet up to date. A save that got lost is sent again, less and less often. */
+let wordsT = 0, wordsNext = 0, wordsLost = 0;
+function shareWords() {
+  clearTimeout(wordsT);
+  if (!H.synced() || !H.putRow || (HU && HU.state === "run")) return;
+  const w = myWords(), log = H.log() || [], row = log.find(r => r && r.id === w.id);
+  if (!w.at || w.at < now() - WEEK || (row && row.at === w.at)) return;
+  if (now() < wordsNext) { wordsT = setTimeout(shareWords, wordsNext - now() + 50); return; }
+  wordsNext = now() + 8000 * 2 ** Math.min(4, wordsLost);
+  H.putRow(w.id, { t: w.t, at: w.at }).then(() => { wordsLost = 0; wordsNext = 0; shareWords(); }, () => { wordsLost++; wordsT = setTimeout(shareWords, 8000); });
+  log.filter(r => r && /^w-/.test(r.id) && r.id !== w.id && !(r.at > now() - WEEK - 864e5)).slice(0, 2).forEach(r => H.dropLog(r.id)); /* phones that stopped playing */
 }
 /* every card of the chosen themes, for counting */
 function cardsIn(g, themes) {
@@ -1211,9 +1284,10 @@ PLAY.heads = t => {
   const sc = st.sc || {}, turns = id => (sc[id] || []).length, total = id => (sc[id] || []).reduce((a, b) => a + (+b || 0), 0), ord = E.turnOrder(t), played = ord.some(turns);
   if (st.fin) { const rows = ranked(Object.fromEntries(t.ids.map(id => [id, total(id)]))), tops = topOf(rows);
     return { main: `<div class="gcard" data-key="heads-end"><div class="k">Final scores</div>${tops.length ? `${faces(tops)}<div class="big">${esc(listNames(tops))} ${tops.length > 1 ? "share the win" : "wins"} with ${plural(rows[0][1], "word")}</div>` : `<div class="big">Not a single word. Impressive, in a way.</div>`}</div>${board("Words guessed", rows)}`, foot: nextFoot("Play again · new words ›") }; }
+  const dry = E.headsLeft(t, shownToday()) < 20 ? `<p class="gnote">${t.themes.length > 1 ? "Most words in these themes have" : `Most words in ${esc(E.themeLabel(t))} have`} come up twice today, so other themes will help out.</p>` : "";
   const least = Math.min(...ord.map(turns)), next = ui.hu && t.ids.includes(ui.hu) ? ui.hu : ord.find(id => turns(id) === least);
   return { main: `<div class="gcard" data-key="heads-${esc(next)}-${turns(next)}"><div class="k">Next up</div>${dot(next, 64)}<div class="big">${esc(nameOf(next))}</div>
-     <p>${t.opts.act ? "Only you look at the screen. Act the word out without a sound, and tap when they get it." : "Hold the phone on your forehead, screen towards your friends. Tilt it down when you get the word, up to pass."}</p></div>
+     <p>${t.opts.act ? "Only you look at the screen. Act the word out without a sound, and tap when they get it." : "Hold the phone on your forehead, screen towards your friends. Tilt it down when you get the word, up to pass."}</p></div>${dry}
     <div class="glist">${ord.map(id => `<button class="grow" data-a="huPick" data-v="${esc(id)}" aria-pressed="${id === next}">${dot(id, 30)}<b>${esc(nameOf(id))}</b><span>${turns(id) ? plural(turns(id), "turn") : "not yet"}</span><i>${total(id)}</i></button>`).join("")}</div>`,
     foot: btn("huGo", `Start ${esc(nameOf(next))}’s turn · ${E.LEN.heads[t.opts.sec]} seconds`, "", next) + (played ? btn("fin", "Finish and crown the winner", "alt sm") : "") };
 };
@@ -1221,24 +1295,26 @@ ACT.huPick = id => { ui.hu = id; render(); };
 ACT.huGo = id => {
   const t = cur.t, idx = t.ids.indexOf(id); if (idx < 0) return;
   const D = window.DeviceOrientationEvent; if (!t.opts.act && D && typeof D.requestPermission === "function") D.requestPermission().catch(() => {}); /* iPhones ask before they share the tilt */
-  HU = { id, words: E.headsWords(t, idx, ((st.sc || {})[id] || []).length, E.TURN_WORDS * 4), k: 0, got: [], miss: [], secs: E.LEN.heads[t.opts.sec], state: "ready", n: 3, armed: false, act: !!t.opts.act, flash: "", t0: now() };
+  ui.peeked = true; /* a turn has begun: this table stays, even if somebody else started one at the same moment */
+  if (H.refresh) Promise.resolve(H.refresh()).catch(() => {}); /* the words are picked when the countdown ends, so a turn that just finished on another phone counts too */
+  HU = { id, turn: [idx, ((st.sc || {})[id] || []).length], words: [], k: 0, got: [], miss: [], log: [], at: 0, secs: E.LEN.heads[t.opts.sec], state: "ready", n: 3, armed: false, act: !!t.opts.act, flash: "", t0: now() };
   openOver(); huDraw(); HU.tm = setInterval(huTick, 200);
   if (!HU.act) addEventListener("deviceorientation", huTilt);
 };
 function huTick() {
   if (!HU) return;
-  if (HU.state === "ready") { const n = 3 - Math.floor((now() - HU.t0) / 1000); if (n <= 0) { HU.state = "run"; HU.end = now() + HU.secs * 1000; huDraw(); } else if (n !== HU.n) { HU.n = n; huDraw(); } }
+  if (HU.state === "ready") { const n = 3 - Math.floor((now() - HU.t0) / 1000); if (n <= 0) { HU.words = E.headsTurn(cur.t, ...HU.turn, shownToday()); HU.state = "run"; HU.at = now(); HU.end = HU.at + HU.secs * 1000; noteWords(); huDraw(); } else if (n !== HU.n) { HU.n = n; huDraw(); } }
   else if (HU.state === "run") { const left = Math.max(0, Math.ceil((HU.end - now()) / 1000)), el = document.getElementById("huT"); if (el) { el.textContent = left; el.classList.toggle("hot", left <= 5); } if (!left) huStop(); }
 }
 function huMark(ok) {
   if (!HU || HU.state !== "run" || HU.flash) return; const w = HU.words[HU.k]; if (!w) return huStop();
-  (ok ? HU.got : HU.miss).push(w.x); HU.k++; HU.flash = ok ? "ok" : "no"; if (navigator.vibrate) navigator.vibrate(ok ? 70 : [30, 50, 30]);
-  huDraw(); HU.ft = setTimeout(() => { if (!HU) return; HU.flash = ""; if (HU.k >= HU.words.length) huStop(); else huDraw(); }, 420);
+  (ok ? HU.got : HU.miss).push(w); HU.log.push(w.h + (ok ? "+" : "-")); HU.k++; HU.flash = ok ? "ok" : "no"; noteWords(); if (navigator.vibrate) navigator.vibrate(ok ? 70 : [30, 50, 30]);
+  huDraw(); HU.ft = setTimeout(() => { if (!HU) return; HU.flash = ""; if (HU.k >= HU.words.length) huStop(); else { noteWords(); huDraw(); } }, 420);
 }
 function huStop() {
-  if (!HU || HU.state === "done") return; HU.state = "done"; HU.flash = ""; clearInterval(HU.tm); clearTimeout(HU.ft); removeEventListener("deviceorientation", huTilt);
+  if (!HU || HU.state === "done") return; const last = HU.flash ? null : HU.words[HU.k]; HU.state = "done"; HU.flash = ""; clearInterval(HU.tm); clearTimeout(HU.ft); removeEventListener("deviceorientation", huTilt);
   if (navigator.vibrate) navigator.vibrate([160, 90, 160]);
-  markSeen("heads", HU.got.concat(HU.miss)); huDraw();
+  markSeen("heads", HU.got.concat(HU.miss, last || []).map(w => w.x)); shareWords(); huDraw();
 }
 /* how far the screen faces the sky: 1 flat on its back, 0 upright, -1 face down. On a forehead, a nod is "got it" and a look up is "pass". */
 function huTilt(e) {
@@ -1255,9 +1331,9 @@ function huDraw() {
   let h;
   if (HU.state === "ready") h = `${quit}<div class="hu-in"><span class="hu-top"><span>${esc(nameOf(HU.id))}</span></span><div class="hu-word">${HU.n}</div><span class="hu-sub">${HU.act ? "Get ready to act" : "Phone on your forehead, screen out"}</span></div>`;
   else if (HU.state === "run") { const w = HU.words[HU.k] || { x: "" };
-    h = `${quit}<div class="hu-in"><span class="hu-top"><b id="huT">${Math.max(0, Math.ceil((HU.end - now()) / 1000))}</b><span>${HU.got.length} right</span></span><div class="hu-word${w.x.length > 13 ? " long" : ""}">${HU.flash ? (HU.flash === "ok" ? "✓" : "Pass") : esc(w.x)}</div><div class="hu-btns"><button data-a="huNo">Pass</button><button data-a="huOk">Got it ✓</button></div></div>`; }
+    h = `${quit}<div class="hu-in"><span class="hu-top"><b id="huT">${Math.max(0, Math.ceil((HU.end - now()) / 1000))}</b><span>${HU.got.length} right</span></span><div class="hu-mid">${HU.flash ? `<div class="hu-word">${HU.flash === "ok" ? "✓" : "Pass"}</div>` : `${w.by ? `<div class="hu-by">${esc(w.by)}</div>` : ""}<div class="hu-word${w.x.length > 13 ? " long" : ""}">${esc(w.x)}</div>`}</div><div class="hu-btns"><button data-a="huNo">Pass</button><button data-a="huOk">Got it ✓</button></div></div>`; }
   else h = `<div class="hu-in"><span class="hu-top"><span>Time!</span></span><div class="hu-word">${HU.got.length}</div><span class="hu-sub">${esc(nameOf(HU.id))} got ${plural(HU.got.length, "word")}</span>
-    <div class="hu-list">${HU.got.map(x => `<span class="ok">✓ ${esc(x)}</span>`).join("")}${HU.miss.map(x => `<span>${esc(x)}</span>`).join("")}</div><div class="hu-btns one"><button data-a="huDone">Save the score</button></div></div>`;
+    <div class="hu-list">${HU.got.map(w => `<span class="ok">✓ ${esc(w.x)}</span>`).join("")}${HU.miss.map(w => `<span>${esc(w.x)}</span>`).join("")}</div><div class="hu-btns one"><button data-a="huDone">Save the score</button></div></div>`;
   paint($over, h);
 }
 ACT.huOk = () => huMark(true);
@@ -1740,7 +1816,7 @@ function padUp(e) {
 function openOver() { $over.hidden = false; $over._h = ""; awake(); }
 function closeOver() {
   if (!$over) return;
-  if (HU) { clearInterval(HU.tm); clearTimeout(HU.ft); removeEventListener("deviceorientation", huTilt); HU = null; }
+  if (HU) { if (HU.state === "run") { HU.state = "done"; shareWords(); } clearInterval(HU.tm); clearTimeout(HU.ft); removeEventListener("deviceorientation", huTilt); HU = null; }
   if (W) { clearTimeout(W.vt); clearTimeout(W.wt); try { speechSynthesis.cancel(); } catch (e) {} W = null; }
   $over.hidden = true; $over._h = ""; $over.innerHTML = ""; awake();
 }
@@ -1772,6 +1848,6 @@ function route(s) {
   sub = s; lastTouch = now(); render();
 }
 function hidden() { if (!H) return; onGames = false; closeOver(); render(); }
-function changed() { if (!H) return; if (!cur && wantBack) restore(); syncIn(); tend(); render(); }
+function changed() { if (!H) return; if (!cur && wantBack) restore(); syncIn(); tend(); shareWords(); render(); }
 root.Games = { mount, route, hidden, changed, live: () => !!cur };
 })(typeof window === "undefined" ? globalThis : window);

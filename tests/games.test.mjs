@@ -17,7 +17,7 @@ const some = (a, n) => E.shuffled(a, rnd).slice(0, n);
 const cardsOf = t => t.c || (t.truth ? [...t.truth, ...t.dare] : t.l ? t.l.flat() : []);
 
 test("every theme is complete and big enough", () => {
-  const need = { imp: 24, likely: 28, kepo: 12, heads: 36 };
+  const need = { imp: 24, likely: 28, kepo: 12, heads: 140 };
   for (const [g, themes] of Object.entries(D.games)) {
     assert.equal(new Set(themes.map(t => t.id)).size, themes.length, g + ": theme ids repeat");
     for (const t of themes) {
@@ -42,8 +42,9 @@ test("no card repeats inside a theme, and nothing is too long for a phone", () =
   const max = { imp: 52, likely: 72, tod: 92, deep: 84, kepo: 60, heads: 34, dice: 0, tween: 46, fib: 116, doodle: 28 };
   for (const [g, themes] of Object.entries(D.games)) for (const t of themes) {
     const seen = new Set();
-    for (const c of cardsOf(t)) {
-      const k = c.toLowerCase();
+    for (const card of cardsOf(t)) {
+      const [c, by] = g === "heads" ? card.split("|") : [card], k = c.toLowerCase(); /* a Heads up word may carry a line above it */
+      if (by !== undefined) assert.ok(by && by.length <= 34 && by === by.trim(), `${g}/${t.id}: "${card}"`);
       assert.ok(!seen.has(k), `${g}/${t.id}: "${c}" is there twice`); seen.add(k);
       assert.ok(c.length <= max[g], `${g}/${t.id}: "${c}" is ${c.length} long`);
       assert.ok(!/\{(?![ab]\})/.test(c), `${g}/${t.id}: "${c}" has a name slot that isn't {a} or {b}`);
@@ -218,6 +219,46 @@ test("heads up: turns don't share words", () => {
   const t = E.makeTable({ game: "heads", ids: CREW, opts: {}, themes: [], seed: 77 }, R0), all = [];
   for (let turn = 0; turn < 3; turn++) for (let p = 0; p < 5; p++) all.push(...E.headsWords(t, p, turn).map(c => c.x));
   assert.equal(all.length, 15 * E.TURN_WORDS); assert.equal(new Set(all).size, all.length);
+});
+
+test("heads up: every song says who sings it", () => {
+  const songs = D.games.heads.find(t => t.id === "song").c;
+  assert.ok(songs.length >= 400, songs.length + " songs");
+  for (const s of songs) assert.equal(s.split("|").length, 2, s);
+  const t = E.makeTable({ game: "heads", ids: CREW, opts: {}, themes: [D.games.heads.findIndex(x => x.id === "song")], seed: 3 }, R0);
+  for (const w of E.headsWords(t, 0, 0)) assert.ok(w.x && w.by && !w.x.includes("|"));
+});
+
+test("heads up: the songs don't crowd out the other themes in a mix", () => {
+  for (let seed = 0; seed < 1024; seed += 31) {
+    const t = E.makeTable({ game: "heads", ids: CREW, opts: {}, themes: [], seed }, R0), per = {};
+    for (let p = 0; p < 5; p++) for (const w of E.headsWords(t, p, 1)) per[w.th] = (per[w.th] || 0) + 1;
+    assert.equal(Object.keys(per).length, D.games.heads.length); assert.ok(Math.max(...Object.values(per)) <= 6, `seed ${seed}`);
+  }
+});
+
+test("heads up: no word comes up more than twice in a day, over any rounds, themes and phones", () => {
+  const song = D.games.heads.findIndex(x => x.id === "song"), sets = [[song], [1], [1, song], []], shown = [], count = new Map();
+  for (let turn = 0; turn < 120; turn++) {
+    const t = E.makeTable({ game: "heads", ids: CREW.slice(0, 2 + turn % 4), opts: {}, themes: sets[Math.floor(turn / 30)], seed: Math.floor(rnd() * 1024) }, R0);
+    const words = E.headsTurn(t, turn % t.ids.length, turn % 3, shown), n = 8 + turn % 14;
+    assert.ok(words.length >= 45, `turn ${turn}: only ${words.length} words`); assert.equal(new Set(words.map(w => w.h)).size, words.length, "a word came up twice in one turn");
+    const used = words.slice(0, n);
+    if (turn < 27) used.forEach(w => assert.ok(!count.has(w.h), `turn ${turn}: "${w.x}" came back while there were new songs`));
+    used.forEach(w => { count.set(w.h, (count.get(w.h) || 0) + 1); shown.push(w.h); assert.ok(count.get(w.h) <= 2, `turn ${turn}: "${w.x}" a third time`); });
+    if (turn < 30) assert.ok(used.every(w => w.th === song), "a playlist this long needs no help on one night");
+  }
+  assert.ok(shown.length > 1700); /* 120 turns is far more than one night */
+});
+
+test("heads up: when a theme is used up, the other themes help out, and the oldest words come back first", () => {
+  const animals = 1, ids = CREW.slice(0, 2), t = E.makeTable({ game: "heads", ids, opts: {}, themes: [animals], seed: 9 }, R0);
+  const all = E.pool("heads", [animals]).map(E.wordKey), size = all.length; assert.ok(size > 100);
+  assert.equal(E.headsLeft(t, []), size * 2); assert.equal(E.headsLeft(t, all), size); assert.equal(E.headsLeft(t, all.concat(all)), 0);
+  const again = E.headsTurn(t, 1, 0, all); /* every word has been seen once */
+  assert.deepEqual(again.map(w => w.h), all.slice(0, again.length)); assert.ok(again.every(w => !w.extra));
+  const end = E.headsTurn(t, 1, 1, all.concat(all.slice(5))); /* five words are left */
+  assert.deepEqual(end.slice(0, 5).map(w => w.h), all.slice(0, 5)); assert.equal(end.length, 60); assert.ok(end.slice(5).every(w => w.extra && w.th !== animals));
 });
 
 test("names fill in, and never the person whose turn it is", () => {

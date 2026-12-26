@@ -4,6 +4,7 @@
    Adding to it
    - One card per line. Word pairs are written "One|Other"; the two should be close enough to argue about.
    - {a} and {b} become the names of other people at the table, so a card can be about someone who is really there.
+   - In Heads up a word can carry a small line above it: "Title|Singer". The songs use it for the singer, and other themes where a word alone could mean two things.
    - The phone games (near the end of this file) have their own shapes: In between is "One end|Other end", Fib or fact is
      "Question|True answer" and has to be true, Doodle chain is a list of things to draw. Liar's dice has no cards.
    - A new theme needs id, e (emoji), n (name), d (a few words about what's inside), and its cards. Add it to the END of its
@@ -2071,23 +2072,467 @@ What I'd call this trip if it were a film`) }
 
 /* ================= HEADS UP / CHARADES: words ================= */
 const heads = [
-{ id: "act", g: "Anyone can play", e: "🎭", n: "Act it out", d: "Parking, onions, IKEA", c: W(`Ice skating, Taking a selfie, Hailing a taxi, Getting lost, Missing the train, Climbing a hill, Wrapping a present, Eating something spicy, Falling asleep in a lecture, Assembling IKEA furniture, Walking a huge dog, Threading a needle, Getting stuck in a lift, Brushing your teeth, Catching a mosquito, Being a statue, Parking a car, Losing your phone, Cutting onions, Walking on a tightrope, Giving a speech, Doing a magic trick, Waking up late, Trying on shoes, Waiting for a bus, Opening a jar, Stepping on Lego, Playing the violin, Feeding a baby, Fighting with an umbrella, Being a mime, Walking in high heels, Eating noodles, Playing badminton, Riding a horse, Washing a window, Ironing a shirt, Escaping a bee, Squeezing into a full train, Dancing at a wedding, Carrying hot soup, Sneaking in late`) },
-{ id: "animal", g: "Anyone can play", e: "🦁", n: "Animals", d: "Penguins, sloths, geese", c: W(`Penguin, Flamingo, Crocodile, Kangaroo, Octopus, Sloth, Peacock, Hamster, Giraffe, Bat, Snail, Elephant, Owl, Crab, Squirrel, Gorilla, Jellyfish, Swan, Chameleon, Goat, Shark, Butterfly, Camel, Hedgehog, Rooster, Wolf, Frog, Ostrich, Highland cow, Komodo dragon, Orangutan, Mosquito, Dolphin, Skunk, Capybara, Tiger, Turtle, Woodpecker, Kitten, Lobster, Goose, Unicorn`) },
-{ id: "food", g: "Anyone can play", e: "🍜", n: "Food and drink", d: "Durian, popcorn, boba", c: W(`Ramen, Spaghetti, Croissant, Popcorn, Watermelon, Sushi, Hot dog, Bubble tea, Durian, Ice cream, Fried egg, Burger, Chopsticks, Birthday cake, Chilli, Coconut, Pizza, Boiling soup, Sandwich, Avocado toast, Cheese, Fish and chips, Candyfloss, Rice cooker, Barbecue, Banana, Garlic, Toast, Lollipop, Pancake, Espresso, Lemon, Fondue, Kebab, Honey, Dumpling, Buffet, Sambal, Chewing gum, Meatball`) },
-{ id: "job", g: "Anyone can play", e: "👩‍🚒", n: "Jobs", d: "Judge, DJ, zookeeper", c: W(`Astronaut, Firefighter, Dentist, Magician, Chef, Ballet dancer, Pilot, Security guard, Hairdresser, Plumber, Judge, Detective, Florist, Barista, Football referee, Lifeguard, Painter, Photographer, Nurse, Architect, Taxi driver, Farmer, Tailor, Flight attendant, DJ, Tour guide, Librarian, Weather presenter, Baker, Postal worker, Zookeeper, Stand-up comedian, Sculptor, Cleaner, Spy, Wedding singer, Street vendor, Lecturer, Vet, Traffic warden`) },
-{ id: "house", g: "Anyone can play", e: "🛋️", n: "Things at home", d: "Plunger, kettle, duvet", c: W(`Toothbrush, Kettle, Umbrella, Pillow, Vacuum cleaner, Mirror, Alarm clock, Hairdryer, Scissors, Candle, Toilet paper, Sofa, Fridge, Light bulb, Ladder, Blanket, Remote control, Frying pan, Doorbell, Washing machine, Bathtub, Curtains, Iron, Rubbish bin, Coat hanger, Shower, Tin opener, Headphones, Rug, Drawer, Broom, Teapot, Plug, Jigsaw puzzle, Plunger, Nail clippers, Extension lead, Duvet, Keys, Sticky tape`) },
-{ id: "sport", g: "Anyone can play", e: "⚽", n: "Sport and hobbies", d: "Sumo, knitting, darts", c: W(`Badminton, Football, Sumo wrestling, Yoga, Fishing, Boxing, Ballet, Skateboarding, Surfing, Weightlifting, Basketball, Karate, Bowling, Archery, Golf, Fencing, Synchronised swimming, Tug of war, Knitting, Gardening, Birdwatching, Chess, Karaoke, Photography, Camping, Rock climbing, Table tennis, Rowing, Gymnastics, Horse riding, Painting, Baking, Cycling, Darts, Volleyball, Hula hoop, Skipping rope, Video games, Reading, Origami`) },
-{ id: "mood", g: "Anyone can play", e: "😱", n: "Feelings", d: "Smug, homesick, mager", c: W(`Jealous, Embarrassed, Homesick, Terrified, In love, Bored, Suspicious, Proud, Sleepy, Furious, Shy, Confused, Hungry, Guilty, Excited, Grumpy, Relieved, Disgusted, Nostalgic, Nervous, Lonely, Surprised, Smug, Heartbroken, Awkward, Dizzy, Impatient, Brave, Freezing, Ticklish, Dramatic, Baper, Mager, Gemas, Kepo, Galau, Starstruck, Seasick, Relaxed, Hopeful`) },
-{ id: "film", g: "Pop", e: "🎬", n: "Films and series", d: "Shrek, AADC, Bridgerton", c: W(`Titanic, Frozen, Spider-Man, Mamma Mia!, Shrek, Harry Potter, Twilight, Home Alone, The Lion King, Barbie, Avengers, Toy Story, Parasite, Jaws, Jurassic Park, Finding Nemo, The Matrix, Star Wars, Paddington, Squid Game, Stranger Things, Friends, Mr Bean, Ada Apa dengan Cinta?, Laskar Pelangi, The Raid, Pengabdi Setan, Inception, Mission: Impossible, Dune, Ratatouille, The Grinch, Elf, Pirates of the Caribbean, Kung Fu Panda, Inside Out, Wicked, Love Actually, Bridgerton, Crash Landing on You, James Bond, E.T.`) },
-{ id: "song", g: "Pop", e: "🎤", n: "Songs to hum", d: "ABBA, Adele, Kopi Dangdut", c: W(`Bohemian Rhapsody, Despacito, Dancing Queen, Happy Birthday, Jingle Bells, Let It Go, Shape of You, Rolling in the Deep, Yellow, Gangnam Style, Dynamite, All I Want for Christmas Is You, Last Christmas, Hey Jude, Billie Jean, Shake It Off, Someone Like You, Bad Guy, Baby Shark, My Heart Will Go On, We Will Rock You, Uptown Funk, As It Was, APT., Indonesia Raya, Kopi Dangdut, Bengawan Solo, Balonku, Naik Delman, Pelangi-Pelangi, Sewu Kuto, I Will Always Love You, Wonderwall, YMCA, Macarena, Auld Lang Syne, Waka Waka, Fix You, Viva la Vida, Potong Bebek Angsa`) },
-{ id: "star", g: "Pop", e: "🌟", n: "Famous people", d: "Beyoncé, Habibie, Ramsay", c: W(`Albert Einstein, Beyoncé, Cristiano Ronaldo, Taylor Swift, Charlie Chaplin, Leonardo da Vinci, Cleopatra, David Beckham, Michael Jackson, Lady Gaga, Elvis Presley, William Shakespeare, The Rock, Jackie Chan, Lionel Messi, Adele, King Charles, Queen Elizabeth, B. J. Habibie, Kartini, Soekarno, Raisa, Agnez Mo, Iko Uwais, Raditya Dika, Najwa Shihab, Rhoma Irama, Gordon Ramsay, Oprah Winfrey, Frida Kahlo, Pablo Picasso, Harry Styles, Rihanna, Usain Bolt, Serena Williams, Marilyn Monroe, Emma Watson, Keanu Reeves, Zaha Hadid, Bruce Lee, Vincent van Gogh, Nelson Mandela`) },
-{ id: "hero", g: "Pop", e: "🦸", n: "Characters", d: "Yoda, Doraemon, Dracula", c: W(`Superman, Cinderella, Batman, Pikachu, Mickey Mouse, Snow White, Dracula, Frankenstein's monster, Sherlock Holmes, Peter Pan, Doraemon, SpongeBob, Winnie-the-Pooh, Hello Kitty, Super Mario, Darth Vader, Elsa, The Hulk, Wonder Woman, Naruto, Robin Hood, Pinocchio, Gollum, Yoda, The Joker, Gatotkaca, Malin Kundang, Si Kancil, Sonic, Aladdin, Rapunzel, Captain America, Bugs Bunny, The Little Mermaid, Zombie, Wednesday Addams, Homer Simpson, Tooth fairy, Totoro, Willy Wonka`) },
-{ id: "world", g: "Pop", e: "🌍", n: "Places", d: "Egypt, Venice, the Moon", c: W(`Paris, Egypt, Japan, New York, Antarctica, Venice, Bali, Australia, The Great Wall of China, Mount Everest, The Moon, Brazil, Dubai, Eiffel Tower, Statue of Liberty, Taj Mahal, Niagara Falls, Amsterdam, Hawaii, Sahara Desert, Mexico, Iceland, India, Leaning Tower of Pisa, Hollywood, Istanbul, Hong Kong, Switzerland, Borobudur, Jakarta, Yogyakarta, Singapore, Stonehenge, Machu Picchu, Las Vegas, Bermuda Triangle, North Pole, Amazon rainforest, Spain, Scotland`) },
-{ id: "london", g: "Our world", e: "☂️", n: "London", d: "Night bus, Pret, pigeons", c: W(`Big Ben, Oyster card, Double-decker bus, Mind the gap, London Eye, Buckingham Palace, Tower Bridge, Platform 9¾, The Shard, Black cab, Winter Wonderland, Camden Market, Night bus, Pret, Meal deal, Fox in the garden, Lime bike, Rush hour, Afternoon tea, King's Guard, Abbey Road, Paddington Bear, Hyde Park, Harrods, Sherlock Holmes, Wembley, Busker, Pigeon, Escalator, River Thames, Estate agent, Primark, West End musical, Phone box, Heathrow, Notting Hill, Queueing, Greggs, Sky Garden, Mouse on the Tube`) },
-{ id: "nusa", g: "Our world", e: "🇮🇩", n: "Nusantara", d: "Pocong, angkot, tahu bulat", c: W(`Ojek, Rendang, Bakso, Dangdut, Batik, Angklung, Mudik, Becak, Sambal, Warung, Kerupuk, Pocong, Sinetron, Gamelan, Kopi tubruk, Komodo, Borobudur, Nasi Padang, Wayang, Kuntilanak, Indomie, Tukang parkir, Panjat pinang, Kondangan, Arisan, Ondel-ondel, Monas, Angkot, Kerokan, Ketupat, Silat, Congklak, Martabak, Siskamling, Tahu bulat, Sate, Raja Ampat, Gobak sodor, Cicak, Tolak Angin, Upacara bendera, Layangan`) },
-{ id: "scot", g: "Our world", e: "🦄", n: "Scotland", d: "Kilts, Nessie, horizontal rain", c: W(`Bagpipes, Haggis, Kilt, Loch Ness Monster, Edinburgh Castle, Ghost tour, Highland cow, Ceilidh, Shortbread, Arthur's Seat, Tartan, Seagull, Unicorn, Irn-Bru, Traffic cone, Golf, Sheep, Hogmanay, Thistle, Caber toss, Cobblestones, Greyfriars Bobby, Porridge, Strong wind, Isle of Skye, Royal Mile, Sword, Knitting, Harry Potter, Braveheart, Deep-fried Mars bar, Puffin, Midges, Robert Burns, Glasgow Subway, Raincoat, Christmas market, Castle ghost, Auld Lang Syne, Sleeper train`) },
-{ id: "winter", g: "Our world", e: "❄️", n: "Christmas and winter", d: "Tinsel, icicles, countdowns", c: W(`Snowman, Santa Claus, Reindeer, Christmas tree, Snowball fight, Gingerbread man, Christmas cracker, Sledge, Ice skating, Hot chocolate, Fireplace, Advent calendar, Elf, Candy cane, Stocking, Turkey, Fairy lights, Secret Santa, Christmas jumper, Frosty windscreen, Scarf, Gloves, Avalanche, Penguin, Igloo, Skiing, Frozen pond, Carol singers, Wrapping paper, Angel, Boxing Day sale, New Year's resolution, Fireworks, Countdown, Hot water bottle, Shivering, Slipping on ice, Brussels sprouts, Tinsel, Icicle`) },
-{ id: "campus", g: "Our world", e: "🎓", n: "Campus and office", d: "Deadlines, printers, free pizza", c: W(`Deadline, PowerPoint, Group project, Professor, Library, Free pizza, Stapler, Whiteboard, Exam, Graduation, Coffee machine, Printer jam, Video call, Lecture, Plagiarism, Highlighter, Backpack, Sticky note, Office chair, Photocopier, Scholarship, Group photo, Lanyard, Presentation, Microscope, Keyboard, All-nighter, Bibliography, Dissertation, Boss, Intern, Fire drill, Locker, Detention, Calculator, Glue stick, School bus, Lost property, Essay, Canteen`) }
+{ id: "act", g: "Anyone can play", e: "🎭", n: "Act it out", d: "Parking, onions, IKEA", c: W(`Ice skating, Taking a selfie, Hailing a taxi, Getting lost, Missing the train, Climbing a hill, Wrapping a present, Eating something spicy, Falling asleep in a lecture, Assembling IKEA furniture, Walking a huge dog, Threading a needle, Getting stuck in a lift, Brushing your teeth, Catching a mosquito, Being a statue, Parking a car, Losing your phone, Cutting onions, Walking on a tightrope, Giving a speech, Doing a magic trick, Waking up late, Trying on shoes, Waiting for a bus, Opening a jar, Stepping on Lego, Playing the violin, Feeding a baby, Fighting with an umbrella, Being a mime, Walking in high heels, Eating noodles, Playing badminton, Riding a horse, Washing a window, Ironing a shirt, Escaping a bee, Squeezing into a full train, Dancing at a wedding, Carrying hot soup, Sneaking in late, Blowing out candles, Popping a balloon, Blowing bubbles, Flying a kite, Building a sandcastle, Rowing a boat, Swimming front crawl, Diving into a pool, Playing the drums, Playing the piano, Playing air guitar, Conducting an orchestra, Singing in the shower, Dancing the robot, Doing ballet, Lifting something heavy, Doing push-ups, Running a marathon, Scoring a goal, Taking a penalty, Playing golf, Throwing a bowling ball, Shooting an arrow, Fishing, Riding a motorbike, Learning to drive, Rolling a suitcase, Packing a full suitcase, Going through airport security, Sitting next to a snorer, Sneezing, Having hiccups, Yawning in a meeting, Snoring, Sleepwalking, Having a nightmare, Hitting snooze, Making the bed, Changing a duvet cover, Hoovering, Hanging up washing, Folding a fitted sheet, Doing the dishes, Unblocking a sink, Changing a light bulb, Hammering a nail, Painting a wall, Mowing the lawn, Watering plants, Digging a hole, Making a pizza, Flipping a pancake, Cracking an egg, Making sambal, Eating a melting ice cream, Drinking hot tea, Eating spaghetti, Peeling a banana, Burning your tongue, Chewing gum, Looking for your glasses, Taking a passport photo, Taking a group photo, Filming a TikTok, Typing very fast, Dropping your phone in the toilet, Walking against the wind, Walking on ice, Walking barefoot on hot sand, Stepping in chewing gum, Slipping on a banana skin, Carrying too many bags, Opening a door the wrong way, Getting your hair cut, Putting on mascara, Shaving, Putting in contact lenses, Tying a tie, Tying your shoelaces, Zipping up a tight jacket, Going to the dentist, Getting an injection, Taking a temperature, Rocking a baby to sleep, Changing a nappy, Playing hide and seek, Skipping with a rope, Pulling a rope in tug of war, Building a snowman, Throwing a snowball, Riding a rollercoaster, Watching a scary film, Crying at a sad film, Being a zombie, Being a robot, Being a superhero, Being a king or queen, Being a chicken, Directing traffic, Riding on an ojek, Bargaining at a market, Praying for no rain, Waving from a balcony, Proposing, Catching the bouquet, Blowing on hot soup, Trying to stay awake, Sneaking a snack at night, Hiding from someone you know`) },
+{ id: "animal", g: "Anyone can play", e: "🦁", n: "Animals", d: "Penguins, sloths, geese", c: W(`Penguin, Flamingo, Crocodile, Kangaroo, Octopus, Sloth, Peacock, Hamster, Giraffe, Bat, Snail, Elephant, Owl, Crab, Squirrel, Gorilla, Jellyfish, Swan, Chameleon, Goat, Shark, Butterfly, Camel, Hedgehog, Rooster, Wolf, Frog, Ostrich, Highland cow, Komodo dragon, Orangutan, Mosquito, Dolphin, Skunk, Capybara, Tiger, Turtle, Woodpecker, Kitten, Lobster, Goose, Unicorn, Lion, Cheetah, Leopard, Black panther, Hyena, Zebra, Rhinoceros, Hippopotamus, Warthog, Meerkat, Antelope, Buffalo, Bison, Moose, Reindeer, Deer, Fox, Raccoon, Red panda, Giant panda, Polar bear, Grizzly bear, Koala, Wombat, Tasmanian devil, Platypus, Wallaby, Anteater, Armadillo, Aardvark, Tapir, Porcupine, Beaver, Otter, Badger, Mole, Weasel, Ferret, Mongoose, Rabbit, Guinea pig, Mouse, Rat, Chipmunk, Chinchilla, Chimpanzee, Baboon, Proboscis monkey, Lemur, Gibbon, Tarsier, Slow loris, Javan rhino, Civet cat, Stray cat, Puppy, Poodle, Sausage dog, Husky, Bulldog, Chihuahua, Corgi, Dalmatian, Golden retriever, Pug, Greyhound, Police dog, Guide dog, Sheepdog, Sphynx cat, Persian cat, Dairy cow, Bull, Racehorse, Pony, Donkey, Sheep, Lamb, Pig, Piglet, Water buffalo, Llama, Alpaca, Yak, Hen, Chick, Duck, Duckling, Turkey, Pigeon, Seagull, Sparrow, Crow, Raven, Magpie, Robin, Parrot, Cockatoo, Canary, Toucan, Hummingbird, Kingfisher, Pelican, Stork, Heron, Eagle, Falcon, Vulture, Emu, Cassowary, Kiwi, Puffin, Albatross, Dodo, Bird of paradise, Swallow, Quail, Cobra, Python, Rattlesnake, Anaconda, Lizard, Gecko, Iguana, Alligator, Giant tortoise, Toad, Tadpole, Axolotl, Salamander, Goldfish, Koi carp, Fighting fish, Clownfish, Pufferfish, Piranha, Salmon, Tuna, Catfish, Electric eel, Swordfish, Seahorse, Stingray, Manta ray, Great white shark, Hammerhead shark, Whale shark, Blue whale, Killer whale, Humpback whale, Narwhal, Beluga whale, Walrus, Seal, Sea lion, Manatee, Squid, Starfish, Sea urchin, Coral, Clam, Oyster, Prawn, Hermit crab, Anglerfish, Ant, Bee, Bumblebee, Wasp, Housefly, Fruit fly, Firefly, Dragonfly, Grasshopper, Cricket, Praying mantis, Stick insect, Ladybird, Stag beetle, Dung beetle, Cockroach, Moth, Caterpillar, Silkworm, Spider, Tarantula, Scorpion, Centipede, Millipede, Earthworm, Leech, Slug, Termite, Flea, Head lice, Tyrannosaurus rex, Triceratops, Velociraptor, Pterodactyl, Woolly mammoth, Sabre-toothed tiger, Dragon, Phoenix, Pegasus, Loch Ness Monster, Bigfoot, Cicak, Mudskipper, Flying fish, Flying squirrel, Vampire bat, Snow leopard, Arctic fox, Mountain goat, Wild boar, Swarm of bees, Cuckoo, Nightingale, Dove, Bald eagle, Snowy owl, King penguin, Baby elephant, Mother kangaroo, Queen bee, Spider monkey, Lynx, Coyote, Dingo, Gazelle, Wildebeest, Okapi, Pangolin, Barnacle, Sea turtle, Krill, Sardines, Cod`) },
+{ id: "food", g: "Anyone can play", e: "🍜", n: "Food and drink", d: "Durian, popcorn, boba", c: W(`Ramen, Spaghetti, Croissant, Popcorn, Watermelon, Sushi, Hot dog, Bubble tea, Durian, Ice cream, Fried egg, Burger, Chopsticks, Birthday cake, Chilli, Coconut, Pizza, Boiling soup, Sandwich, Avocado toast, Cheese, Fish and chips, Candyfloss, Rice cooker, Barbecue, Banana, Garlic, Toast, Lollipop, Pancake, Espresso, Lemon, Fondue, Kebab, Honey, Dumpling, Buffet, Sambal, Chewing gum, Meatball, Fried rice, Nasi goreng, Rendang, Satay, Gado-gado, Bakso, Instant noodles, Pad Thai, Pho, Curry, Naan bread, Samosa, Spring roll, Peking duck, Fried chicken, Chicken nuggets, French fries, Mashed potato, Baked beans, Full English breakfast, Bacon sandwich, Sausage roll, Shepherd's pie, Sunday roast, Yorkshire pudding, Beans on toast, Jacket potato, Fish fingers, Lasagne, Macaroni cheese, Risotto, Garlic bread, Tacos, Burrito, Nachos, Guacamole, Hummus, Falafel, Paella, Greek salad, Caesar salad, Coleslaw, Tomato soup, Porridge, Cereal, Boiled egg, Scrambled eggs, Omelette, Bagel, Doughnut, Cinnamon roll, Scone, Muffin, Brownie, Chocolate cake, Cheesecake, Apple pie, Tiramisu, Macaron, Waffle, Milkshake, Smoothie, Hot chocolate, Cappuccino, Matcha latte, Teh tarik, Iced tea, Orange juice, Lemonade, Coca-Cola, Mineral water, Es cendol, Klepon, Martabak, Pisang goreng, Tempeh, Tofu, Kimchi, Bibimbap, Tteokbokki, Miso soup, Prawn crackers, Crisps, Peanut butter, Jam, Nutella, Marmite, Ketchup, Mayonnaise, Mustard, Soy sauce, Salt, Sugar, Olive oil, Onion, Potato, Carrot, Broccoli, Sweetcorn, Cucumber, Aubergine, Pumpkin, Mushroom, Spinach, Tomato, Pepper, Ginger, Cabbage, Peas, Strawberry, Pineapple, Mango, Grapes, Orange, Apple, Kiwi, Cherry, Papaya, Rambutan, Mangosteen, Jackfruit, Salak, Dragon fruit, Pomegranate, Raisins, Peanuts, Cashew nuts, Marshmallow, Jelly, Gummy bears, Liquorice, Fortune cookie, Ice lolly, Whipped cream, Pickle, Olive, Prawn, Oyster, Steak, Meal deal, Leftover pizza`) },
+{ id: "job", g: "Anyone can play", e: "👩‍🚒", n: "Jobs", d: "Judge, DJ, zookeeper", c: W(`Astronaut, Firefighter, Dentist, Magician, Chef, Ballet dancer, Pilot, Security guard, Hairdresser, Plumber, Judge, Detective, Florist, Barista, Football referee, Lifeguard, Painter, Photographer, Nurse, Architect, Taxi driver, Farmer, Tailor, Flight attendant, DJ, Tour guide, Librarian, Weather presenter, Baker, Postal worker, Zookeeper, Stand-up comedian, Sculptor, Cleaner, Spy, Wedding singer, Street vendor, Lecturer, Vet, Traffic warden, Teacher, Headteacher, Surgeon, Paramedic, Midwife, Pharmacist, Psychologist, Optician, Physiotherapist, Personal trainer, Football coach, Tennis player, Racing driver, Jockey, Boxer, Swimming teacher, Dance teacher, Yoga instructor, Ski instructor, Scuba diver, Fisherman, Ship captain, Sailor, Soldier, Police officer, Prison guard, Lawyer, Politician, President, King's Guard, Ambassador, Translator, Journalist, News presenter, Radio host, YouTuber, Influencer, Actor, Stunt double, Film director, Camera operator, Make-up artist, Fashion designer, Model, Jeweller, Watchmaker, Shoemaker, Carpenter, Bricklayer, Electrician, Roofer, Welder, Mechanic, Crane operator, Engineer, Urban planner, Interior designer, Estate agent, Bank manager, Accountant, Cashier, Shop assistant, Waiter, Butcher, Fishmonger, Ice cream seller, Pizza delivery driver, Bus driver, Train driver, Lorry driver, Ojek driver, Air traffic controller, Travel agent, Hotel receptionist, Housekeeper, Butler, Nanny, Babysitter, Dog walker, Dog groomer, Beekeeper, Shepherd, Gardener, Lumberjack, Miner, Scientist, Mathematician, Archaeologist, Anthropologist, Historian, Museum guard, Curator, Novelist, Poet, Illustrator, Tattoo artist, Potter, Glassblower, Orchestra conductor, Opera singer, Drummer, Busker, Clown, Acrobat, Lion tamer, Puppeteer, Fortune teller, Hypnotist, Private investigator, Bodyguard, Bouncer, Window cleaner, Chimney sweep, Bin collector, Street sweeper, Removals worker, Call centre worker, Software developer, Game designer, Data analyst, Hacker, Inventor, Chess grandmaster, Santa's elf, Dalang, Tukang bakso, Tukang pijat, Pawang hujan, Parking attendant, Lollipop lady, Town crier, Auctioneer, Wedding planner, Undertaker, Judge on a talent show`) },
+{ id: "house", g: "Anyone can play", e: "🛋️", n: "Things at home", d: "Air fryer, plunger, duvet", c: W(`Toothbrush, Kettle, Umbrella, Pillow, Vacuum cleaner, Mirror, Alarm clock, Hairdryer, Scissors, Candle, Toilet paper, Sofa, Fridge, Light bulb, Ladder, Blanket, Remote control, Frying pan, Doorbell, Washing machine, Bathtub, Curtains, Iron, Rubbish bin, Coat hanger, Shower, Tin opener, Headphones, Rug, Drawer, Broom, Teapot, Plug, Jigsaw puzzle, Plunger, Nail clippers, Extension lead, Duvet, Keys, Sticky tape, Microwave, Oven, Toaster, Blender, Food processor, Air fryer, Rice cooker, Slow cooker, Pressure cooker, Coffee machine, Milk frother, Juicer, Electric mixer, Waffle maker, Sandwich toaster, Dishwasher, Tumble dryer, Freezer, Air conditioner, Electric fan, Ceiling fan, Radiator, Portable heater, Dehumidifier, Humidifier, Air purifier, Robot vacuum, Clothes steamer, Sewing machine, Hair straighteners, Curling tongs, Electric shaver, Electric toothbrush, Water dispenser, Water heater, Television, Games console, Record player, Radio, Smart speaker, Projector, Printer, Laptop, Keyboard, Computer mouse, Wi-Fi router, Phone charger, Power bank, Landline phone, Camera, Smoke alarm, Burglar alarm, Thermostat, Light switch, Torch, Desk lamp, Chandelier, Fairy lights, Night light, Baby monitor, Bathroom scales, Kitchen scales, Kitchen timer, Extractor fan, Electric blanket, Hot water bottle, Leaf blower, Lawnmower, Electric drill, Popcorn machine, Ice cream maker, Bread maker, Gas stove, Gas canister, Wok, Saucepan, Baking tray, Rolling pin, Whisk, Spatula, Ladle, Tongs, Colander, Cheese grater, Potato peeler, Garlic press, Chopping board, Kitchen knife, Fork, Teaspoon, Chopsticks, Pestle and mortar, Measuring cup, Lunch box, Water bottle, Thermos flask, Mug, Drinking straw, Salt shaker, Pepper grinder, Cake tin, Cookie cutter, Ice cube tray, Bottle opener, Oven gloves, Apron, Tea towel, Napkin, Tablecloth, Cling film, Tin foil, Bin bag, Washing-up liquid, Sponge, Rubber gloves, Dish rack, Fruit bowl, Egg cup, Plastic food container, Biscuit tin, Mop, Bucket, Dustpan, Feather duster, Laundry basket, Clothes peg, Washing line, Ironing board, Lint roller, Fabric softener, Air freshener, Mosquito net, Mosquito racket, Fly swatter, Mousetrap, Toilet brush, Bidet, Sink, Tap, Shower curtain, Towel, Bath mat, Soap, Shampoo, Toothpaste, Dental floss, Cotton buds, Tissue box, Razor, Comb, Hair clip, Rubber duck, Sticking plaster, Thermometer, First aid kit, Medicine cabinet, Tweezers, Perfume, Deodorant, Face mask, Gayung, Bunk bed, Mattress, Guling, Sleeping bag, Pyjamas, Slippers, Wardrobe, Chest of drawers, Dressing table, Bookshelf, Coffee table, Dining table, Office chair, Stool, Rocking chair, Armchair, Beanbag, Cushion, Doormat, Wallpaper, Picture frame, Vase, Houseplant, Cactus, Watering can, Fish tank, Bird cage, Cat litter tray, Piggy bank, Board game, Playing cards, Rubik's Cube, Teddy bear, Doll's house, Snow globe, Wall clock, Calendar, Fireplace, Chimney, Window, Front door, Door handle, Letterbox, Peephole, Padlock, Staircase, Balcony, Attic, Garage, Garden shed, Fence, Garden hose, Wheelbarrow, Toolbox, Hammer, Screwdriver, Nail, Spanner, Saw, Tape measure, Paintbrush, Super glue, Stapler, Pencil case, Envelope, Rubber band, Safety pin, Needle and thread, Button, Paper clip, Magnifying glass, Battery, Matches, Incense stick, Suitcase, Shoe rack, Shoelaces, Wellies, Sunglasses, Wristwatch, Wallet, Shopping bag, Fridge magnet, Leftovers in the fridge, Drawer full of cables, Fitted sheet, Odd socks, Hair in the plughole, Meter reading, Recycling bin, Ceiling, Skirting board, Carpet stain`) },
+{ id: "sport", g: "Anyone can play", e: "⚽", n: "Sport and hobbies", d: "Sumo, knitting, darts", c: W(`Badminton, Football, Sumo wrestling, Yoga, Fishing, Boxing, Ballet, Skateboarding, Surfing, Weightlifting, Basketball, Karate, Bowling, Archery, Golf, Fencing, Synchronised swimming, Tug of war, Knitting, Gardening, Birdwatching, Chess, Karaoke, Photography, Camping, Rock climbing, Table tennis, Rowing, Gymnastics, Horse riding, Painting, Baking, Cycling, Darts, Volleyball, Hula hoop, Skipping rope, Video games, Reading, Origami, Swimming, Running a marathon, Sprinting, Hurdles, Long jump, High jump, Pole vault, Javelin, Relay race, Triathlon, Rugby, Cricket, Baseball, Netball, Handball, Hockey, Ice hockey, Water polo, Tennis, Squash, Sepak takraw, Futsal, Beach volleyball, Dodgeball, Ultimate frisbee, Croquet, Curling, Figure skating, Speed skating, Skiing, Snowboarding, Bobsleigh, Ice fishing, Judo, Taekwondo, Muay Thai, Pencak silat, Wrestling, Arm wrestling, Formula 1, Go-karting, Motocross, BMX, Mountain biking, Roller skating, Parkour, Trampolining, Zumba, Pilates, Aerobics, CrossFit, Meditation, Hiking, Abseiling, Bungee jumping, Skydiving, Paragliding, Hot air ballooning, Scuba diving, Snorkelling, Freediving, Kayaking, White-water rafting, Sailing, Windsurfing, Kitesurfing, Water skiing, Paddleboarding, Bodyboarding, Sunbathing, Beachcombing, Kite flying, Stargazing, Snooker, Table football, Pinball, Air hockey, Poker, Dominoes, Scrabble, Monopoly, Uno, Mahjong, Congklak, Sudoku, Crosswords, Jigsaw puzzles, Escape room, Laser tag, Paintball, Crazy golf, Rodeo, Falconry, Dog walking, Collecting stamps, Collecting shells, Collecting vinyl, Train spotting, Model railways, Lego, Pottery, Crochet, Embroidery, Sewing, Batik making, Calligraphy, Sketching, Watercolour, Graffiti, Scrapbooking, Journaling, Writing poetry, Blogging, Podcasting, Making TikToks, Magic tricks, Juggling, Salsa dancing, Tap dancing, Line dancing, Breakdancing, K-pop dance covers, Singing in a choir, Playing the guitar, Playing the ukulele, Learning a language, Cooking, Barbecuing, Foraging for mushrooms, Allotment gardening, Thrift shopping, Window shopping, Binge-watching, Napping, Discus, Tai chi`) },
+{ id: "mood", g: "Anyone can play", e: "😱", n: "Feelings", d: "Smug, homesick, mager", c: W(`Jealous, Embarrassed, Homesick, Terrified, In love, Bored, Suspicious, Proud, Sleepy, Furious, Shy, Confused, Hungry, Guilty, Excited, Grumpy, Relieved, Disgusted, Nostalgic, Nervous, Lonely, Surprised, Smug, Heartbroken, Awkward, Dizzy, Impatient, Brave, Freezing, Ticklish, Dramatic, Baper, Mager, Gemas, Kepo, Galau, Starstruck, Seasick, Relaxed, Hopeful, Happy, Sad, Angry, Calm, Curious, Disappointed, Envious, Overwhelmed, Exhausted, Cheeky, Satisfied, Anxious, Worried, Annoyed, Frustrated, Amused, Amazed, Shocked, Speechless, Grateful, Ashamed, Determined, Confident, Insecure, Distracted, Daydreaming, Energetic, Lazy, Clumsy, Greedy, Stubborn, Moody, Sulking, Panicking, Thirsty, Full after a buffet, Hangry, Itchy, Butterflies in your stomach, Stage fright, Jet-lagged, Scared of heights, Claustrophobic, About to sneeze, Sunburnt, Cosy, Carefree, Mischievous, Romantic, Betrayed, Loyal, Left out, Victorious, Defeated, Competitive, Overexcited, Hypnotised, Sentimental, Stressed, Burnt out, Regretful, Forgiving, Caught red-handed, In a hurry, Over the moon, Second thoughts, Déjà vu, Goosebumps, Brain freeze, Pins and needles, Inspired, Peaceful, Rebellious, Sarcastic, Polite, Fake smiling, Trying not to laugh, Trying not to cry, Crush on someone, Monday morning feeling, Friday evening feeling, Payday feeling, FOMO, Culture shock, Homework guilt, Kangen, Bete, Gabut, Lemes, Ngambek, Geregetan, Jutek, Salting, Sewot, Ilfeel, Masuk angin, Deg-degan, Merinding, Kaget, Bucin, Gengsi, Iri, Ngantuk, Malu-malu kucing, Kesel, Pasrah, Terharu, Panik, Santai`) },
+{ id: "film", g: "Pop", e: "🎬", n: "Films and series", d: "Shrek, AADC, Bridgerton", c: W(`Titanic|Film, Frozen|Film, Spider-Man, Mamma Mia!, Shrek, Harry Potter, Twilight|Film, Home Alone, The Lion King, Barbie|Film, Avengers, Toy Story, Parasite, Jaws, Jurassic Park, Finding Nemo, The Matrix, Star Wars, Paddington, Squid Game, Stranger Things, Friends|Series, Mr Bean, Ada Apa dengan Cinta?, Laskar Pelangi, The Raid, Pengabdi Setan, Inception|Film, Mission: Impossible, Dune|Film, Ratatouille, The Grinch, Elf|Film, Pirates of the Caribbean, Kung Fu Panda, Inside Out, Wicked|Film, Love Actually, Bridgerton, Crash Landing on You, James Bond, E.T., Encanto, Moana, Coco|Film, Up|Film, WALL-E, Cars|Film, Monsters Inc., Zootopia, Tangled|Film, Brave|Film, Mulan, Aladdin, Beauty and the Beast, The Little Mermaid, Snow White, Cinderella, Bambi, Dumbo, Peter Pan, Pinocchio, Despicable Me, Minions, Madagascar, Ice Age, How to Train Your Dragon, KPop Demon Hunters, My Neighbour Totoro, Spirited Away, Howl's Moving Castle, Your Name|Anime film, Doraemon, Upin & Ipin, Si Doel Anak Sekolahan, Tukang Ojek Pengkolan, Warkop DKI, Dilan 1990, KKN di Desa Penari, Habibie & Ainun, Gadis Kretek, Agak Laen, Petualangan Sherina, Jumbo|Film, Suzzanna, Keluarga Cemara, Gundala, Filosofi Kopi, Pride and Prejudice, Notting Hill, Bridget Jones's Diary, Four Weddings and a Funeral, The Notebook, La La Land, The Greatest Showman, Les Misérables, Cats|Musical, Grease|Film, Dirty Dancing, The Sound of Music, Mary Poppins, Charlie and the Chocolate Factory, Matilda, Wonka|Film, Alice in Wonderland, The Wizard of Oz, The Lord of the Rings, The Hobbit, The Hunger Games, Narnia, Game of Thrones, The Crown|Series, Downton Abbey, Sherlock|Series, Doctor Who, Peaky Blinders, Fleabag, The Office|Series, Emily in Paris, Gossip Girl, Money Heist|Series, Wednesday|Series, The Last of Us, Breaking Bad, The Simpsons, Tom and Jerry, SpongeBob SquarePants, Peppa Pig, Bluey|Series, Teletubbies, Sesame Street, Pokémon, Naruto, One Piece, Dragon Ball, Attack on Titan, Demon Slayer, Detective Conan, Sailor Moon, Boys Over Flowers|K-drama, Descendants of the Sun, Goblin|K-drama, Reply 1988|K-drama, Train to Busan, Oppenheimer, Avatar|Film, Black Panther, Iron Man, The Dark Knight, Joker|Film, Superman, Transformers, Fast & Furious, Top Gun, Terminator, Godzilla, King Kong, Ghostbusters, Back to the Future, Indiana Jones, The Truman Show, Forrest Gump, Cast Away|Film, Life of Pi, Gravity|Film, Interstellar, The Conjuring|Horror film, It|Horror film, Scream|Horror film, The Ring|Horror film, Night at the Museum, Mean Girls, The Devil Wears Prada, Legally Blonde, Crazy Rich Asians, The Great British Bake Off, MasterChef, Love Island, Strictly Come Dancing, The Traitors|Series, Who Wants to Be a Millionaire?`) },
+{ id: "song", g: "Pop", e: "🎤", n: "Songs to hum", d: "ABBA, Tulus, BTS, Didi Kempot", c: L(`
+Kopi Dangdut|Fahmi Shahab
+Bengawan Solo|Gesang
+Sewu Kuto|Didi Kempot
+Stasiun Balapan|Didi Kempot
+Pamer Bojo|Didi Kempot
+Cidro|Didi Kempot
+Layang Kangen|Didi Kempot
+Kartonyono Medot Janji|Denny Caknan
+Los Dol|Denny Caknan
+Ojo Dibandingke|Farel Prayoga
+Nemen|NDX AKA
+Rungkad|Happy Asmara
+Mendung Tanpo Udan|Ndarboy Genk
+Jaran Goyang|Nella Kharisma
+Sayang|Via Vallen
+Meraih Bintang|Via Vallen
+Lagi Syantik|Siti Badriah
+Alamat Palsu|Ayu Ting Ting
+Sambalado|Ayu Ting Ting
+Goyang Dumang|Cita Citata
+Sakitnya Tuh di Sini|Cita Citata
+Bang Jono|Zaskia Gotik
+Iwak Peyek|Trio Macan
+Goyang Nasi Padang|Duo Anggrek
+Seperti Mati Lampu|Nassar
+Begadang|Rhoma Irama
+Darah Muda|Rhoma Irama
+Terajana|Rhoma Irama
+Dan|Sheila on 7
+Kita|Sheila on 7
+Sephia|Sheila on 7
+Sahabat Sejati|Sheila on 7
+Sebuah Kisah Klasik|Sheila on 7
+Seberapa Pantas|Sheila on 7
+Melompat Lebih Tinggi|Sheila on 7
+Hari Bersamanya|Sheila on 7
+Ada Apa Denganmu|Peterpan
+Mungkin Nanti|Peterpan
+Bintang di Surga|Peterpan
+Semua Tentang Kita|Peterpan
+Kukatakan dengan Indah|Peterpan
+Yang Terdalam|Peterpan
+Separuh Aku|NOAH
+Kangen|Dewa 19
+Separuh Nafas|Dewa 19
+Risalah Hati|Dewa 19
+Pupus|Dewa 19
+Roman Picisan|Dewa 19
+Kamulah Satu-Satunya|Dewa 19
+Arjuna Mencari Cinta|Dewa 19
+Kasih Tak Sampai|Padi
+Begitu Indah|Padi
+Menanti Sebuah Jawaban|Padi
+Demi Waktu|Ungu
+Cinta dalam Hati|Ungu
+Andai Ku Tahu|Ungu
+Laskar Pelangi|Nidji
+Hapus Aku|Nidji
+Disco Lazy Time|Nidji
+Hampa|Ari Lasso
+Mengejar Matahari|Ari Lasso
+Ruang Rindu|Letto
+Sebelum Cahaya|Letto
+Cinta Ini Membunuhku|D'Masiv
+Jangan Menyerah|D'Masiv
+Sempurna|Andra and The BackBone
+Kenangan Terindah|Samsons
+Akhirnya Ku Menemukanmu|Naff
+Manusia Bodoh|Ada Band
+Haruskah Ku Mati|Ada Band
+Jujur|Radja
+Yolanda|Kangen Band
+Saat Terakhir|ST12
+P.U.S.P.A.|ST12
+Cari Jodoh|Wali
+Baik-Baik Sayang|Wali
+Asal Kau Bahagia|Armada
+Pergi Pagi Pulang Pagi|Armada
+Suara (Ku Berharap)|Hijau Daun
+I Love U Bibeh|The Changcuters
+Racun Dunia|The Changcuters
+Ingatlah Hari Ini|Project Pop
+Bukan Superstar|Project Pop
+Selamat Ulang Tahun|Jamrud
+Pelangi di Matamu|Jamrud
+Terlalu Manis|Slank
+Ku Tak Bisa|Slank
+Bento|Iwan Fals
+Kemesraan|Iwan Fals
+Kisah Kasih di Sekolah|Chrisye
+Anak Sekolah|Chrisye
+Seperti yang Kau Minta|Chrisye
+Lilin-Lilin Kecil|Chrisye
+Rumah Kita|God Bless
+Yogyakarta|KLa Project
+Cantik|Kahitna
+Cerita Cinta|Kahitna
+Januari|Glenn Fredly
+Kasih Putih|Glenn Fredly
+Dia|Maliq & D'Essentials
+Untitled|Maliq & D'Essentials
+Dekat di Hati|RAN
+Serba Salah|Raisa
+Mantan Terindah|Raisa
+Tetap dalam Jiwa|Isyana Sarasvati
+Terima Kasih Cinta|Afgan
+Jodoh Pasti Bertemu|Afgan
+Ayat-Ayat Cinta|Rossa
+Tegar|Rossa
+Cinta Sejati|Bunga Citra Lestari
+Cinta Pertama (Sunny)|Bunga Citra Lestari
+Matahariku|Agnez Mo
+Tak Ada Logika|Agnez Mo
+Menghitung Hari|Krisdayanti
+Sang Dewi|Titi DJ
+Kaulah Segalanya|Ruth Sahanaya
+Ada Apa dengan Cinta?|Melly Goeslaw & Eric
+Bunda|Potret
+Teman Tapi Mesra|Ratu
+Seandainya|Vierra
+Rasa Ini|Vierra
+Lumpuhkan Ingatanku|Geisha
+Hujan|Utopia
+11 Januari|GIGI
+Hati-Hati di Jalan|Tulus
+Monokrom|Tulus
+Sepatu|Tulus
+Gajah|Tulus
+Akad|Payung Teduh
+Zona Nyaman|Fourtwnty
+Mangu|Fourtwnty
+Cinta dan Rahasia|Yura Yunita & Glenn Fredly
+Dunia Tipu-Tipu|Yura Yunita
+Bertaut|Nadin Amizah
+Rehat|Kunto Aji
+Evaluasi|Hindia
+Rumah ke Rumah|Hindia
+Tarot|.Feast
+Sampai Jadi Debu|Banda Neira
+Cinta Melulu|Efek Rumah Kaca
+Satu Bulan|Bernadya
+Gala Bunga Matahari|Sal Priadi
+Penjaga Hati|Nadhif Basalamah
+Kota Ini Tak Sama Tanpamu|Nadhif Basalamah
+Sial|Mahalini
+Sisa Rasa|Mahalini
+Melawan Restu|Mahalini
+Pesan Terakhir|Lyodra
+Merasa Indah|Tiara Andini
+Tak Segampang Itu|Anggi Marito
+Komang|Raim Laode
+Lantas|Juicy Luicy
+Tampar|Juicy Luicy
+Kesempurnaan Cinta|Rizky Febian
+Surat Cinta untuk Starla|Virgoun
+Bukti|Virgoun
+Celengan Rindu|Fiersa Besari
+Runtuh|Feby Putri & Fiersa Besari
+Serana|For Revenge
+Sedia Aku Sebelum Hujan|Idgitaf
+Jiwa yang Bersedih|Ghea Indrawari
+Cinta Luar Biasa|Andmesh
+Hanya Rindu|Andmesh
+Tak Ingin Usai|Keisya Levronka
+To the Bone|Pamungkas
+Monolog|Pamungkas
+Every Summertime|NIKI
+You'll Be in My Heart|Phil Collins, later NIKI
+I Love You 3000|Stephanie Poetri
+Ya Sudahlah|Bondan Prakoso & Fade2Black
+Kita Selamanya|Bondan Prakoso & Fade2Black
+Online|Saykoji
+Fortune Cookie yang Mencinta|JKT48
+Heavy Rotation|JKT48
+Dilema|Cherrybelle
+I Heart You|SM*SH
+Kamu|Coboy Junior
+Welcome to My Paradise|Steven & Coconuttreez
+Posesif|Naif
+Air dan Api|Naif
+Garuda di Dadaku|Netral
+Bendera|Cokelat
+I Will Fly|Ten2Five
+Bintang Kehidupan|Nike Ardilla
+Burung Camar|Vina Panduwinata
+Kolam Susu|Koes Plus
+Bujangan|Koes Plus
+Berita kepada Kawan|Ebiet G. Ade
+Negeri di Awan|Katon Bagaskara
+Tenda Biru|Desy Ratnasari
+Libur Tlah Tiba|Tasya
+Diobok-Obok|Joshua Suherman
+Andai Aku Besar Nanti|Sherina
+Lihatlah Lebih Dekat|Sherina
+Abang Tukang Bakso|Melisa
+Tabola Bale|Silet Open Up
+Stecu Stecu|Faris Adam
+Garam & Madu|Tenxi, Jemsii & Naykilla
+Isabella|Search
+Gerimis Mengundang|Slam
+Suci dalam Debu|Iklim
+Cindai|Siti Nurhaliza
+Indonesia Raya|National anthem
+Hari Merdeka|National song
+Tanah Airku|National song
+Halo-Halo Bandung|National song
+Balonku|Lagu anak
+Naik Delman|Lagu anak
+Pelangi-Pelangi|Lagu anak
+Potong Bebek Angsa|Lagu anak
+Cicak di Dinding|Lagu anak
+Bintang Kecil|Lagu anak
+Naik-Naik ke Puncak Gunung|Lagu anak
+Burung Kakaktua|Lagu anak
+Topi Saya Bundar|Lagu anak
+Kasih Ibu|Lagu anak
+Di Sini Senang, Di Sana Senang|Lagu anak
+Nina Bobo|Lagu anak
+Ampar-Ampar Pisang|Folk song, Kalimantan
+Rasa Sayange|Folk song, Maluku
+Apuse|Folk song, Papua
+Yamko Rambe Yamko|Folk song, Papua
+Gundul-Gundul Pacul|Folk song, Central Java
+Suwe Ora Jamu|Folk song, Java
+Manuk Dadali|Folk song, West Java
+Kampuang Nan Jauh di Mato|Folk song, West Sumatra
+Si Patokaan|Folk song, North Sulawesi
+Bohemian Rhapsody|Queen
+We Will Rock You|Queen
+Don't Stop Me Now|Queen
+We Are the Champions|Queen
+Dancing Queen|ABBA
+Mamma Mia|ABBA
+Gimme! Gimme! Gimme!|ABBA
+Money, Money, Money|ABBA
+Hey Jude|The Beatles
+Let It Be|The Beatles
+Yesterday|The Beatles
+Here Comes the Sun|The Beatles
+Imagine|John Lennon
+Billie Jean|Michael Jackson
+Beat It|Michael Jackson
+Thriller|Michael Jackson
+Heal the World|Michael Jackson
+I Will Always Love You|Whitney Houston
+I Wanna Dance with Somebody|Whitney Houston
+My Heart Will Go On|Celine Dion
+All I Want for Christmas Is You|Mariah Carey
+Hero|Mariah Carey
+I Want It That Way|Backstreet Boys
+As Long as You Love Me|Backstreet Boys
+Everybody (Backstreet's Back)|Backstreet Boys
+Bye Bye Bye|NSYNC
+My Love|Westlife
+Swear It Again|Westlife
+Uptown Girl|Billy Joel, later Westlife
+Wannabe|Spice Girls
+...Baby One More Time|Britney Spears
+Oops!... I Did It Again|Britney Spears
+Toxic|Britney Spears
+Barbie Girl|Aqua
+Macarena|Los del Río
+Livin' la Vida Loca|Ricky Martin
+Waka Waka|Shakira
+Hips Don't Lie|Shakira
+YMCA|Village People
+Stayin' Alive|Bee Gees
+How Deep Is Your Love|Bee Gees
+I Will Survive|Gloria Gaynor
+September|Earth, Wind & Fire
+Africa|Toto
+Take On Me|a-ha
+Don't Stop Believin'|Journey
+Livin' on a Prayer|Bon Jovi
+It's My Life|Bon Jovi
+Hotel California|Eagles
+Sweet Child o' Mine|Guns N' Roses
+Smells Like Teen Spirit|Nirvana
+Wonderwall|Oasis
+Don't Look Back in Anger|Oasis
+Yellow|Coldplay
+Fix You|Coldplay
+Viva la Vida|Coldplay
+The Scientist|Coldplay
+A Sky Full of Stars|Coldplay
+Paradise|Coldplay
+Something Just Like This|The Chainsmokers & Coldplay
+Closer|The Chainsmokers & Halsey
+Rolling in the Deep|Adele
+Someone Like You|Adele
+Hello|Adele
+Easy on Me|Adele
+Set Fire to the Rain|Adele
+Skyfall|Adele
+Shape of You|Ed Sheeran
+Perfect|Ed Sheeran
+Thinking Out Loud|Ed Sheeran
+Photograph|Ed Sheeran
+Shake It Off|Taylor Swift
+Love Story|Taylor Swift
+Blank Space|Taylor Swift
+You Belong with Me|Taylor Swift
+Cruel Summer|Taylor Swift
+Anti-Hero|Taylor Swift
+The Fate of Ophelia|Taylor Swift
+Just the Way You Are|Bruno Mars
+Grenade|Bruno Mars
+Marry You|Bruno Mars
+When I Was Your Man|Bruno Mars
+The Lazy Song|Bruno Mars
+Uptown Funk|Mark Ronson & Bruno Mars
+Die With A Smile|Lady Gaga & Bruno Mars
+APT.|ROSÉ & Bruno Mars
+Sugar|Maroon 5
+Moves Like Jagger|Maroon 5
+Memories|Maroon 5
+Firework|Katy Perry
+Roar|Katy Perry
+Hot N Cold|Katy Perry
+Poker Face|Lady Gaga
+Bad Romance|Lady Gaga
+Shallow|Lady Gaga & Bradley Cooper
+Umbrella|Rihanna
+Diamonds|Rihanna
+Halo|Beyoncé
+Single Ladies|Beyoncé
+Crazy in Love|Beyoncé
+Party in the U.S.A.|Miley Cyrus
+Wrecking Ball|Miley Cyrus
+Flowers|Miley Cyrus
+Baby|Justin Bieber
+Sorry|Justin Bieber
+Love Yourself|Justin Bieber
+Stay|The Kid LAROI & Justin Bieber
+What Makes You Beautiful|One Direction
+Story of My Life|One Direction
+Night Changes|One Direction
+As It Was|Harry Styles
+Watermelon Sugar|Harry Styles
+Bad Guy|Billie Eilish
+Birds of a Feather|Billie Eilish
+What Was I Made For?|Billie Eilish
+Drivers License|Olivia Rodrigo
+Good 4 U|Olivia Rodrigo
+Thank U, Next|Ariana Grande
+7 Rings|Ariana Grande
+We Can't Be Friends|Ariana Grande
+New Rules|Dua Lipa
+Levitating|Dua Lipa
+Espresso|Sabrina Carpenter
+Please Please Please|Sabrina Carpenter
+Blinding Lights|The Weeknd
+Save Your Tears|The Weeknd
+Pink Pony Club|Chappell Roan
+Call Me Maybe|Carly Rae Jepsen
+Gangnam Style|PSY
+Dynamite|BTS
+Butter|BTS
+How You Like That|BLACKPINK
+Pink Venom|BLACKPINK
+Super Shy|NewJeans
+Golden|HUNTR/X, KPop Demon Hunters
+Sorry, Sorry|Super Junior
+Nobody|Wonder Girls
+Gee|Girls' Generation
+Cupid|FIFTY FIFTY
+Total Eclipse of the Heart|Bonnie Tyler
+Take Me Home, Country Roads|John Denver
+Can't Help Falling in Love|Elvis Presley
+My Way|Frank Sinatra
+Fly Me to the Moon|Frank Sinatra
+What a Wonderful World|Louis Armstrong
+Three Little Birds|Bob Marley
+Don't Worry, Be Happy|Bobby McFerrin
+Careless Whisper|George Michael
+Last Christmas|Wham!
+Never Gonna Give You Up|Rick Astley
+Girls Just Want to Have Fun|Cyndi Lauper
+Eye of the Tiger|Survivor
+The Final Countdown|Europe
+Sweet Caroline|Neil Diamond
+Mr. Brightside|The Killers
+Unwritten|Natasha Bedingfield
+Complicated|Avril Lavigne
+Girlfriend|Avril Lavigne
+In the End|Linkin Park
+Numb|Linkin Park
+Boulevard of Broken Dreams|Green Day
+Welcome to the Black Parade|My Chemical Romance
+Creep|Radiohead
+Zombie|The Cranberries
+I'm Yours|Jason Mraz
+Counting Stars|OneRepublic
+Believer|Imagine Dragons
+Radioactive|Imagine Dragons
+Someone You Loved|Lewis Capaldi
+Let Her Go|Passenger
+All of Me|John Legend
+Stay with Me|Sam Smith
+Happy|Pharrell Williams
+I Gotta Feeling|Black Eyed Peas
+Where Is the Love?|Black Eyed Peas
+A Thousand Years|Christina Perri
+A Thousand Miles|Vanessa Carlton
+Despacito|Luis Fonsi & Daddy Yankee
+Havana|Camila Cabello
+Señorita|Shawn Mendes & Camila Cabello
+See You Again|Wiz Khalifa & Charlie Puth
+Attention|Charlie Puth
+Dance Monkey|Tones and I
+Paint My Love|Michael Learns to Rock
+25 Minutes|Michael Learns to Rock
+(Everything I Do) I Do It for You|Bryan Adams
+Pretty Boy|M2M
+One Love|Blue
+Kokoro no Tomo|Mayumi Itsuwa
+Kuch Kuch Hota Hai|Bollywood film song
+Let It Go|Frozen
+Do You Want to Build a Snowman?|Frozen
+A Whole New World|Aladdin
+Hakuna Matata|The Lion King
+Under the Sea|The Little Mermaid
+How Far I'll Go|Moana
+We Don't Talk About Bruno|Encanto
+You've Got a Friend in Me|Toy Story
+Defying Gravity|Wicked
+A Million Dreams|The Greatest Showman
+City of Stars|La La Land
+Do-Re-Mi|The Sound of Music
+Summer Nights|Grease
+Angels|Robbie Williams
+Valerie|Amy Winehouse & Mark Ronson
+I'm Gonna Be (500 Miles)|The Proclaimers
+You'll Never Walk Alone|Gerry & The Pacemakers
+Baby Shark|Pinkfong
+Happy Birthday|Everybody, once a year
+Twinkle Twinkle Little Star|Nursery rhyme
+London Bridge Is Falling Down|Nursery rhyme
+Jingle Bells|Christmas song
+Silent Night|Christmas carol
+We Wish You a Merry Christmas|Christmas carol
+Feliz Navidad|José Feliciano
+Santa Tell Me|Ariana Grande
+Auld Lang Syne|Traditional, Scotland`) },
+{ id: "star", g: "Pop", e: "🌟", n: "Famous people", d: "Beyoncé, Habibie, Ramsay", c: W(`Albert Einstein, Beyoncé, Cristiano Ronaldo, Taylor Swift, Charlie Chaplin, Leonardo da Vinci, Cleopatra, David Beckham, Michael Jackson, Lady Gaga, Elvis Presley, William Shakespeare, The Rock, Jackie Chan, Lionel Messi, Adele, King Charles, Queen Elizabeth, B. J. Habibie, Kartini, Soekarno, Raisa, Agnez Mo, Iko Uwais, Raditya Dika, Najwa Shihab, Rhoma Irama, Gordon Ramsay, Oprah Winfrey, Frida Kahlo, Pablo Picasso, Harry Styles, Rihanna, Usain Bolt, Serena Williams, Marilyn Monroe, Emma Watson, Keanu Reeves, Zaha Hadid, Bruce Lee, Vincent van Gogh, Nelson Mandela, Isaac Newton, Marie Curie, Charles Darwin, Stephen Hawking, Galileo Galilei, Nikola Tesla, Alexander Graham Bell, Neil Armstrong, Sigmund Freud, Karl Marx, Socrates, Julius Caesar, Napoleon Bonaparte, Joan of Arc, Queen Victoria, Henry VIII, Princess Diana, Kate Middleton, Winston Churchill, Mahatma Gandhi, Martin Luther King Jr., Mother Teresa, Florence Nightingale, Barack Obama, Abraham Lincoln, Malala Yousafzai, Greta Thunberg, David Attenborough, Steve Jobs, Bill Gates, Mark Zuckerberg, Elon Musk, Walt Disney, Coco Chanel, Karl Lagerfeld, Michelangelo, Claude Monet, Salvador Dalí, Andy Warhol, Yayoi Kusama, Banksy, Antoni Gaudí, Le Corbusier, Frank Lloyd Wright, Y. B. Mangunwijaya, Mozart, Beethoven, Freddie Mercury, David Bowie, John Lennon, Bob Marley, Madonna, Whitney Houston, Mariah Carey, Celine Dion, Elton John, Ed Sheeran, Bruno Mars, Justin Bieber, Billie Eilish, Ariana Grande, Dua Lipa, Katy Perry, Britney Spears, Eminem, Snoop Dogg, PSY|Singer, Jungkook|BTS, Lisa|BLACKPINK, Tom Cruise, Leonardo DiCaprio, Brad Pitt, Angelina Jolie, Tom Hanks, Will Smith, Johnny Depp, Robert Downey Jr., Chris Hemsworth, Tom Holland, Zendaya, Timothée Chalamet, Margot Robbie, Daniel Radcliffe, Benedict Cumberbatch, Hugh Grant, Judi Dench, Rowan Atkinson, Jim Carrey, Audrey Hepburn, Arnold Schwarzenegger, Jet Li, Song Joong-ki, Shah Rukh Khan, J. K. Rowling, Jane Austen, Charles Dickens, Agatha Christie, Haruki Murakami, Pramoedya Ananta Toer, Chairil Anwar, Edward Said, Muhammad Ali, Mike Tyson, Michael Jordan, Roger Federer, Rafael Nadal, Tiger Woods, Lewis Hamilton, Kylian Mbappé, Neymar, Mohamed Salah, Zinedine Zidane, Pelé|Football, Diego Maradona, Susi Susanti, Taufik Hidayat, Greysia Polii, Kim Kardashian, Paris Hilton, Jamie Oliver, Marie Kondo, Simon Cowell, MrBeast, Mohammad Hatta, Cut Nyak Dien, Pangeran Diponegoro, Ki Hajar Dewantara, Gajah Mada, Gus Dur, Susi Pudjiastuti, Iwan Fals, Chrisye, Didi Kempot, Tulus|Singer, Isyana Sarasvati, Bunga Citra Lestari, Nicholas Saputra, Dian Sastrowardoyo, Reza Rahadian, Christine Hakim, Joko Anwar, Deddy Corbuzier, Inul Daratista, Rich Brian, NIKI|Singer, Anggun`) },
+{ id: "hero", g: "Pop", e: "🦸", n: "Characters", d: "Yoda, Doraemon, Dracula", c: W(`Superman, Cinderella, Batman, Pikachu, Mickey Mouse, Snow White, Dracula, Frankenstein's monster, Sherlock Holmes, Peter Pan, Doraemon, SpongeBob, Winnie-the-Pooh, Hello Kitty, Super Mario, Darth Vader, Elsa, The Hulk, Wonder Woman, Naruto, Robin Hood, Pinocchio, Gollum, Yoda, The Joker, Gatotkaca, Malin Kundang, Si Kancil, Sonic, Aladdin, Rapunzel, Captain America, Bugs Bunny, The Little Mermaid, Zombie, Wednesday Addams, Homer Simpson, Tooth fairy, Totoro, Willy Wonka, Spider-Man, Iron Man, Thor, Loki, Black Widow, Doctor Strange, Black Panther, Wolverine, Deadpool, Groot, Thanos, Catwoman, Harley Quinn, Aquaman, The Flash, Robin|Batman, Luke Skywalker, Princess Leia, Chewbacca, R2-D2, Baby Yoda, Harry Potter, Hermione Granger, Ron Weasley, Dumbledore, Voldemort, Hagrid, Dobby, Severus Snape, Gandalf, Frodo, Legolas, Katniss Everdeen, Jack Sparrow, Indiana Jones, James Bond, Forrest Gump, E.T., King Kong, Godzilla, Terminator, Mr Bean, Paddington Bear, Peter Rabbit, Peppa Pig, Bluey, Thomas the Tank Engine, Postman Pat, Bob the Builder, Dora the Explorer, Barney the Dinosaur, Elmo, Cookie Monster, Big Bird, Kermit the Frog, Miss Piggy, Minnie Mouse, Donald Duck, Goofy|Disney, Pluto|Mickey Mouse's dog, Tom|Tom and Jerry, Jerry|Tom and Jerry, Tweety, Scooby-Doo, Garfield, Snoopy, Charlie Brown, Popeye, The Pink Panther, Bart Simpson, Patrick Star, Squidward, Mr. Krabs, Shrek, Donkey|Shrek, Puss in Boots, Fiona|Shrek, Woody|Toy Story, Buzz Lightyear, Nemo, Dory, Simba, Timon, Pumbaa, Olaf, Anna|Frozen, Moana, Maui|Moana, Mulan, Belle|Beauty and the Beast, The Beast|Beauty and the Beast, Sleeping Beauty, Maleficent, Ursula|The Little Mermaid, Genie|Aladdin, Jafar|Aladdin, Captain Hook, Tinker Bell, Mary Poppins, Cruella de Vil, Baloo, Stitch|Lilo & Stitch, Baymax, WALL-E, A Minion, Gru|Despicable Me, Po the Panda, Nobita|Doraemon, Shizuka|Doraemon, Giant|Doraemon, Suneo|Doraemon, Shin-chan, Detective Conan, Luffy, Goku, Sailor Moon, Ash Ketchum, Tamagotchi, Kirby, Luigi, Princess Peach, Bowser, Donkey Kong, Pac-Man, Lara Croft, Barbie, Ken|Barbie, Humpty Dumpty, Little Red Riding Hood, The Big Bad Wolf, Goldilocks, The Three Little Pigs, Hansel and Gretel, The Gingerbread Man, The Tortoise and the Hare, Jack and the Beanstalk, Medusa, Zeus, Hercules, Poseidon, Cupid, King Arthur, Merlin, Mermaid, Vampire, Werewolf, Mummy, Witch, Fairy godmother, Genderuwo, Tuyul, Nyi Roro Kidul, Sangkuriang, Dayang Sumbi, Timun Mas, Bawang Merah Bawang Putih, Lutung Kasarung, Roro Jonggrang, Arjuna|Wayang, Bima|Wayang, Srikandi|Wayang, Hanoman|Wayang, Semar|Wayang, Petruk|Wayang, Si Unyil, Pak Raden, Si Komo, Si Pitung, Wiro Sableng, Upin and Ipin, Gundala, Dilan, Si Doel, The Grinch, Father Christmas, Bu Tejo`) },
+{ id: "world", g: "Pop", e: "🌍", n: "Places", d: "Egypt, Venice, the Moon", c: W(`Paris, Egypt, Japan, New York, Antarctica, Venice, Bali, Australia, The Great Wall of China, Mount Everest, The Moon, Brazil, Dubai, Eiffel Tower, Statue of Liberty, Taj Mahal, Niagara Falls, Amsterdam, Hawaii, Sahara Desert, Mexico, Iceland, India, Leaning Tower of Pisa, Hollywood, Istanbul, Hong Kong, Switzerland, Borobudur, Jakarta, Yogyakarta, Singapore, Stonehenge, Machu Picchu, Las Vegas, Bermuda Triangle, North Pole, Amazon rainforest, Spain, Scotland, London, Rome, Barcelona, Madrid, Lisbon, Berlin, Munich, Vienna, Prague, Budapest, Athens, Santorini, Brussels, Copenhagen, Stockholm, Oslo, Helsinki, Dublin, Moscow, Cairo, Marrakesh, Cape Town, Nairobi, Madagascar, Mecca, Jerusalem, Petra, Delhi, Mumbai, Kathmandu, The Maldives, Sri Lanka, Bangkok, Phuket, Kuala Lumpur, Hanoi, Angkor Wat, Manila, Beijing, Shanghai, Taipei, Seoul, Tokyo, Kyoto, Osaka, Mount Fuji, Sydney Opera House, Great Barrier Reef, New Zealand, Fiji, Los Angeles, San Francisco, Golden Gate Bridge, Chicago, Miami, Washington, The White House, Times Square, Central Park, Grand Canyon, Disneyland, Toronto, Alaska, Greenland, Cuba, Jamaica, Rio de Janeiro, Christ the Redeemer, Buenos Aires, Patagonia, Easter Island, Galápagos Islands, South Pole, Siberia, The Alps, The Himalayas, Mount Kilimanjaro, Dead Sea, Mediterranean Sea, Pacific Ocean, River Nile, Suez Canal, Panama Canal, The Pyramids, The Colosseum, The Vatican, The Louvre, Notre-Dame, Arc de Triomphe, Palace of Versailles, Sagrada Família, The Acropolis, The Berlin Wall, Red Square, Hagia Sophia, The Forbidden City, Burj Khalifa, Marina Bay Sands, Petronas Towers, Pompeii, Atlantis, Area 51, Mars, The Sun, Outer space, International Space Station, France, Germany, Italy, Greece, Netherlands, Belgium, Norway, Sweden, Finland, Poland, Portugal, Ireland, Turkey, Russia, China, South Korea, Thailand, Vietnam, Malaysia, Philippines, Saudi Arabia, South Africa, Kenya, Morocco, Nigeria, Canada, Argentina, Peru, Chile, Colombia, Surabaya, Bandung, Semarang, Medan, Makassar, Lombok, Labuan Bajo, Sumba, Lake Toba, Mount Bromo, Prambanan, Malioboro, Monas, Raja Ampat, Papua, Kalimantan, Delft, Rotterdam, Oxford, Cambridge, Liverpool, Manchester, Bath, Brighton, Cornwall, Glasgow, Edinburgh, Airport, Desert island, Haunted house`) },
+{ id: "london", g: "Our world", e: "☂️", n: "London", d: "Night bus, Pret, pigeons", c: W(`Big Ben, Oyster card, Double-decker bus, Mind the gap, London Eye, Buckingham Palace, Tower Bridge, Platform 9¾, The Shard, Black cab, Winter Wonderland, Camden Market, Night bus, Pret, Meal deal, Fox in the garden, Lime bike, Rush hour, Afternoon tea, King's Guard, Abbey Road, Paddington Bear, Hyde Park, Harrods, Sherlock Holmes, Wembley, Busker, Pigeon, Escalator, River Thames, Estate agent, Primark, West End musical, Phone box, Heathrow, Notting Hill, Queueing, Greggs, Sky Garden, Mouse on the Tube, Trafalgar Square, Piccadilly Circus, Leicester Square, Covent Garden, Oxford Street, Regent Street, Carnaby Street, Portobello Road, Brick Lane, Borough Market, Greenwich, Canary Wharf, Brixton, Shoreditch, Soho, Chinatown, King's Cross, St Pancras, Paddington Station, Victoria Station, Waterloo, Liverpool Street, Baker Street, Bank station, Elizabeth line, Central line, Northern line, Overground, DLR, Thameslink, Replacement bus service, Tube strike, Signal failure, Tube map, Priority seat, Ticket barrier, Lost property office, Tube busker, Stand on the right, Evening Standard, Boris bike, Uber, Thames Clipper, Cable car, Tower of London, Beefeater, Crown Jewels, Westminster Abbey, St Paul's Cathedral, Houses of Parliament, 10 Downing Street, British Museum, Natural History Museum, V&A, Science Museum, Tate Modern, National Gallery, Barbican, Southbank Centre, Royal Albert Hall, Shakespeare's Globe, The Gherkin, The Walkie-Talkie, Battersea Power Station, Millennium Bridge, London Bridge, The Mall, Changing of the Guard, Kew Gardens, Regent's Park, Hampstead Heath, Richmond Park, Primrose Hill, Greenwich Park, London Zoo, Regent's Canal, Narrowboat, SOAS, UCL, The Bartlett, British Library, Senate House, Student halls, Flatmate, Council tax, Damp and mould, Mouse trap, Radiator that won't work, Tiny kitchen, Rent, Tesco, Sainsbury's, Waitrose, Lidl, Aldi, M&S, Boots, Superdrug, IKEA, Uniqlo, Selfridges, Liberty, Hamleys, Fortnum & Mason, Charity shop, Car boot sale, Nando's, Wagamama, Itsu, Dishoom, Five Guys, Costa, Gail's, Greggs sausage roll, Clubcard, Self-checkout, Yellow sticker, Carrier bag, Umbrella in the wind, Drizzle, Heatwave without air con, Sunset at 4 pm, Red post box, Zebra crossing, Look right, Queue jumper, Small talk about weather, Saying sorry for no reason, Cuppa, Builder's tea, Sunday roast, Bank holiday, Notting Hill Carnival, New Year's fireworks, Christmas lights, London Marathon, Wimbledon, Arsenal, Chelsea, Tottenham, West Ham, The Lion King musical, Matilda the Musical, Phantom of the Opera, Banksy, David Bowie, Dog in a pushchair, Swans in the park, Parakeets, Squirrel stealing food, House party, Heathrow Express, Stansted at 4 am`) },
+{ id: "nusa", g: "Our world", e: "🇮🇩", n: "Nusantara", d: "Pocong, angkot, tahu bulat", c: W(`Ojek, Rendang, Bakso, Dangdut, Batik, Angklung, Mudik, Becak, Sambal, Warung, Kerupuk, Pocong, Sinetron, Gamelan, Kopi tubruk, Komodo, Borobudur, Nasi Padang, Wayang, Kuntilanak, Indomie, Tukang parkir, Panjat pinang, Kondangan, Arisan, Ondel-ondel, Monas, Angkot, Kerokan, Ketupat, Silat, Congklak, Martabak, Siskamling, Tahu bulat, Sate, Raja Ampat, Gobak sodor, Cicak, Tolak Angin, Upacara bendera, Layangan, Bajaj, Bemo, Delman, Andong, Kopaja, TransJakarta, KRL, Kereta ekonomi, Macet, Polisi tidur, Pak Ogah, Tukang sayur, Tukang bakso, Tukang tahu bulat, Tukang parkir liar, Abang-abang siomay, Mbok jamu, Jamu, Pecel lele, Ayam geprek, Mie ayam, Soto, Rawon, Gudeg, Pempek, Papeda, Ayam betutu, Nasi uduk, Nasi kuning, Tumpeng, Nasi bungkus, Es teh manis, Es campur, Es doger, Cilok, Cireng, Seblak, Batagor, Siomay, Klepon, Onde-onde, Lemper, Kue lapis, Putu, Serabi, Dodol, Bakpia, Rempeyek, Emping, Terasi, Petai, Jengkol, Tempe orek, Kecap manis, Saus sambal sachet, Teh botol, Kopi sachet, Extra Joss, Minyak kayu putih, Minyak telon, Balsem, Koyo, Pijat, Amplop kondangan, Organ tunggal, Tenda biru, Pengantin, Siraman, Selametan, Tahlilan, Halal bihalal, Lebaran, THR, Baju Lebaran, Bedug, Ngabuburit, Takjil, Sahur, Takbiran, Kurban, Nyepi, Ogoh-ogoh, Ngaben, Sekaten, Grebeg, Karapan sapi, Pasola, Kain tenun, Rumah adat, Rumah Gadang, Joglo, Tongkonan, Honai, Keris, Mandau, Blangkon, Peci, Sarung, Kebaya, Daster, Sandal jepit, Sandal hotel, Wayang golek, Reog Ponorogo, Kuda lumpang, Barongan, Tari Saman, Tari Kecak, Jaipongan, Tari piring, Sasando, Kolintang, Kendang, Suling, Dangdut koplo, Saweran, Keroncong, Karaoke keluarga, Ronda malam, Pos ronda, Pak RT, Ibu-ibu PKK, Arisan keluarga, Kerja bakti, Gotong royong, Lomba 17-an, Balap karung, Makan kerupuk, Tarik tambang, Bendera merah putih, Paskibra, Pramuka, Senam pagi, Senam SKJ, Upacara Senin, MOS, Bolos sekolah, Contekan, Warnet, Wartel, Fotokopian, Kos-kosan, Ibu kos, Warteg, Burjo, Angkringan, Pasar malam, Kora-kora, Odong-odong, Layar tancap, Kelereng, Gasing, Bekel, Lompat tali, Petak umpet, Engklek, Tamiya, Gambar umbul, Tazos, Gundu, Ketapel, Egrang, Sundel bolong, Genderuwo, Tuyul, Leak, Dukun, Pawang hujan, Kerasukan, Keris pusaka, Gerhana, Gunung meletus, Banjir, Bromo, Danau Toba, Candi Prambanan, Malioboro, Tugu Jogja, Kota Tua, Taman Mini, Dufan, Ancol, Puncak, Tol Cipali, Rest area, Sawah, Kerbau, Ayam jago, Tokek, Nyamuk demam berdarah, Obat nyamuk bakar, Gayung, Bak mandi, Guling, Ember, Kipas angin, Setrikaan, Rice cooker, Galon, Tabung gas melon, Mati lampu, Token listrik, Gosip tetangga, Sinetron azab, Kuis, Undian sabun, Bungkus Indomie, Stiker di angkot, Tolak bala`) },
+{ id: "scot", g: "Our world", e: "🦄", n: "Scotland", d: "Kilts, Nessie, horizontal rain", c: W(`Bagpipes, Haggis, Kilt, Loch Ness Monster, Edinburgh Castle, Ghost tour, Highland cow, Ceilidh, Shortbread, Arthur's Seat, Tartan, Seagull, Unicorn, Irn-Bru, Traffic cone, Golf, Sheep, Hogmanay, Thistle, Caber toss, Cobblestones, Greyfriars Bobby, Porridge, Strong wind, Isle of Skye, Royal Mile, Sword, Knitting, Harry Potter, Braveheart, Deep-fried Mars bar, Puffin, Midges, Robert Burns, Glasgow Subway, Raincoat, Christmas market, Castle ghost, Auld Lang Syne, Sleeper train, Glasgow, Edinburgh, Aberdeen, Inverness, Dundee, St Andrews, Stirling Castle, Loch Lomond, Ben Nevis, Glencoe, Cairngorms, Isle of Mull, Orkney, Shetland, Outer Hebrides, West Highland Way, Glenfinnan Viaduct, The Hogwarts Express, Forth Bridge, Eilean Donan Castle, Hadrian's Wall, Calton Hill, Princes Street, Grassmarket, Victoria Street, The Scott Monument, Holyrood Palace, Dean Village, Camera Obscura, One O'Clock Gun, Edinburgh Fringe, Edinburgh Tattoo, Greyfriars Kirkyard, Mary King's Close, The Elephant House, Diagon Alley, Buchanan Street, George Square, Duke of Wellington statue, Kelvingrove, The Barras market, Charles Rennie Mackintosh, Glasgow School of Art, Glasgow Cathedral, Necropolis, Celtic, Rangers, Shetland pony, Border collie, Highland pony, Red squirrel, Golden eagle, Stag, Salmon, Seal, Otter, Capercaillie, Midge net, Wild camping, Bothy, Croft, Peat bog, Heather, Pine forest, Loch, Glen, Fog, Drizzle, Horizontal rain, Four seasons in one day, Northern Lights, Midwinter darkness, Sunset at half past three, Neeps and tatties, Cullen skink, Black pudding, Square sausage, Tablet, Tunnock's Teacake, Tunnock's Caramel Wafer, Cranachan, Oatcakes, Scotch pie, Scotch egg, Scottish salmon, Fish supper, Battered pizza, Tattie scone, Clootie dumpling, Sporran, Clan chief, Fiddle, Accordion, Highland dancing, Highland Games, Throwing the hammer, Tug of war, Curling, Shinty, Burns Night, Address to a Haggis, Torchlight procession, First-footing, Saltire flag, Mary Queen of Scots, William Wallace, Robert the Bruce, Bonnie Prince Charlie, Macbeth, Sean Connery, Ewan McGregor, David Tennant, Andy Murray, Lewis Capaldi, Annie Lennox, Susan Boyle, Billy Connolly, Sherlock Holmes's author, Dolly the Sheep, Penicillin, The telephone, Outlander, Balamory, Trainspotting, Shrek's accent, Groundskeeper Willie, Wee, Aye, Och aye the noo, Lassie, Bonnie, Ceilidh band, Scottish banknote, Ferry, Cable knit jumper, Harris Tweed, Tartan blanket, Kilt in the wind, Bagpiper on the street, Tour bus, Stone circle, Standing stones, Ruined castle, Secret passage, Dungeon, Haunted hotel, Fairy Pools, Kelpies, Selkie`) },
+{ id: "winter", g: "Our world", e: "❄️", n: "Christmas and winter", d: "Tinsel, icicles, countdowns", c: W(`Snowman, Santa Claus, Reindeer, Christmas tree, Snowball fight, Gingerbread man, Christmas cracker, Sledge, Ice skating, Hot chocolate, Fireplace, Advent calendar, Elf, Candy cane, Stocking, Turkey, Fairy lights, Secret Santa, Christmas jumper, Frosty windscreen, Scarf, Gloves, Avalanche, Penguin, Igloo, Skiing, Frozen pond, Carol singers, Wrapping paper, Angel, Boxing Day sale, New Year's resolution, Fireworks, Countdown, Hot water bottle, Shivering, Slipping on ice, Brussels sprouts, Tinsel, Icicle, Rudolph, Mrs Claus, North Pole, Santa's sleigh, Santa's sack, Chimney, Naughty list, Letter to Santa, Christmas Eve, Christmas morning, Boxing Day, New Year's Eve, Midnight, Christmas dinner, Roast potatoes, Stuffing, Gravy, Pigs in blankets, Cranberry sauce, Christmas pudding, Mince pie, Yule log, Panettone, Stollen, Gingerbread house, Chocolate coins, Chocolate orange, Quality Street, Eggnog, Chestnuts, Clementine, Bread sauce, Food coma, Leftover turkey sandwich, Paper crown, Bad cracker joke, Party popper, Party hat, Mistletoe, Holly, Wreath, Bauble, Star on the tree, Christmas card, Gift bag, Gift receipt, Unwanted present, Socks as a present, Last-minute shopping, Christmas playlist, Mariah Carey, The Nutcracker, Nativity play, Three wise men, Shepherd, Church bells, Candlelight, Pantomime, Home Alone, The Grinch, Elf on the Shelf, Frosty the Snowman, Jack Frost, Snow angel, Snowflake, Blizzard, Black ice, Snow shovel, Snow day, Snowboard, Ski lift, Ski jacket, Husky sled, Snow globe, Ice skates, Falling over on the ice, Ice sculpture, Ice rink, Winter Wonderland, Ferris wheel, Hot dog stand, Churros, Hot apple juice, Hot chocolate with marshmallows, Bobble hat, Ear muffs, Mittens, Thermal socks, Long johns, Puffer jacket, Snow boots, Wool blanket, Hand warmer, Chapped lips, Runny nose, Red nose, Sneezing, Cough sweets, Tissues, Cold toes, Visible breath, Foggy glasses, Heating bill, Electric blanket, Log cabin, Polar bear, Robin|Bird, Snowy owl, Arctic fox, Hibernating, Bear in a cave, Northern Lights, Long night, Dark at four o'clock, Ice cube, Frozen lake, Snowplough, Cancelled train, Delayed flight, Traffic jam home, Family photo, Matching pyjamas, Charades, Board game argument, Karaoke at home, Nap after lunch, King's speech, Jools Holland, Auld Lang Syne, Midnight fireworks, Gym membership in January, January sales, Diet in January, Advent candle, Christmas market, Christmas lights, Tangled lights, Pine needles on the floor`) },
+{ id: "campus", g: "Our world", e: "🎓", n: "Campus and office", d: "Deadlines, printers, free pizza", c: W(`Deadline, PowerPoint, Group project, Professor, Library, Free pizza, Stapler, Whiteboard, Exam, Graduation, Coffee machine, Printer jam, Video call, Lecture, Plagiarism, Highlighter, Backpack, Sticky note, Office chair, Photocopier, Scholarship, Group photo, Lanyard, Presentation, Microscope, Keyboard, All-nighter, Bibliography, Dissertation, Boss, Intern, Fire drill, Locker, Detention, Calculator, Glue stick, School bus, Lost property, Essay, Canteen, Lecturer, Supervisor, Classmate, Freshers' week, Student card, Student discount, Timetable, Seminar, Workshop, Studio crit, Design review, Model making, Craft knife, Cutting mat, Drawing board, Tracing paper, Floor plan, Portfolio, Sketchbook, Laser cutter, 3D printer, Render crash, Library fine, Library card, Quiet zone, Overdue book, Second-hand book, Footnote, Literature review, Research question, Ethics form, Fieldwork, Interview, Voice recorder, Transcript, Focus group, Survey, Spreadsheet, Pie chart, Bar chart, Conference, Poster presentation, Name badge, Keynote speaker, Question from the audience, More of a comment than a question, Viva, PhD thesis, Upgrade exam, Graduation gown, Graduation cap, Certificate, Yearbook, Reunion, Exam hall, Invigilator, Multiple choice, Essay question, Mind blank, Cheat sheet, Pop quiz, Resit, Extension request, Late submission, Turnitin, Word count, Page numbers, Corrupted file, Wi-Fi down, Low battery, Forgotten password, Software update, USB stick, Hard drive, Projector, HDMI cable, Laser pointer, Whiteboard marker, Chalk, Blackboard, Flip chart, Post-it wall, Mind map, To-do list, Diary, Alarm clock, Snooze button, Instant coffee, Vending machine, Meal prep, Microwave queue, Fridge thief, Birthday cake in the office, Free lunch, Tea break, Lunch break, Water cooler, Small talk, Open-plan office, Hot desk, Meeting room, Meeting that could be an email, You're on mute, Frozen screen, Virtual background, Screen sharing, Reply all, Out of office, Inbox zero, Spam email, Job interview, CV, Cover letter, LinkedIn, First day at work, Uniform, Payslip, Promotion, Pay rise, Coffee run, Working from home, Overtime, Business trip, Team building, Trust fall, Secret Santa, Leaving party, Retirement, Paper jam, Shredder, Filing cabinet, Hole punch, Paper clip, Ballpoint pen, Pencil sharpener, Rubber, Ruler, Correction tape, Compass, Protractor, Bunsen burner, Test tube, Skeleton in the classroom, Globe, Periodic table, School bell, Assembly, Homework, Show and tell, PE kit, Playground, Swings, Head boy, School trip, Packed lunch, School photo, Lollipop lady, Supply teacher, Gap year, Study abroad, Student loan, Laundry room, Fire alarm at 3 am, Noisy flatmate, Group chat, Nap in the library`) }
 ];
 
 /* ================= WEREWOLF: the same game in different places =================
